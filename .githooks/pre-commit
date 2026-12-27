@@ -1,0 +1,24 @@
+#!/bin/sh
+# Spindle repository hygiene gate.
+# research/ and local build artifacts must never be committed or pushed to GitHub.
+set -eu
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+tracked=$(git ls-files)
+
+check_blocked() {
+    label="$1"
+    names="$2"
+    blocked=$(printf '%s\n' "$names" | grep -E '^(research|out|build|dist)(/|$)|\.(obj|pdb|ilk)$' || true)
+    if [ -n "$blocked" ]; then
+        echo "pre-commit: refusing to commit private/local artifacts ($label):" >&2
+        printf '%s\n' "$blocked" | sed 's/^/  /' >&2
+        echo "research/ may be distributed privately, but must never be committed or uploaded to GitHub." >&2
+        echo "Unstage them with: git reset HEAD -- <path>" >&2
+        exit 1
+    fi
+}
+
+check_blocked staged "$staged"
+check_blocked tracked "$tracked"
+exit 0
