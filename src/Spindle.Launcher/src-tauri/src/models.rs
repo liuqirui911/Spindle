@@ -1,0 +1,370 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_wallpaper_id() -> String {
+    "default".to_string()
+}
+
+fn default_curtain_opacity() -> String {
+    "standard".to_string()
+}
+
+fn default_timeout_ms() -> u32 {
+    30_000
+}
+
+fn default_background_source() -> String {
+    "builtin".to_string()
+}
+
+fn default_bing_mode() -> String {
+    "official".to_string()
+}
+
+fn default_bing_locale() -> String {
+    "zh-CN".to_string()
+}
+
+fn default_slideshow_interval_sec() -> u32 {
+    30
+}
+
+fn default_hoyoverse_region() -> String {
+    "cn".to_string()
+}
+
+fn default_hoyoverse_language() -> String {
+    "zh-cn".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherPrefs {
+    #[serde(default)]
+    pub runtime_dir: Option<String>,
+    #[serde(default)]
+    pub game_exe: Option<String>,
+    #[serde(default = "default_true")]
+    pub inject_enabled: bool,
+    #[serde(default = "default_wallpaper_id")]
+    pub wallpaper_id: String,
+    #[serde(default)]
+    pub custom_wallpaper_path: Option<String>,
+    #[serde(default)]
+    pub rail_expanded: bool,
+    #[serde(default = "default_curtain_opacity")]
+    pub curtain_opacity: String,
+    #[serde(default)]
+    pub minimize_on_launch: bool,
+    #[serde(default = "default_timeout_ms")]
+    pub timeout_ms: u32,
+    #[serde(default)]
+    pub extra_args: String,
+    #[serde(default = "default_background_source")]
+    pub background_source: String,
+    #[serde(default = "default_true")]
+    pub allow_video_background: bool,
+    #[serde(default)]
+    pub is_bing_background_enabled: bool,
+    #[serde(default = "default_bing_mode")]
+    pub bing_mode: String,
+    #[serde(default = "default_bing_locale")]
+    pub bing_locale: String,
+    #[serde(default)]
+    pub background_slideshow_folder: Option<String>,
+    #[serde(default = "default_slideshow_interval_sec")]
+    pub slideshow_interval_sec: u32,
+    #[serde(default = "default_hoyoverse_region")]
+    pub hoyoverse_region: String,
+    #[serde(default = "default_hoyoverse_language")]
+    pub hoyoverse_language: String,
+    #[serde(default)]
+    pub custom_background_api_url: Option<String>,
+    #[serde(default)]
+    pub hoyoverse_selected_id: Option<String>,
+    #[serde(default)]
+    pub background_json_hash: Option<String>,
+}
+
+impl Default for LauncherPrefs {
+    fn default() -> Self {
+        Self {
+            runtime_dir: None,
+            game_exe: None,
+            inject_enabled: true,
+            wallpaper_id: default_wallpaper_id(),
+            custom_wallpaper_path: None,
+            rail_expanded: false,
+            curtain_opacity: default_curtain_opacity(),
+            minimize_on_launch: false,
+            timeout_ms: default_timeout_ms(),
+            extra_args: String::new(),
+            background_source: default_background_source(),
+            allow_video_background: true,
+            is_bing_background_enabled: false,
+            bing_mode: default_bing_mode(),
+            bing_locale: default_bing_locale(),
+            background_slideshow_folder: None,
+            slideshow_interval_sec: default_slideshow_interval_sec(),
+            hoyoverse_region: default_hoyoverse_region(),
+            hoyoverse_language: default_hoyoverse_language(),
+            custom_background_api_url: None,
+            hoyoverse_selected_id: None,
+            background_json_hash: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUiField {
+    pub key: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    #[serde(default)]
+    pub min: Option<f64>,
+    #[serde(default)]
+    pub max: Option<f64>,
+    #[serde(default)]
+    pub step: Option<f64>,
+    pub default: serde_json::Value,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub hint: Option<String>,
+    #[serde(default)]
+    pub hold_mode: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUiSchema {
+    pub schema_version: u32,
+    #[serde(default)]
+    pub order: i32,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    pub config_file: String,
+    #[serde(default)]
+    pub scroll: Option<bool>,
+    #[serde(default)]
+    pub fields: Vec<ModUiField>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModRecord {
+    pub dir_name: String,
+    pub id: String,
+    pub version: String,
+    pub entry: String,
+    pub mod_dir: String,
+    pub dll_path: String,
+    pub dll_exists: bool,
+    pub dll_size_bytes: u64,
+    pub dependencies: BTreeMap<String, String>,
+    pub ui_schema: Option<ModUiSchema>,
+    pub config_path: Option<String>,
+    pub config_exists: bool,
+    pub config_values: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoaderUiConfig {
+    pub config_path: Option<String>,
+    pub config_exists: bool,
+    pub toggle: String,
+    pub scale: i32,
+    pub hide_uid: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MappingVersionInfo {
+    pub version: String,
+    pub core_json_path: String,
+    pub core_exists: bool,
+    pub target_count: usize,
+    pub prologue_count: usize,
+    pub map_path: String,
+    pub map_exists: bool,
+    pub map_size_bytes: u64,
+    pub sidecar_exists: bool,
+    pub sidecar_hash: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapVerifyResult {
+    pub version: String,
+    pub ok: bool,
+    pub actual_hash: String,
+    pub expected_hash: Option<String>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreflightItem {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub detail: String,
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchProgressEvent {
+    pub state: String,
+    pub stage: String,
+    pub index: i32,
+    pub total: i32,
+    pub percent: i32,
+    pub message: String,
+    pub timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchResultMod {
+    pub id: String,
+    pub version: String,
+    pub order: i32,
+    pub dll: String,
+    pub has_client: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchResultAdapter {
+    pub id: String,
+    pub version: String,
+    pub game_version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchResultSummary {
+    pub ok: bool,
+    pub status: String,
+    pub stage: String,
+    pub status_code: i32,
+    pub runtime_status_code: Option<i32>,
+    pub message: String,
+    pub pid: u32,
+    pub game_version: String,
+    pub loaded_mods: usize,
+    pub resumed: bool,
+    pub target_terminated: bool,
+    pub result_timestamp_ms: Option<u64>,
+    pub adapter: Option<LaunchResultAdapter>,
+    pub mods: Vec<LaunchResultMod>,
+    pub raw_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchFinishedEvent {
+    pub mode: String,
+    pub ok: bool,
+    pub exit_code: i32,
+    pub compact_message: String,
+    pub result: Option<LaunchResultSummary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceSnapshot {
+    pub runtime_root: Option<String>,
+    pub runtime_root_source: String,
+    pub game_exe: Option<String>,
+    pub game_exe_source: String,
+    pub game_running_pids: Vec<u32>,
+    pub active_mapping_version: Option<String>,
+    pub mappings: Vec<MappingVersionInfo>,
+    pub mods: Vec<ModRecord>,
+    pub loader_ui: LoaderUiConfig,
+    pub preflight: Vec<PreflightItem>,
+    pub last_result: Option<LaunchResultSummary>,
+    pub last_request_raw: Option<String>,
+    pub recent_log_lines: Vec<String>,
+    pub prefs: LauncherPrefs,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogFileEntry {
+    pub name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub modified_ms: u64,
+    pub is_archive: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BingMeta {
+    pub startdate: String,
+    pub title: String,
+    pub copyright: String,
+    pub url: String,
+    pub source: String,
+    pub fetched_at_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BingBackgroundState {
+    pub current_path: Option<String>,
+    pub current_meta: Option<BingMeta>,
+    pub has_next_cached: bool,
+    pub cache_dir: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HoyoverseBackgroundItem {
+    pub id: String,
+    pub bg_type: String,
+    pub image_url: String,
+    pub video_url: Option<String>,
+    pub theme_url: Option<String>,
+    pub cached_image_path: Option<String>,
+    pub cached_video_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HoyoverseCatalog {
+    pub region: String,
+    pub api_url: String,
+    pub json_hash: String,
+    pub hash_changed: bool,
+    pub items: Vec<HoyoverseBackgroundItem>,
+    pub selected_id: Option<String>,
+    pub cache_dir: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalMediaItem {
+    pub path: String,
+    pub name: String,
+    pub media_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundCacheStats {
+    pub cache_root: String,
+    pub bing_bytes: u64,
+    pub hoyoverse_bytes: u64,
+}

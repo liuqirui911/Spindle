@@ -1,0 +1,7 @@
+# target: frame rate cap (Loader UI 30-360; mod accepts 30-1000)
+# fov: vertical field of view in degrees (20-120; game native 45)
+# disable_burst_anim: 1 = skip EventCamera 5-star burst cut-in (screen-fill) camera events, 0 = native (default 0)
+target=120
+fov=45
+fov_limit_check=1
+disable_burst_anim=0

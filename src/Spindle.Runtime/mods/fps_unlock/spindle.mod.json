@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "spindle.sample.fps_unlock",
+  "version": "0.1.0",
+  "entry": "fps_unlock.dll",
+  "dependencies": {
+    "spindle": ">=0.1.0",
+    "genshin": "7.3.*"
+  }
+}

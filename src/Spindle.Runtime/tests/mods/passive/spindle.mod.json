@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "test.mods.passive",
+  "version": "1.0.0",
+  "entry": "passive_mod.dll",
+  "dependencies": {
+    "spindle": ">=0.1.0"
+  }
+}

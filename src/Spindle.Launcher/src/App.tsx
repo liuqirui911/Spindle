@@ -1,0 +1,689 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import {
+  clearBgCache,
+  fetchBingNext,
+  fetchHoyoverseBackgrounds,
+  getBgCacheStats,
+  getBingState,
+  isTauriEnv,
+  launchGame,
+  listLogFiles,
+  loadWorkspace,
+  onLaunchFinished,
+  onLaunchProgress,
+  openInExplorer,
+  pickDirectoryDialog,
+  pickGameExeDialog,
+  pickMediaFileDialog,
+  prepareHoyoverseBackground,
+  readLogFile,
+  resetModConfig,
+  saveLoaderConfig,
+  saveModConfig,
+  scanLocalSlideshow,
+  toMediaUrl,
+  updatePrefs,
+  verifyMapHash,
+} from './api';
+import { BackgroundStage, type ActiveMedia } from './components/BackgroundStage';
+import { LaunchDialog } from './components/LaunchDialog';
+import { NavRail } from './components/NavRail';
+import { TitleBar } from './components/TitleBar';
+import { ToastStack } from './components/ToastStack';
+import type {
+  BackgroundCacheStats,
+  BingBackgroundState,
+  HoyoverseBackgroundItem,
+  HoyoverseCatalog,
+  LaunchFinishedEvent,
+  LaunchProgressEvent,
+  LauncherPrefs,
+  LocalMediaItem,
+  LogFileEntry,
+  PageId,
+  ToastMessage,
+  WorkspaceSnapshot,
+} from './types';
+import { DiagnosticsView } from './views/DiagnosticsView';
+import { HomeView } from './views/HomeView';
+import { ModsView } from './views/ModsView';
+import { SettingsView } from './views/SettingsView';
+
+const VIDEO_EXT_RE = /\.(mp4|webm|mov)$/i;
+
+export function App() {
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const [activePage, setActivePage] = useState<PageId>('home');
+  const [subtab, setSubtab] = useState<string | undefined>(undefined);
+  const [logFiles, setLogFiles] = useState<LogFileEntry[]>([]);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastIdRef = useRef(1);
+
+  // Background pipelines state
+  const [bingState, setBingState] = useState<BingBackgroundState | null>(null);
+  const [bingBust, setBingBust] = useState<number>(0);
+  const [bingLoading, setBingLoading] = useState(false);
+
+  const [hoyoCatalog, setHoyoCatalog] = useState<HoyoverseCatalog | null>(null);
+  const [hoyoLoading, setHoyoLoading] = useState(false);
+  const [hoyoPreparingId, setHoyoPreparingId] = useState<string | null>(null);
+  const [hoyoActiveItem, setHoyoActiveItem] = useState<HoyoverseBackgroundItem | null>(null);
+
+  const [slideshowItems, setSlideshowItems] = useState<LocalMediaItem[]>([]);
+  const [slideshowIndex, setSlideshowIndex] = useState(0);
+  const [slideshowPaused, setSlideshowPaused] = useState(false);
+  const [cacheStats, setCacheStats] = useState<BackgroundCacheStats | null>(null);
+
+  const [launchOpen, setLaunchOpen] = useState(false);
+  const [launchRunning, setLaunchRunning] = useState(false);
+  const [launchProgress, setLaunchProgress] = useState<LaunchProgressEvent | null>(null);
+  const [launchFinished, setLaunchFinished] = useState<LaunchFinishedEvent | null>(null);
+  const lastInjectOverrideRef = useRef<boolean | undefined>(undefined);
+
+  const pushToast = useCallback(
+    (title: string, message: string | undefined, tone: ToastMessage['tone'] = 'info') => {
+      const id = toastIdRef.current++;
+      setToasts((prev) => [...prev.slice(-3), { id, title, message, tone }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3200);
+    },
+    [],
+  );
+
+  const refreshCacheStats = useCallback(async () => {
+    try {
+      setCacheStats(await getBgCacheStats());
+    } catch {
+      // Ignore cache stats failure
+    }
+  }, []);
+
+  const refreshWorkspace = useCallback(async () => {
+    try {
+      const data = await loadWorkspace();
+      setSnapshot(data);
+      const logs = await listLogFiles();
+      setLogFiles(logs);
+      const bingCached = await getBingState();
+      setBingState(bingCached);
+      void refreshCacheStats();
+
+      if (data.prefs.backgroundSlideshowFolder) {
+        try {
+          const items = await scanLocalSlideshow(data.prefs.backgroundSlideshowFolder);
+          setSlideshowItems(items);
+          setSlideshowIndex((idx) => (items.length > 0 ? idx % items.length : 0));
+        } catch {
+          setSlideshowItems([]);
+        }
+      } else {
+        setSlideshowItems([]);
+      }
+
+      if (data.prefs.backgroundSource === 'hoyoverse') {
+        try {
+          const cat = await fetchHoyoverseBackgrounds(false);
+          setHoyoCatalog(cat);
+          const sel =
+            cat.items.find((i) => i.id === (cat.selectedId ?? data.prefs.hoyoverseSelectedId)) ??
+            cat.items[0] ??
+            null;
+          setHoyoActiveItem(sel);
+        } catch {
+          // Offline or uncached; user can refresh manually
+        }
+      }
+    } catch (err) {
+      pushToast('加载失败', String(err), 'error');
+    }
+  }, [pushToast, refreshCacheStats]);
+
+  useEffect(() => {
+    void refreshWorkspace();
+  }, [refreshWorkspace]);
+
+  // Slideshow auto-advance timer
+  useEffect(() => {
+    if (
+      !snapshot ||
+      snapshot.prefs.backgroundSource !== 'local_slideshow' ||
+      slideshowItems.length <= 1 ||
+      slideshowPaused ||
+      snapshot.prefs.slideshowIntervalSec <= 0 ||
+      activePage !== 'home'
+    ) {
+      return;
+    }
+    const current = slideshowItems[slideshowIndex % slideshowItems.length];
+    if (current?.mediaType === 'video' && snapshot.prefs.allowVideoBackground) {
+      // Let video end event drive the advance
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSlideshowIndex((prev) => (prev + 1) % slideshowItems.length);
+    }, snapshot.prefs.slideshowIntervalSec * 1000);
+    return () => window.clearInterval(timer);
+  }, [
+    snapshot,
+    slideshowItems,
+    slideshowIndex,
+    slideshowPaused,
+    activePage,
+  ]);
+
+  useEffect(() => {
+    let unlistenProg: (() => void) | null = null;
+    let unlistenDone: (() => void) | null = null;
+    void onLaunchProgress((event) => {
+      setLaunchProgress(event);
+    }).then((fn) => {
+      unlistenProg = fn;
+    });
+    void onLaunchFinished((event) => {
+      setLaunchRunning(false);
+      setLaunchFinished(event);
+      void refreshWorkspace();
+      if (event.ok && event.mode === 'pure') {
+        setLaunchOpen(false);
+        pushToast('已纯净启动', 'YuanShen.exe 已拉起', 'ok');
+      } else if (event.ok) {
+        pushToast('注入完成', '游戏正在启动', 'ok');
+        if (snapshot?.prefs.minimizeOnLaunch && isTauriEnv()) {
+          window.setTimeout(() => {
+            void getCurrentWindow().minimize();
+          }, 800);
+        }
+      }
+    }).then((fn) => {
+      unlistenDone = fn;
+    });
+    return () => {
+      unlistenProg?.();
+      unlistenDone?.();
+    };
+  }, [pushToast, refreshWorkspace, snapshot?.prefs.minimizeOnLaunch]);
+
+  const handleUpdatePrefs = useCallback(
+    async (patch: Partial<LauncherPrefs>) => {
+      if (!snapshot) return;
+      try {
+        const next = await updatePrefs({ ...snapshot.prefs, ...patch });
+        setSnapshot(next);
+        if ('backgroundSlideshowFolder' in patch || 'allowVideoBackground' in patch) {
+          if (next.prefs.backgroundSlideshowFolder) {
+            const items = await scanLocalSlideshow(next.prefs.backgroundSlideshowFolder);
+            setSlideshowItems(items);
+            setSlideshowIndex(0);
+          } else {
+            setSlideshowItems([]);
+          }
+        }
+      } catch (err) {
+        pushToast('保存偏好失败', String(err), 'error');
+      }
+    },
+    [snapshot, pushToast],
+  );
+
+  const handleLoadHoyoverse = useCallback(
+    async (forceRefresh: boolean) => {
+      setHoyoLoading(true);
+      try {
+        const cat = await fetchHoyoverseBackgrounds(forceRefresh);
+        setHoyoCatalog(cat);
+        if (cat.hashChanged) {
+          pushToast('检测到官方背景更新', '已自动重置背景选择', 'info');
+          const refreshed = await loadWorkspace();
+          setSnapshot(refreshed);
+        }
+        void refreshCacheStats();
+      } catch (err) {
+        pushToast('获取官方背景失败', String(err), 'error');
+      } finally {
+        setHoyoLoading(false);
+      }
+    },
+    [pushToast, refreshCacheStats],
+  );
+
+  const handleSwitchHoyoverseRegion = useCallback(
+    async (region: 'cn' | 'global') => {
+      await handleUpdatePrefs({ hoyoverseRegion: region });
+      await handleLoadHoyoverse(true);
+    },
+    [handleUpdatePrefs, handleLoadHoyoverse],
+  );
+
+  const handleSelectHoyoverseItem = useCallback(
+    async (id: string) => {
+      setHoyoPreparingId(id);
+      try {
+        const prepared = await prepareHoyoverseBackground(id);
+        setHoyoActiveItem(prepared);
+        setHoyoCatalog((prev) =>
+          prev
+            ? {
+                ...prev,
+                selectedId: id,
+                items: prev.items.map((item) => (item.id === id ? prepared : item)),
+              }
+            : prev,
+        );
+        await handleUpdatePrefs({
+          backgroundSource: 'hoyoverse',
+          hoyoverseSelectedId: id,
+        });
+        void refreshCacheStats();
+      } catch (err) {
+        pushToast('加载官方背景失败', String(err), 'error');
+      } finally {
+        setHoyoPreparingId(null);
+      }
+    },
+    [handleUpdatePrefs, pushToast, refreshCacheStats],
+  );
+
+  const handleToggleBingEnabled = useCallback(
+    async (enabled: boolean) => {
+      await handleUpdatePrefs({ isBingBackgroundEnabled: enabled });
+      if (!enabled) {
+        pushToast('已关闭 Bing 每日壁纸', '不再发起 Bing 网络请求', 'info');
+        return;
+      }
+      if (!bingState?.currentPath && isTauriEnv()) {
+        setBingLoading(true);
+        try {
+          const nextState = await fetchBingNext(null, false);
+          setBingState(nextState);
+          setBingBust(Date.now());
+          await handleUpdatePrefs({ backgroundSource: 'bing', isBingBackgroundEnabled: true });
+          void refreshCacheStats();
+        } catch (err) {
+          pushToast('获取 Bing 壁纸失败', String(err), 'error');
+        } finally {
+          setBingLoading(false);
+        }
+      } else {
+        await handleUpdatePrefs({ backgroundSource: 'bing', isBingBackgroundEnabled: true });
+      }
+    },
+    [handleUpdatePrefs, bingState?.currentPath, pushToast, refreshCacheStats],
+  );
+
+  const handleFetchBingNext = useCallback(
+    async (date?: string) => {
+      if (!snapshot?.prefs.isBingBackgroundEnabled) {
+        pushToast('请先启用 Bing 每日壁纸', undefined, 'warn');
+        return;
+      }
+      setBingLoading(true);
+      try {
+        const nextState = await fetchBingNext(date ?? null, Boolean(date));
+        setBingState(nextState);
+        setBingBust(Date.now());
+        await handleUpdatePrefs({ backgroundSource: 'bing' });
+        void refreshCacheStats();
+      } catch (err) {
+        pushToast('获取 Bing 壁纸失败', String(err), 'error');
+      } finally {
+        setBingLoading(false);
+      }
+    },
+    [snapshot?.prefs.isBingBackgroundEnabled, handleUpdatePrefs, pushToast, refreshCacheStats],
+  );
+
+  const handlePickLocalFile = useCallback(async () => {
+    const picked = await pickMediaFileDialog();
+    if (!picked) return;
+    await handleUpdatePrefs({
+      backgroundSource: 'local_file',
+      customWallpaperPath: picked,
+    });
+    pushToast('已切换本地背景', undefined, 'ok');
+  }, [handleUpdatePrefs, pushToast]);
+
+  const handlePickSlideshowFolder = useCallback(async () => {
+    const folder = await pickDirectoryDialog('选择背景幻灯片文件夹');
+    if (!folder) return;
+    await handleUpdatePrefs({
+      backgroundSource: 'local_slideshow',
+      backgroundSlideshowFolder: folder,
+    });
+    try {
+      const items = await scanLocalSlideshow(folder);
+      setSlideshowItems(items);
+      setSlideshowIndex(0);
+      setSlideshowPaused(false);
+      pushToast('已开启文件夹幻灯片', `共找到 ${items.length} 个媒体文件`, 'ok');
+    } catch (err) {
+      pushToast('扫描文件夹失败', String(err), 'error');
+    }
+  }, [handleUpdatePrefs, pushToast]);
+
+  const handleClearBgCache = useCallback(async () => {
+    try {
+      const stats = await clearBgCache();
+      setCacheStats(stats);
+      setBingState(await getBingState());
+      setHoyoActiveItem(null);
+      setHoyoCatalog((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.map((i) => ({
+                ...i,
+                cachedImagePath: null,
+                cachedVideoPath: null,
+              })),
+            }
+          : prev,
+      );
+      pushToast('已清理背景缓存', undefined, 'ok');
+    } catch (err) {
+      pushToast('清理缓存失败', String(err), 'error');
+    }
+  }, [pushToast]);
+
+  const handleSaveModConfig = useCallback(
+    async (modId: string, values: Record<string, string>) => {
+      try {
+        const next = await saveModConfig(modId, values);
+        setSnapshot(next);
+      } catch (err) {
+        pushToast('保存配置失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleResetModConfig = useCallback(
+    async (modId: string) => {
+      try {
+        const next = await resetModConfig(modId);
+        setSnapshot(next);
+        pushToast('已恢复默认配置', undefined, 'ok');
+      } catch (err) {
+        pushToast('重置失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleSaveLoaderConfig = useCallback(
+    async (toggle: string, scale: number, hideUid: boolean) => {
+      try {
+        const next = await saveLoaderConfig(toggle, scale, hideUid);
+        setSnapshot(next);
+      } catch (err) {
+        pushToast('保存加载器配置失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleLaunch = useCallback(
+    async (injectOverride?: boolean) => {
+      if (!snapshot) return;
+      const inject = injectOverride ?? snapshot.prefs.injectEnabled;
+      lastInjectOverrideRef.current = inject;
+      setLaunchProgress(null);
+      setLaunchFinished(null);
+      setLaunchRunning(true);
+      setLaunchOpen(inject);
+      try {
+        await launchGame(inject);
+      } catch (err) {
+        setLaunchRunning(false);
+        setLaunchFinished({
+          mode: inject ? 'inject' : 'pure',
+          ok: false,
+          exitCode: 1,
+          compactMessage: String(err),
+          result: null,
+        });
+        if (!inject) {
+          pushToast('启动失败', String(err), 'error');
+        }
+      }
+    },
+    [snapshot, pushToast],
+  );
+
+  const handlePickGameExe = useCallback(async () => {
+    const picked = await pickGameExeDialog();
+    if (!picked) return;
+    await handleUpdatePrefs({ gameExe: picked });
+    pushToast('已更新游戏路径', picked, 'ok');
+  }, [handleUpdatePrefs, pushToast]);
+
+  const handlePickRuntimeDir = useCallback(async () => {
+    const picked = await pickDirectoryDialog('选择 Spindle Runtime 根目录');
+    if (!picked) return;
+    await handleUpdatePrefs({ runtimeDir: picked });
+    await refreshWorkspace();
+    pushToast('已更新 Runtime 目录', picked, 'ok');
+  }, [handleUpdatePrefs, refreshWorkspace, pushToast]);
+
+  const handleOpenFolder = useCallback(
+    (path: string) => {
+      void openInExplorer(path, false).catch((err) => {
+        pushToast('无法打开目录', String(err), 'error');
+      });
+    },
+    [pushToast],
+  );
+
+  const handleNavigate = useCallback((page: PageId, nextSubtab?: string) => {
+    setActivePage(page);
+    setSubtab(nextSubtab);
+  }, []);
+
+  const activeMedia: ActiveMedia = useMemo(() => {
+    if (!snapshot) return { kind: 'builtin' };
+    const { prefs } = snapshot;
+
+    if (prefs.backgroundSource === 'bing' && bingState?.currentPath) {
+      return { kind: 'image', src: toMediaUrl(bingState.currentPath, bingBust || undefined) };
+    }
+
+    if (prefs.backgroundSource === 'hoyoverse' && hoyoActiveItem) {
+      const poster = hoyoActiveItem.cachedImagePath
+        ? toMediaUrl(hoyoActiveItem.cachedImagePath)
+        : hoyoActiveItem.imageUrl || undefined;
+      if (
+        prefs.allowVideoBackground &&
+        hoyoActiveItem.bgType === 'BACKGROUND_TYPE_VIDEO' &&
+        hoyoActiveItem.cachedVideoPath
+      ) {
+        return {
+          kind: 'video',
+          src: toMediaUrl(hoyoActiveItem.cachedVideoPath),
+          poster,
+        };
+      }
+      if (poster) {
+        return { kind: 'image', src: poster };
+      }
+    }
+
+    if (prefs.backgroundSource === 'local_file' && prefs.customWallpaperPath) {
+      const isVideo = VIDEO_EXT_RE.test(prefs.customWallpaperPath);
+      if (isVideo) {
+        return prefs.allowVideoBackground
+          ? { kind: 'video', src: toMediaUrl(prefs.customWallpaperPath) }
+          : { kind: 'builtin' };
+      }
+      return { kind: 'image', src: toMediaUrl(prefs.customWallpaperPath) };
+    }
+
+    if (prefs.backgroundSource === 'local_slideshow' && slideshowItems.length > 0) {
+      const item = slideshowItems[slideshowIndex % slideshowItems.length];
+      if (item.mediaType === 'video' && prefs.allowVideoBackground) {
+        return { kind: 'video', src: toMediaUrl(item.path) };
+      }
+      if (item.mediaType === 'image') {
+        return { kind: 'image', src: toMediaUrl(item.path) };
+      }
+    }
+
+    return { kind: 'builtin' };
+  }, [snapshot, bingState, bingBust, hoyoActiveItem, slideshowItems, slideshowIndex]);
+
+  if (!snapshot) {
+    return (
+      <div className="app-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ color: 'var(--text-tertiary)', fontSize: 12 }}>正在读取 Spindle 工作区…</span>
+      </div>
+    );
+  }
+
+  const curtainAttr =
+    snapshot.prefs.curtainOpacity === 'soft' || snapshot.prefs.curtainOpacity === 'solid'
+      ? snapshot.prefs.curtainOpacity
+      : undefined;
+
+  return (
+    <div className="app-shell" data-curtain={curtainAttr}>
+      <BackgroundStage
+        allowVideoBackground={snapshot.prefs.allowVideoBackground}
+        activeMedia={activeMedia}
+        activePage={activePage}
+        loopVideo={snapshot.prefs.backgroundSource !== 'local_slideshow' || slideshowItems.length <= 1}
+        onVideoEnded={() => {
+          if (
+            snapshot.prefs.backgroundSource === 'local_slideshow' &&
+            slideshowItems.length > 1 &&
+            !slideshowPaused
+          ) {
+            setSlideshowIndex((prev) => (prev + 1) % slideshowItems.length);
+          }
+        }}
+      />
+
+      <NavRail
+        activePage={activePage}
+        expanded={snapshot.prefs.railExpanded}
+        onSelectPage={(page) => handleNavigate(page)}
+        onToggleExpanded={() =>
+          void handleUpdatePrefs({ railExpanded: !snapshot.prefs.railExpanded })
+        }
+      />
+
+      <div className="workspace">
+        <TitleBar />
+        <main className="page-host">
+          {activePage === 'home' ? (
+            <HomeView
+              snapshot={snapshot}
+              launching={launchRunning}
+              bingState={bingState}
+              bingLoading={bingLoading}
+              hoyoCatalog={hoyoCatalog}
+              hoyoLoading={hoyoLoading}
+              hoyoPreparingId={hoyoPreparingId}
+              slideshowItems={slideshowItems}
+              slideshowIndex={slideshowIndex}
+              slideshowPaused={slideshowPaused}
+              onSelectBuiltin={() =>
+                void handleUpdatePrefs({ backgroundSource: 'builtin', wallpaperId: 'default' })
+              }
+              onOpenHoyoverseTab={() => {
+                if (!hoyoCatalog && !hoyoLoading) void handleLoadHoyoverse(false);
+              }}
+              onSwitchHoyoverseRegion={(region) => void handleSwitchHoyoverseRegion(region)}
+              onRefreshHoyoverse={() => void handleLoadHoyoverse(true)}
+              onSelectHoyoverseItem={(id) => void handleSelectHoyoverseItem(id)}
+              onToggleBingEnabled={(enabled) => void handleToggleBingEnabled(enabled)}
+              onChangeBingMode={(mode) => void handleUpdatePrefs({ bingMode: mode })}
+              onFetchBingNext={(date) => void handleFetchBingNext(date)}
+              onPickLocalFile={() => void handlePickLocalFile()}
+              onPickSlideshowFolder={() => void handlePickSlideshowFolder()}
+              onSlideshowPrev={() =>
+                setSlideshowIndex((prev) =>
+                  slideshowItems.length > 0
+                    ? (prev - 1 + slideshowItems.length) % slideshowItems.length
+                    : 0,
+                )
+              }
+              onSlideshowNext={() =>
+                setSlideshowIndex((prev) =>
+                  slideshowItems.length > 0 ? (prev + 1) % slideshowItems.length : 0,
+                )
+              }
+              onSlideshowTogglePause={() => setSlideshowPaused((v) => !v)}
+              onToggleInject={() =>
+                void handleUpdatePrefs({ injectEnabled: !snapshot.prefs.injectEnabled })
+              }
+              onRefresh={() => {
+                void refreshWorkspace();
+                pushToast('已刷新状态', undefined, 'info');
+              }}
+              onOpenLogsDir={() => {
+                if (snapshot.runtimeRoot) handleOpenFolder(`${snapshot.runtimeRoot}\\logs`);
+              }}
+              onPickGameExe={() => void handlePickGameExe()}
+              onOpenGameDir={() => {
+                if (snapshot.gameExe) void openInExplorer(snapshot.gameExe, true);
+              }}
+              onLaunch={(inject) => void handleLaunch(inject)}
+              onNavigate={handleNavigate}
+            />
+          ) : activePage === 'mods' ? (
+            <ModsView
+              snapshot={snapshot}
+              initialTab={subtab}
+              onSaveModConfig={handleSaveModConfig}
+              onResetModConfig={handleResetModConfig}
+              onSaveLoaderConfig={handleSaveLoaderConfig}
+              onOpenFolder={handleOpenFolder}
+            />
+          ) : activePage === 'diagnostics' ? (
+            <DiagnosticsView
+              snapshot={snapshot}
+              initialTab={subtab}
+              logFiles={logFiles}
+              onRefresh={() => {
+                void refreshWorkspace();
+                pushToast('已重新检测', undefined, 'info');
+              }}
+              onVerifyMap={verifyMapHash}
+              onLoadLogFile={readLogFile}
+              onOpenFolder={handleOpenFolder}
+              onToast={pushToast}
+            />
+          ) : (
+            <SettingsView
+              snapshot={snapshot}
+              cacheStats={cacheStats}
+              onUpdatePrefs={handleUpdatePrefs}
+              onSaveLoaderConfig={handleSaveLoaderConfig}
+              onPickRuntimeDir={() => void handlePickRuntimeDir()}
+              onPickGameExe={() => void handlePickGameExe()}
+              onPickLocalFile={() => void handlePickLocalFile()}
+              onPickSlideshowFolder={() => void handlePickSlideshowFolder()}
+              onClearBgCache={handleClearBgCache}
+              onOpenFolder={handleOpenFolder}
+            />
+          )}
+        </main>
+      </div>
+
+      <LaunchDialog
+        open={launchOpen}
+        running={launchRunning}
+        progress={launchProgress}
+        finished={launchFinished}
+        onClose={() => setLaunchOpen(false)}
+        onRetry={() => void handleLaunch(lastInjectOverrideRef.current)}
+        onOpenLogs={() => {
+          setLaunchOpen(false);
+          handleNavigate('diagnostics', 'logs');
+        }}
+      />
+
+      <ToastStack toasts={toasts} />
+    </div>
+  );
+}

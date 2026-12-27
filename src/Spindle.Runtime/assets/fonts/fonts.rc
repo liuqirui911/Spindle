@@ -1,0 +1,6 @@
+// Embedded Poppins faces for the GDI+ overlay UI.
+// IDs are referenced by kFontResource* in core/overlay_ui.cpp.
+101 RCDATA "Poppins-Regular.ttf"
+102 RCDATA "Poppins-Medium.ttf"
+103 RCDATA "Poppins-SemiBold.ttf"
+104 RCDATA "Poppins-Bold.ttf"

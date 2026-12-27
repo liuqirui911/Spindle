@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+
+  /* Matte dark neutral surfaces */
+  --bg-shell: #0b090b;
+  --surface-base: #0e0c0e;
+  --surface-card: #141114;
+  --surface-elevated: #1b181d;
+  --surface-pressed: #231f26;
+  --surface-recessed: #0a080b;
+
+  /* Acrylic overlays */
+  --acrylic-home: rgba(14, 12, 16, 0.80);
+  --acrylic-home-strong: rgba(15, 13, 17, 0.90);
+  --acrylic-rail: rgba(12, 10, 14, 0.78);
+  --acrylic-curtain: rgba(11, 9, 13, 0.86);
+  --acrylic-status: rgba(12, 10, 14, 0.68);
+  --blur-acrylic: blur(22px) saturate(116%);
+  --blur-curtain: blur(26px) saturate(112%);
+
+  /* Directional hairline borders & top specular highlight */
+  --border-shell: rgba(255, 255, 255, 0.10);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-control: rgba(255, 255, 255, 0.09);
+  --border-hover: rgba(255, 255, 255, 0.15);
+  --border-divider: rgba(255, 255, 255, 0.06);
+
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --specular-top-strong: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.40);
+  --shadow-flyout: 0 14px 36px rgba(0, 0, 0, 0.58);
+  --shadow-cta: 0 6px 18px rgba(0, 0, 0, 0.50);
+
+  /* Single restrained deep teal brand accent */
+  --accent-base: #006466;
+  --accent-mid: #0a7e80;
+  --accent-pressed: #005456;
+  --accent-micro: #17a8aa;
+  --accent-tint: rgba(0, 100, 102, 0.30);
+  --accent-tint-border: rgba(23, 168, 170, 0.32);
+
+  /* Semantic status */
+  --sem-ok: #2ea073;
+  --sem-warn: #d4882a;
+  --sem-error: #d94862;
+  --win-close-hover: #c42b1c;
+
+  /* Neutral text & icon ramp */
+  --text-primary: #f2f0f5;
+  --text-body: #d5d2dc;
+  --icon-default: #c9c6cf;
+  --icon-active: #ffffff;
+  --text-secondary: #9893a2;
+  --text-tertiary: #6e6978;
+
+  /* Crisp desktop radii */
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-micro: 4px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-ui: "Segoe UI Variable", "Segoe UI", "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+
+  /* Scrollbars */
+  --scrollbar-thumb: #383340;
+  --scrollbar-track: transparent;
+
+  /* Motion */
+  --ease-fluent: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+
+  accent-color: var(--accent-mid);
+}
+
+[data-curtain="soft"] {
+  --acrylic-curtain: rgba(11, 9, 13, 0.74);
+}
+
+[data-curtain="solid"] {
+  --acrylic-curtain: rgba(11, 9, 13, 0.94);
+}

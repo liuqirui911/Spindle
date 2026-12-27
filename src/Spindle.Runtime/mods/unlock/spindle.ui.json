@@ -1,0 +1,364 @@
+{
+  "schemaVersion": 1,
+  "order": 15,
+  "title": "解锁 · 扩展",
+  "description": "画面、镜头、HUD、自动化与树脂选项（46 项，滚轮浏览）；修改后即时写入 unlock.txt 并热重载。",
+  "configFile": "unlock.txt",
+  "scroll": true,
+  "fields": [
+    {
+      "key": "PreventDetectionPopup",
+      "label": "解帧防弹窗",
+      "type": "bool",
+      "default": true,
+      "hint": "将帧率查询钳到 60/45/30 档；默认开启"
+    },
+    {
+      "key": "LowRenderScale",
+      "label": "低渲染精度",
+      "type": "bool",
+      "default": false,
+      "hint": "覆盖游戏内部渲染缩放目标"
+    },
+    {
+      "key": "RenderScaleValue",
+      "label": "渲染精度",
+      "type": "float",
+      "min": 0.01,
+      "max": 3,
+      "step": 0.01,
+      "default": 1,
+      "unit": "×",
+      "hint": "0.01–3.00 · 开启低渲染精度后生效"
+    },
+    {
+      "key": "TouchScreen",
+      "label": "手机端 UI 模式",
+      "type": "bool",
+      "default": false,
+      "hint": "切换触屏输入与手机 HUD；关闭后恢复 PC 鼠标"
+    },
+    {
+      "key": "DisableCameraSmooth",
+      "label": "禁用视角输入平滑",
+      "type": "bool",
+      "default": false,
+      "hint": "取消鼠标视角的微小平滑"
+    },
+    {
+      "key": "DisableCameraBlend",
+      "label": "禁用镜头平滑过渡",
+      "type": "bool",
+      "default": false,
+      "hint": "镜头状态切换瞬间完成"
+    },
+    {
+      "key": "DisableCameraCollision",
+      "label": "禁用镜头碰撞",
+      "type": "bool",
+      "default": false,
+      "hint": "镜头不再被墙体/地形挡住"
+    },
+    {
+      "key": "EnableCameraDistance",
+      "label": "镜头距离上限",
+      "type": "bool",
+      "default": false,
+      "hint": "放宽第三人称镜头的最大距离"
+    },
+    {
+      "key": "CameraMaxDistance",
+      "label": "最大镜头距离",
+      "type": "float",
+      "min": 6,
+      "max": 100,
+      "step": 0.5,
+      "default": 12,
+      "unit": "m",
+      "hint": "最小 6m · 默认 12m"
+    },
+    {
+      "key": "EnableCameraOffset",
+      "label": "镜头偏移",
+      "type": "bool",
+      "default": false,
+      "hint": "按相机朝向平移镜头位置；F7 可切换（F6 在 7.3 会打开奇域界面）"
+    },
+    {
+      "key": "CameraOffsetKey",
+      "label": "镜头偏移开关键",
+      "type": "key",
+      "default": "F7",
+      "hint": "默认 F7（F6 在 7.3 会打开奇域界面）"
+    },
+    {
+      "key": "CameraOffsetX",
+      "label": "镜头 X 偏移",
+      "type": "float",
+      "min": -5,
+      "max": 5,
+      "step": 0.1,
+      "default": 0,
+      "unit": "m",
+      "hint": "左右偏移 -5.0–5.0"
+    },
+    {
+      "key": "CameraOffsetY",
+      "label": "镜头 Y 偏移",
+      "type": "float",
+      "min": -5,
+      "max": 5,
+      "step": 0.1,
+      "default": 0,
+      "unit": "m",
+      "hint": "垂直偏移 -5.0–5.0"
+    },
+    {
+      "key": "CameraOffsetZ",
+      "label": "镜头 Z 偏移",
+      "type": "float",
+      "min": -5,
+      "max": 5,
+      "step": 0.1,
+      "default": 0,
+      "unit": "m",
+      "hint": "前后偏移 -5.0–5.0"
+    },
+    {
+      "key": "CameraHeightTransitionSpeed",
+      "label": "镜头偏移过渡速度",
+      "type": "float",
+      "min": 0.1,
+      "max": 30,
+      "step": 0.1,
+      "default": 8,
+      "unit": "",
+      "hint": "0.1–30 · 默认 8"
+    },
+    {
+      "key": "DisableDamageText",
+      "label": "禁用伤害跳字",
+      "type": "bool",
+      "default": false,
+      "hint": "不再显示任何伤害数字"
+    },
+    {
+      "key": "DisableFog",
+      "label": "禁用雾气",
+      "type": "bool",
+      "default": false,
+      "hint": "清空雾效渲染数据"
+    },
+    {
+      "key": "DisableCharFade",
+      "label": "反角色虚化",
+      "type": "bool",
+      "default": false,
+      "hint": "角色靠近镜头时不再透明虚化"
+    },
+    {
+      "key": "EnableAntiCensor",
+      "label": "反和谐（模型/立绘替换）",
+      "type": "bool",
+      "default": false,
+      "hint": "替换区域资源索引与剧情服装模型，加载国际服资源；属于模型/立绘替换"
+    },
+    {
+      "key": "HideGrass",
+      "label": "隐藏草地",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏世界草地；开关立即生效并恢复，不会隐藏草种子/交互/特效"
+    },
+    {
+      "key": "HideGrassIndiscriminate",
+      "label": "无差别隐藏草",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏所有名称含 Grass 的草地对象；已排除草种子/交互/特效"
+    },
+    {
+      "key": "UseSystemCursor",
+      "label": "始终系统指针",
+      "type": "bool",
+      "default": false,
+      "hint": "游戏内鼠标指针强制为系统箭头"
+    },
+    {
+      "key": "EnableCustomTitle",
+      "label": "自定义窗口标题",
+      "type": "bool",
+      "default": false,
+      "hint": "标题文本由 unlock.txt 的 CustomTitleText 配置"
+    },
+    {
+      "key": "CustomTitleText",
+      "label": "窗口标题文本",
+      "type": "string",
+      "default": "原神",
+      "hint": "EnableCustomTitle 开启后写入窗口标题 · 最多 120 字节"
+    },
+    {
+      "key": "HideQuestBanner",
+      "label": "隐藏任务横幅",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏地图页任务横幅"
+    },
+    {
+      "key": "HideProfileUID",
+      "label": "隐藏资料页 UID",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏 ESC 资料页 UID"
+    },
+    {
+      "key": "HideProfileBirthday",
+      "label": "隐藏资料页生日",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏 ESC 资料页生日"
+    },
+    {
+      "key": "HideMainUI",
+      "label": "隐藏主界面 HUD",
+      "type": "bool",
+      "default": false,
+      "hint": "隐藏主界面 HUD 文本/图标"
+    },
+    {
+      "key": "EnableRainbowDamage",
+      "label": "伤害跳字颜色修改",
+      "type": "bool",
+      "default": false,
+      "hint": "覆盖伤害数字的多种颜色读取"
+    },
+    {
+      "key": "RainbowDamageMode",
+      "label": "跳字颜色模式",
+      "type": "int",
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "hint": "0 动态循环 · 1 固定颜色"
+    },
+    {
+      "key": "RainbowFixedColorIdx",
+      "label": "固定颜色索引",
+      "type": "int",
+      "min": 0,
+      "max": 7,
+      "step": 1,
+      "default": 0,
+      "unit": "",
+      "hint": "0–7 · 模式 1 生效"
+    },
+    {
+      "key": "DisableUnderwaterMask",
+      "label": "禁用下水遮罩",
+      "type": "bool",
+      "default": false,
+      "hint": "去掉水下遮罩/水面变色"
+    },
+    {
+      "key": "RedirectCraft",
+      "label": "合成台重定向",
+      "type": "bool",
+      "default": false,
+      "hint": "打开任意入口都跳转合成台"
+    },
+    {
+      "key": "CraftKey",
+      "label": "快捷合成台键",
+      "type": "key",
+      "default": "F12",
+      "hint": "默认 F12"
+    },
+    {
+      "key": "EnableDomainMap",
+      "label": "秘境内跳转地图",
+      "type": "bool",
+      "default": false,
+      "hint": "在秘境/挑战中允许打开地图跳转"
+    },
+    {
+      "key": "ClockSpeedup",
+      "label": "快速调整时间",
+      "type": "bool",
+      "default": false,
+      "hint": "时钟界面点击确认后直接完成"
+    },
+    {
+      "key": "AutoCook",
+      "label": "自动烹饪",
+      "type": "bool",
+      "default": false,
+      "hint": "按快捷键直接打开烹饪页"
+    },
+    {
+      "key": "AutoCookKey",
+      "label": "自动烹饪键",
+      "type": "key",
+      "default": "F10",
+      "hint": "默认 F10"
+    },
+    {
+      "key": "AutoExpedition",
+      "label": "自动探索派遣",
+      "type": "bool",
+      "default": false,
+      "hint": "按快捷键直接打开派遣页"
+    },
+    {
+      "key": "AutoExpeditionKey",
+      "label": "自动探索派遣键",
+      "type": "key",
+      "default": "F9",
+      "hint": "默认 F9"
+    },
+    {
+      "key": "ResinItem000106",
+      "label": "使用原粹树脂领取奖励",
+      "type": "bool",
+      "default": true,
+      "hint": "合成树脂领取选项"
+    },
+    {
+      "key": "ResinItem000201",
+      "label": "使用原石领取奖励",
+      "type": "bool",
+      "default": true,
+      "hint": "原石补充树脂选项"
+    },
+    {
+      "key": "ResinItem107009",
+      "label": "使用脆弱树脂领取奖励",
+      "type": "bool",
+      "default": true,
+      "hint": "脆弱树脂选项"
+    },
+    {
+      "key": "ResinItem107012",
+      "label": "使用须臾树脂领取奖励",
+      "type": "bool",
+      "default": true,
+      "hint": "须臾树脂选项"
+    },
+    {
+      "key": "ResinItem220007",
+      "label": "使用浓缩树脂领取奖励",
+      "type": "bool",
+      "default": true,
+      "hint": "浓缩树脂选项"
+    },
+    {
+      "key": "EnablePaimonFollow",
+      "label": "派蒙跟随",
+      "type": "bool",
+      "default": false,
+      "hint": "派蒙被隐藏时自动重新召唤"
+    }
+  ]
+}

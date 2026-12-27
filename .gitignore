@@ -1,0 +1,20 @@
+/build/
+/out/
+/dist/
+/.vs/
+*.user
+*.suo
+*.obj
+*.pdb
+*.ilk
+__pycache__/
+*.pyc
+/_report_inspect/
+
+# Private research assets: local/private distribution only — NEVER commit or publish to GitHub.
+# 私有研究资料：只允许本地保存或私下分发，绝不提交、推送或上传到 GitHub。
+/research/
+
+node_modules/
+/src/Spindle.Launcher/dist/
+/src/Spindle.Launcher/src-tauri/target/

@@ -1,0 +1,56 @@
+# Spindle unlock module
+# Values are hot-reloaded after Loader UI edits.
+
+# ---- FPS / render ----
+PreventDetectionPopup=1
+LowRenderScale=0
+RenderScaleValue=1.00
+
+# ---- input / camera ----
+TouchScreen=0
+DisableCameraSmooth=0
+DisableCameraBlend=0
+DisableCameraCollision=0
+EnableCameraDistance=0
+CameraMaxDistance=12.0
+EnableCameraOffset=0
+CameraOffsetKey=F7
+CameraOffsetX=0.0
+CameraOffsetY=0.0
+CameraOffsetZ=0.0
+CameraHeightTransitionSpeed=8.0
+
+# ---- visual / HUD ----
+DisableDamageText=0
+DisableFog=0
+DisableCharFade=0
+EnableAntiCensor=0
+HideGrass=0
+HideGrassIndiscriminate=0
+UseSystemCursor=0
+EnableCustomTitle=0
+CustomTitleText=原神
+HideQuestBanner=0
+HideProfileUID=0
+HideProfileBirthday=0
+HideMainUI=0
+EnableRainbowDamage=0
+RainbowDamageMode=0
+RainbowFixedColorIdx=0
+DisableUnderwaterMask=0
+
+# ---- gameplay / automation ----
+RedirectCraft=0
+CraftKey=F12
+EnableDomainMap=0
+ClockSpeedup=0
+AutoCook=0
+AutoCookKey=F10
+AutoExpedition=0
+AutoExpeditionKey=F9
+ResinItem000106=1
+ResinItem000201=1
+ResinItem107009=1
+ResinItem107012=1
+ResinItem220007=1
+EnablePaimonFollow=0

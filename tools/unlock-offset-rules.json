@@ -1,0 +1,733 @@
+{
+  "schemaVersion": 1,
+  "description": "Genshin 7.3.0 unlock field-offset extraction rules. anchorRules decode wildcarded core.json fields; binaryRules recover offsets from disassembled mapped functions; layoutRules compute field offsets from the rebuild_v5 dump.cs field order; needsAnchor tracks native-container values that still require a new mapped anchor; constants tracks ABI/semantic values. Baselines are for the 7.3.0 build only.",
+  "rootModel": {
+    "arg:rcx": "entry RCX (first integer/pointer argument)",
+    "arg:rdx": "entry RDX (second integer/pointer argument)",
+    "arg:r8": "entry R8 (third integer/pointer argument)",
+    "arg:r9": "entry R9 (fourth integer/pointer argument)",
+    "*[arg:rcx+0x18]": "one-level pointer loaded from RCX+0x18; e.g. PipelineCameraGlobalConfig reached through self"
+  },
+  "anchorRules": [
+    {
+      "field": "CameraTweaks.InputManagerSlot",
+      "anchor": "unlock.Game73.InputRoot",
+      "offset": "0x0A",
+      "encoding": "u32",
+      "baseline": "0x7170",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "InputRoot + 0x0A"
+    },
+    {
+      "field": "CameraTweaks.ViewInputActive",
+      "anchor": "unlock.Game73.DispatchGate",
+      "offset": "0x0E",
+      "encoding": "u32",
+      "baseline": "0x17BC",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "DispatchGate + 0x0E"
+    },
+    {
+      "field": "CameraTweaks.ViewInputBinding",
+      "anchor": "unlock.Game73.DispatchGate",
+      "offset": "0x15",
+      "encoding": "u32",
+      "baseline": "0x8D8",
+      "min": "0x8",
+      "max": "0x1000000",
+      "note": "DispatchGate + 0x15"
+    },
+    {
+      "field": "CameraTweaks.ViewBindingOwner",
+      "anchor": "unlock.Game73.DispatchGate",
+      "offset": "0x21",
+      "encoding": "u8",
+      "baseline": "0x10",
+      "min": "0x8",
+      "max": "0x1000000",
+      "note": "DispatchGate + 0x21"
+    },
+    {
+      "field": "CameraTweaks.ViewBindingTarget",
+      "anchor": "unlock.Game73.DispatchGate",
+      "offset": "0x28",
+      "encoding": "u8",
+      "baseline": "0x30",
+      "min": "0x8",
+      "max": "0x1000000",
+      "note": "DispatchGate + 0x28"
+    },
+    {
+      "field": "CameraTweaks.ViewInputEvent",
+      "anchor": "unlock.Game73.DispatchConvert",
+      "offset": "0x03",
+      "encoding": "u32",
+      "baseline": "0x440",
+      "min": "0x20",
+      "max": "0xFFFFEF",
+      "note": "DispatchConvert + 3"
+    },
+    {
+      "field": "CameraTweaks.BlenderElapsed",
+      "anchor": "unlock.Game73.BlendTimers",
+      "offset": "0x04",
+      "encoding": "u32",
+      "baseline": "0x1DC",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "BlendTimers + 4"
+    },
+    {
+      "field": "CameraTweaks.BlenderDuration",
+      "anchor": "unlock.Game73.BlendTimers",
+      "offset": "0x0D",
+      "encoding": "u32",
+      "baseline": "0x1E0",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "BlendTimers + 0x0D"
+    },
+    {
+      "field": "CameraDistance.GlobalConfig",
+      "anchor": "unlock.Game73.DistanceConfig",
+      "offset": "0x03",
+      "encoding": "u8",
+      "baseline": "0x18",
+      "min": "0x08",
+      "max": "0xFF",
+      "note": "DistanceConfig + 3"
+    },
+    {
+      "field": "CameraDistance.MinimumDistance",
+      "anchor": "unlock.Game73.DistanceConfig",
+      "offset": "0x14",
+      "encoding": "u8",
+      "baseline": "0x34",
+      "min": "0x08",
+      "max": "0xFF",
+      "note": "DistanceConfig + 0x14"
+    },
+    {
+      "field": "CameraCollision.SkipProtection",
+      "anchor": "unlock.Game73.CollisionGuard",
+      "offset": "0x02",
+      "encoding": "u32",
+      "baseline": "0x291",
+      "min": "0x20",
+      "max": "0x100000",
+      "note": "CollisionGuard + 2"
+    },
+    {
+      "field": "CameraCollision.LookAt",
+      "anchor": "unlock.Game73.CollisionLookAt",
+      "offset": "0x03",
+      "encoding": "u32",
+      "baseline": "0xA8",
+      "min": "0x20",
+      "max": "0x100000",
+      "note": "CollisionLookAt + 3"
+    },
+    {
+      "field": "ResinChoices.ListOffset",
+      "anchor": "unlock.Game73.ResinListRead",
+      "offset": "0x03",
+      "encoding": "u32",
+      "baseline": "0x238",
+      "min": "0x20",
+      "max": "0x1000",
+      "align": 8,
+      "note": "ResinListRead + 3"
+    },
+    {
+      "field": "ResinChoices.ViewOffset",
+      "anchor": "unlock.Game73.RefreshView",
+      "offset": "0x03",
+      "encoding": "u32",
+      "baseline": "0x220",
+      "min": "0x20",
+      "max": "0x1000",
+      "align": 8,
+      "note": "RefreshView + 3; must equal ViewStore + 3"
+    },
+    {
+      "field": "ResinChoices.CachedNativePointer",
+      "anchor": "unlock.Game73.RefreshView",
+      "offset": "0x0F",
+      "encoding": "u8",
+      "baseline": "0x10",
+      "min": "0x08",
+      "max": "0x7F",
+      "note": "RefreshView + 0x0F; must equal ViewStore + 0x0F"
+    },
+    {
+      "field": "ResinChoices.GameObjectOffset",
+      "anchor": "unlock.Game73.ViewObject",
+      "offset": "0x03",
+      "encoding": "u8",
+      "baseline": "0x28",
+      "min": "0x08",
+      "max": "0x1000000",
+      "note": "ViewObject + 3 (CN disp8)"
+    },
+    {
+      "field": "ResinChoices.InventoryOffset",
+      "anchor": "unlock.Game73.InventoryRead",
+      "offset": "0x11",
+      "encoding": "u32",
+      "baseline": "0x73D0",
+      "min": "0x20",
+      "max": "0x1000000",
+      "align": 8,
+      "note": "InventoryRead + 0x11"
+    },
+    {
+      "field": "Automation.CookCtxV2",
+      "anchor": "unlock.Game73.CookPage",
+      "offset": "0x3C",
+      "encoding": "u8",
+      "baseline": "0x10",
+      "min": "0x08",
+      "max": "0xFF",
+      "note": "CookPage + 0x3C; opcode 4C 89 73 checked separately"
+    },
+    {
+      "field": "Automation.CookCtxV35",
+      "anchor": "unlock.Game73.CookPage",
+      "offset": "0xBF",
+      "encoding": "u8",
+      "baseline": "0x20",
+      "min": "0x08",
+      "max": "0xFF",
+      "note": "CookPage + 0xBF; opcode 48 89 58 checked separately"
+    },
+    {
+      "field": "Automation.CookFireState",
+      "anchor": "unlock.Game73.CookFire",
+      "offset": "0x11",
+      "encoding": "u32",
+      "baseline": "0x280",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "CookFire + 0x11"
+    },
+    {
+      "field": "Automation.CookFireParam",
+      "anchor": "unlock.Game73.CookFireParam",
+      "offset": "0x02",
+      "encoding": "u32",
+      "baseline": "0x28C",
+      "min": "0x20",
+      "max": "0x1000000",
+      "note": "CookFireParam + 2"
+    }
+  ],
+  "anchorChecks": [
+    {
+      "kind": "readEqualsField",
+      "anchor": "unlock.Game73.DispatchConvert",
+      "offset": "0x57",
+      "encoding": "u32",
+      "field": "CameraTweaks.ViewInputEvent",
+      "delta": "0x08",
+      "note": "second event write is event+8"
+    },
+    {
+      "kind": "readEqualsField",
+      "anchor": "unlock.Game73.DispatchConvert",
+      "offset": "0x8D",
+      "encoding": "u32",
+      "field": "CameraTweaks.ViewInputEvent",
+      "delta": "0x10",
+      "note": "third event write is event+16"
+    },
+    {
+      "kind": "readEqualsField",
+      "anchor": "unlock.Game73.BlendTimers",
+      "offset": "0x1C",
+      "encoding": "u32",
+      "field": "CameraTweaks.BlenderElapsed",
+      "delta": "0x0",
+      "note": "stored elapsed matches elapsed field"
+    },
+    {
+      "kind": "readEqualsField",
+      "anchor": "unlock.Game73.ViewStore",
+      "offset": "0x03",
+      "encoding": "u32",
+      "field": "ResinChoices.ViewOffset",
+      "delta": "0x0",
+      "note": "ViewStore and RefreshView select the same view field"
+    },
+    {
+      "kind": "readEqualsField",
+      "anchor": "unlock.Game73.ViewStore",
+      "offset": "0x0F",
+      "encoding": "u8",
+      "field": "ResinChoices.CachedNativePointer",
+      "delta": "0x0",
+      "note": "ViewStore and RefreshView select the same cached-native-pointer field"
+    },
+    {
+      "kind": "fieldsDiffer",
+      "left": "Automation.CookFireState",
+      "right": "Automation.CookFireParam",
+      "note": "the two auto-cook float fields must be distinct"
+    }
+  ],
+  "linkChecks": [
+    {
+      "anchor": "unlock.genshin.resin.refresh_setup_call_site",
+      "instructionOffset": "0x0",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.SetupResinList",
+      "note": "SetupCall calls SetupResinList"
+    },
+    {
+      "anchor": "unlock.genshin.resin.setup_view_refresh_jump",
+      "instructionOffset": "0x0",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.RefreshResinList",
+      "note": "RefreshJump jumps to RefreshResinList"
+    },
+    {
+      "anchor": "unlock.Game73.InventoryRead",
+      "instructionOffset": "0x1F",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.ItemCount",
+      "note": "inventory count call target"
+    },
+    {
+      "anchor": "unlock.Game73.CookSubmit",
+      "instructionOffset": "0x3",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.ShowPage",
+      "note": "cook submit shows page through ShowPage"
+    },
+    {
+      "anchor": "unlock.genshin.domain_map.source_guard_call_site",
+      "instructionOffset": "0x0",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.SourceGuard",
+      "note": "guard call target"
+    },
+    {
+      "anchor": "unlock.genshin.domain_map.daily_fight_call_site",
+      "instructionOffset": "0x5",
+      "relOffset": "0x1",
+      "instrSize": 5,
+      "target": "unlock.Game73.DungeonTypeCheck",
+      "note": "daily fight type-3 call target; return bias follows"
+    }
+  ],
+  "byteChecks": [
+    {
+      "anchor": "unlock.Game73.CookPage",
+      "offset": "0x39",
+      "bytes": "4C 89 73",
+      "note": "mov [rbx+disp8], r14d opcode before CookCtxV2"
+    },
+    {
+      "anchor": "unlock.Game73.CookPage",
+      "offset": "0xBC",
+      "bytes": "48 89 58",
+      "note": "mov [rax+disp8], rbx opcode before CookCtxV35"
+    }
+  ],
+  "binaryRules": [
+    {
+      "kind": "displacement",
+      "field": "CameraDistance.StateMode",
+      "function": "unlock.Game73.InitializeRadius",
+      "base": "arg:r8",
+      "size": 4,
+      "access": "read",
+      "min": "0x100",
+      "max": "0x1FF",
+      "pick": "unique",
+      "baseline": "0x13C",
+      "required": true,
+      "note": "state input field; InitializeRadius + ? only 4-byte read on state in 0x100..0x1FF"
+    },
+    {
+      "kind": "displacement",
+      "field": "CameraDistance.StateBlend",
+      "function": "unlock.Game73.InitializeRadius",
+      "base": "arg:r8",
+      "size": 4,
+      "mnemonic": [
+        "cmp"
+      ],
+      "immediate": "0x0",
+      "min": "0x20",
+      "max": "0x100",
+      "pick": "unique",
+      "baseline": "0x34",
+      "required": true,
+      "note": "state input field compared directly against 0 (Normal mode blend check)"
+    },
+    {
+      "kind": "displacement",
+      "field": "CameraDistance.StateRadiusMode",
+      "function": "unlock.Game73.InitializeRadius",
+      "base": "arg:r8",
+      "size": 4,
+      "access": "read",
+      "min": "0x400",
+      "max": "0x4FF",
+      "pick": "baseline",
+      "baseline": "0x4C4",
+      "required": true,
+      "note": "first of the three state fields passed to IsRadiusMode; constrained set leaves several reads, baseline selects 0x4C4 and alternatives stay visible"
+    },
+    {
+      "kind": "displacement",
+      "field": "CameraCollision.SkipProtection",
+      "function": "unlock.Game73.CollisionTick",
+      "base": "arg:r8",
+      "size": 1,
+      "mnemonic": [
+        "cmp"
+      ],
+      "immediate": "0x0",
+      "min": "0x200",
+      "max": "0x300",
+      "pick": "unique",
+      "baseline": "0x291",
+      "required": true,
+      "note": "input camera state byte checked against 0"
+    },
+    {
+      "kind": "displacement",
+      "field": "CameraCollision.EventTarget",
+      "function": "unlock.Game73.CollisionTick",
+      "base": "arg:r8",
+      "size": 1,
+      "mnemonic": [
+        "cmp"
+      ],
+      "immediate": "0x1",
+      "min": "0x200",
+      "max": "0x300",
+      "pick": "unique",
+      "baseline": "0x293",
+      "required": true,
+      "note": "input camera state byte checked against 1"
+    },
+    {
+      "kind": "displacement",
+      "field": "CameraCollision.DesiredPosition",
+      "function": "unlock.Game73.CollisionTick",
+      "base": "arg:r8",
+      "size": 16,
+      "access": "read",
+      "min": "0x20",
+      "max": "0x100",
+      "pick": "baseline",
+      "baseline": "0x60",
+      "required": true,
+      "note": "16-byte input-state vector; six candidates exist in the range, baseline selects 0x60 and alternatives stay visible"
+    },
+    {
+      "kind": "displacement",
+      "field": "PaimonFollow.StructGateByte",
+      "function": "unlock.Game73.AvatarPaimonAppear",
+      "rawBase": "rcx",
+      "size": 1,
+      "mnemonic": [
+        "cmp"
+      ],
+      "immediate": "0x0",
+      "min": "0x20",
+      "max": "0x400",
+      "pick": "unique",
+      "baseline": "0xC7",
+      "required": true,
+      "note": "singleton loaded by mov rcx,[rip+disp] followed by cmp byte ptr [rcx+disp32],0"
+    },
+    {
+      "kind": "max_access_extent",
+      "field": "DisplayFog.StructureSize",
+      "function": "unlock.Game73.DisplayFog",
+      "base": "arg:rcx",
+      "access": "write",
+      "baseline": "0x194",
+      "required": true,
+      "note": "copy routine writes every field of the dest struct; highest write end = struct size (0x190 + 4)"
+    },
+    {
+      "kind": "call_return_bias",
+      "field": "DomainMap.DailyCallReturnBias",
+      "function": "unlock.genshin.domain_map.daily_fight_call_site",
+      "target": "unlock.Game73.DungeonTypeCheck",
+      "baseline": "0xA",
+      "required": true,
+      "note": "call instruction at target+5, length 5 -> return address target+0xA"
+    },
+    {
+      "kind": "shared_rip",
+      "fields": [
+        {
+          "field": "DomainMap.TypeToModules",
+          "function": "unlock.Game73.DungeonTypeCheck"
+        },
+        {
+          "field": "DomainMap.GuardToModules",
+          "function": "unlock.Game73.SourceGuard"
+        }
+      ],
+      "baseline": [
+        "0x8",
+        "0x12"
+      ],
+      "required": true,
+      "note": "both functions load the same RIP-relative modules pointer; offset in each function is the TypeToModules/GuardToModules field"
+    },
+    {
+      "kind": "displacement",
+      "field": "DomainMap.ModuleDungeonSlot",
+      "function": "unlock.Game73.DungeonTypeCheck",
+      "rawBase": "rax",
+      "size": 8,
+      "access": "read",
+      "min": "0x1000",
+      "max": "0x10000",
+      "pick": "unique",
+      "baseline": "0x62C0",
+      "required": true,
+      "note": "module table pointer is loaded via RIP; the only 8-byte field read in 0x1000..0x10000 is 0x62C0"
+    },
+    {
+      "kind": "displacement",
+      "field": "DomainMap.ModuleSceneSlot",
+      "function": "unlock.Game73.CookHandler",
+      "rawBase": "rax",
+      "size": 8,
+      "access": "read",
+      "min": "0x7000",
+      "max": "0x9000",
+      "pick": "baseline",
+      "baseline": "0x7DF0",
+      "required": false,
+      "note": "cross-subsystem corroboration: CookHandler loads the scene module at 0x7DF0 from the same module table shape; keep reviewing with runtime DomainMap behavior"
+    }
+  ],
+  "needsAnchor": [
+    {
+      "field": "CameraTweaks.InputModeField",
+      "baseline": "0x150",
+      "reason": "Inherited from the original 7.3.0 hardcoded offset baseline; not independently re-derived by the extractor. Manager object is loaded through a native global container slot (global pointer + 0x7170); its class is not represented in dump.cs, so layout rules cannot resolve the 0x150 mode int. Keep the binary/dynamic probe anchor."
+    },
+    {
+      "field": "DomainMap.ModuleTransitionSlot",
+      "baseline": "0xE950",
+      "reason": "Inherited from the original 7.3.0 hardcoded offset baseline; not independently re-derived by the extractor. 0xE950 is a slot in the native global module container (global pointer at RVA 0x56ED890), not a field of a dump.cs class. Transition object fields are layout-resolved; only the container slot remains needs-anchor."
+    }
+  ],
+  "constants": [
+    {
+      "field": "CameraTweaks.KeyboardMouseMode",
+      "value": "0x2",
+      "reason": "Semantic enum value compared with InputMode(); not derivable as an object field offset."
+    },
+    {
+      "field": "ResinChoices.ArrayData",
+      "value": "0x20",
+      "reason": "IL2CPP managed array payload ABI (Il2CppArray data offset); independent of game class layout."
+    }
+  ],
+  "layoutRules": [
+    {
+      "kind": "fields",
+      "field": "CameraDistance.MaximumFields",
+      "type": "PipelineCameraGlobalConfig",
+      "fields": [
+        "MAX_RADIUS_MOVING",
+        "MAX_RADIUS_CLIMBING",
+        "MAX_RADIUS_FLYING",
+        "MAX_RADIUS_COMBAT",
+        "SETTING_RADIUS_ADJUST_MAX_PC",
+        "SETTING_RADIUS_ADJUST_MAX_PS4",
+        "SETTING_RADIUS_ADJUST_MAX_MOBILE"
+      ],
+      "baseline": [
+        "0x60",
+        "0x64",
+        "0x68",
+        "0x6C",
+        "0xA4",
+        "0xA8",
+        "0xAC"
+      ],
+      "required": true,
+      "note": "seven PipelineCameraGlobalConfig float limits; object header +0x10 included. Replaces the old InitializeRadius candidate-set partial rule."
+    },
+    {
+      "kind": "field",
+      "field": "CameraDistance.StateMode",
+      "type": "AKFKGNPDCKL",
+      "fieldPath": "HOFHGHEOBAJ",
+      "baseline": "0x13C",
+      "required": true,
+      "note": "int state field compared to 1 in InitializeRadius; binary rule remains an independent cross-check."
+    },
+    {
+      "kind": "field",
+      "field": "CameraDistance.StateBlend",
+      "type": "AKFKGNPDCKL",
+      "fieldPath": "MJAIIGECBFN.MNNECFAFJIM",
+      "baseline": "0x34",
+      "required": true,
+      "note": "Nested AHMACFLBJEE enum field at the front of AKFKGNPDCKL; read as 4-byte blend/mode value in InitializeRadius."
+    },
+    {
+      "kind": "field",
+      "field": "CameraDistance.StateRadiusMode",
+      "type": "AKFKGNPDCKL",
+      "fieldPath": "KJCOILMCABO",
+      "baseline": "0x4C4",
+      "required": true,
+      "note": "KDMEHHDPEKH (three uint32) radius-mode sub-object passed by address to IsRadiusMode."
+    },
+    {
+      "kind": "field",
+      "field": "CameraCollision.DesiredPosition",
+      "type": "JPIPEBDMJPD",
+      "fieldPath": "CDEHHLHNNHO",
+      "baseline": "0x60",
+      "required": true,
+      "note": "Fifth Vector3d field of the unboxed collision input state."
+    },
+    {
+      "kind": "field",
+      "field": "CameraCollision.CameraMode",
+      "type": "JPIPEBDMJPD",
+      "fieldPath": "HOFHGHEOBAJ",
+      "baseline": "0x240",
+      "required": true,
+      "note": "int32 camera mode field of the unboxed collision input state."
+    },
+    {
+      "kind": "field",
+      "field": "CameraCollision.CameraUp",
+      "type": "CameraStateData",
+      "fieldPath": "Up",
+      "baseline": "0x18",
+      "required": true,
+      "note": "CameraStateData.Up (Vector3d) at object offset 0x18; same native offset consumed by the collision tick."
+    },
+    {
+      "kind": "field",
+      "field": "CameraCollision.Position",
+      "type": "CameraStateData",
+      "fieldPath": "Position",
+      "baseline": "0x30",
+      "required": true,
+      "note": "CameraStateData.Position (Vector3d) at object offset 0x30."
+    },
+    {
+      "kind": "field",
+      "field": "CameraCollision.Orientation",
+      "type": "CameraStateData",
+      "fieldPath": "Orientation",
+      "baseline": "0x48",
+      "required": true,
+      "note": "CameraStateData.Orientation (Quaterniond) at object offset 0x48."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.SceneRootToScene",
+      "type": "CDEPJDEJMFI",
+      "fieldPath": "<BPCEMEMIJIG>k__BackingField",
+      "baseline": "0x70",
+      "required": true,
+      "note": "Scene-module GNNIBBLIKNL backing field; CookHandler loads [sceneModule+0x70] before calling GNNIBBLIKNL methods."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.SceneToScript",
+      "type": "GNNIBBLIKNL",
+      "fieldPath": "ALCFEGDOEJK",
+      "baseline": "0x28",
+      "required": true,
+      "note": "GNNIBBLIKNL to SceneScriptData reference."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.ScriptState",
+      "type": "SceneScriptData",
+      "fieldPath": "stageType",
+      "baseline": "0x70",
+      "required": true,
+      "note": "SceneScriptData.stageType int32 at object offset 0x70; compared to 1 by StableDomain."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.SceneState",
+      "type": "GNNIBBLIKNL",
+      "fieldPath": "HHILCNBJDNP",
+      "baseline": "0x58",
+      "required": true,
+      "note": "GNNIBBLIKNL enum state field at object offset 0x58; compared to 4 by StableDomain."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.TransitionRootToObject",
+      "type": "CEPKDLJFHFL",
+      "fieldPath": "JEKBBCLAOJH",
+      "baseline": "0x68",
+      "required": true,
+      "note": "Transition manager's active NKNECHCCKNN object field."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.TransitionState",
+      "type": "NKNECHCCKNN",
+      "fieldPath": "OAMNBGCJAAO",
+      "baseline": "0x28",
+      "required": true,
+      "note": "NKNECHCCKNN enum state field at object offset 0x28; compared to 10 by StableDomain."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.TransitionDungeonId",
+      "type": "NKNECHCCKNN",
+      "fieldPath": "OLIGGHKMMKJ",
+      "baseline": "0x44",
+      "required": true,
+      "note": "uint32 dungeon id in NKNECHCCKNN at object offset 0x44."
+    },
+    {
+      "kind": "field",
+      "field": "DomainMap.DungeonId",
+      "type": "EHHKFENGJFD",
+      "fieldPath": "GDBMJIEEMLN",
+      "baseline": "0x1D4",
+      "required": true,
+      "note": "uint32 dungeon id in EHHKFENGJFD at object offset 0x1D4."
+    },
+    {
+      "kind": "fields",
+      "field": "UpdateInnerTarget.Fields",
+      "type": "PostProcessLayer",
+      "fields": [
+        "m_InnerResolutionScale",
+        "<m_InnerResWidth>k__BackingField",
+        "<m_InnerResSecondWidth>k__BackingField"
+      ],
+      "baseline": [
+        "0x88",
+        "0x94",
+        "0x9C"
+      ],
+      "required": true,
+      "note": "PostProcessLayer inner-resolution fields: float 0x88, int width 0x94, int second width 0x9C; Hooks.cpp qword clears cover width+height pairs."
+    }
+  ]
+}

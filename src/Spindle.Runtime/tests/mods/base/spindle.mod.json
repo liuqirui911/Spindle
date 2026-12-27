@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "test.mods.base",
+  "version": "1.0.0",
+  "entry": "base_mod.dll",
+  "dependencies": {
+    "spindle": ">=0.1.0",
+    "test.mods.dep": ">=1.0.0"
+  }
+}

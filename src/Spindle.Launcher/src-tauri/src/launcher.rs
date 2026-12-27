@@ -1,0 +1,620 @@
+use crate::models::{
+    LaunchFinishedEvent, LaunchProgressEvent, LaunchResultAdapter, LaunchResultMod,
+    LaunchResultSummary, LauncherPrefs, LogFileEntry, MappingVersionInfo, ModRecord, PreflightItem,
+};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use chrono::Local;
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom};
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::thread;
+use std::time::{Duration, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const MAX_LOG_BYTES: u64 = 512 * 1024;
+const MAX_IMAGE_BYTES: u64 = 15 * 1024 * 1024;
+
+pub fn run_preflight(
+    runtime_root: Option<&Path>,
+    game_exe: Option<&Path>,
+    running_pids: &[u32],
+    mappings: &[MappingVersionInfo],
+    mods: &[ModRecord],
+) -> Vec<PreflightItem> {
+    let mut items = Vec::new();
+
+    match runtime_root {
+        Some(root) if root.join("bin").join("SpindleInjector.exe").is_file() => {
+            items.push(PreflightItem {
+                id: "runtime_root".to_string(),
+                label: "Runtime 根目录".to_string(),
+                status: "ok".to_string(),
+                detail: "已定位可执行组件目录".to_string(),
+                path: Some(root.to_string_lossy().to_string()),
+            });
+            for (id, label, rel) in [
+                ("injector", "SpindleInjector.exe", r"bin\SpindleInjector.exe"),
+                ("runtime_dll", "SpindleRuntime.dll", r"bin\SpindleRuntime.dll"),
+                (
+                    "adapter",
+                    "SpindleAdapter.Genshin.dll",
+                    r"adapters\genshin\SpindleAdapter.Genshin.dll",
+                ),
+            ] {
+                let p = root.join(rel);
+                let ok = p.is_file();
+                items.push(PreflightItem {
+                    id: id.to_string(),
+                    label: label.to_string(),
+                    status: if ok { "ok" } else { "error" }.to_string(),
+                    detail: if ok { "已就绪" } else { "文件缺失" }.to_string(),
+                    path: Some(p.to_string_lossy().to_string()),
+                });
+            }
+        }
+        other => {
+            items.push(PreflightItem {
+                id: "runtime_root".to_string(),
+                label: "Runtime 根目录".to_string(),
+                status: "error".to_string(),
+                detail: "未找到 bin\\SpindleInjector.exe，请在设置中指定 Runtime 目录"
+                    .to_string(),
+                path: other.map(|p| p.to_string_lossy().to_string()),
+            });
+        }
+    }
+
+    if let Some(m) = mappings.iter().find(|m| m.core_exists) {
+        items.push(PreflightItem {
+            id: "mapping_core".to_string(),
+            label: format!("特征映射 ({})", m.version),
+            status: "ok".to_string(),
+            detail: format!("{} 个目标 · {} 个 prologue", m.target_count, m.prologue_count),
+            path: Some(m.core_json_path.clone()),
+        });
+        items.push(PreflightItem {
+            id: "mapping_map".to_string(),
+            label: format!("符号索引 ({})", m.version),
+            status: if m.map_exists { "ok" } else { "warn" }.to_string(),
+            detail: if m.map_exists {
+                format!("{:.1} MB{}", m.map_size_bytes as f64 / (1024.0 * 1024.0), if m.sidecar_exists { " · 含校验和" } else { " · 缺旁路校验和" })
+            } else {
+                "缺失 spindle.map（仅影响符号查询）".to_string()
+            },
+            path: Some(m.map_path.clone()),
+        });
+    } else {
+        items.push(PreflightItem {
+            id: "mapping_core".to_string(),
+            label: "特征映射 (core.json)".to_string(),
+            status: "error".to_string(),
+            detail: "未在 mappings\\genshin\\<version>\\ 下找到 core.json".to_string(),
+            path: None,
+        });
+    }
+
+    let missing_dlls = mods.iter().filter(|m| !m.dll_exists).count();
+    items.push(PreflightItem {
+        id: "mods".to_string(),
+        label: "随包 Mod".to_string(),
+        status: if mods.is_empty() {
+            "warn"
+        } else if missing_dlls > 0 {
+            "error"
+        } else {
+            "ok"
+        }
+        .to_string(),
+        detail: if mods.is_empty() {
+            "未检测到任何 Mod 清单".to_string()
+        } else if missing_dlls > 0 {
+            format!("共 {} 个 Mod，{} 个 DLL 缺失", mods.len(), missing_dlls)
+        } else {
+            format!("{} 个 Mod 清单与 DLL 完整", mods.len())
+        },
+        path: runtime_root.map(|r| r.join("mods").to_string_lossy().to_string()),
+    });
+
+    match game_exe {
+        Some(exe) if exe.is_file() => {
+            items.push(PreflightItem {
+                id: "game_exe".to_string(),
+                label: "目标游戏 (YuanShen.exe)".to_string(),
+                status: "ok".to_string(),
+                detail: "已定位".to_string(),
+                path: Some(exe.to_string_lossy().to_string()),
+            });
+        }
+        other => {
+            items.push(PreflightItem {
+                id: "game_exe".to_string(),
+                label: "目标游戏 (YuanShen.exe)".to_string(),
+                status: "error".to_string(),
+                detail: "未找到 YuanShen.exe，请手动选择游戏文件".to_string(),
+                path: other.map(|p| p.to_string_lossy().to_string()),
+            });
+        }
+    }
+
+    if !running_pids.is_empty() {
+        let joined = running_pids
+            .iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        items.push(PreflightItem {
+            id: "game_running".to_string(),
+            label: "进程占用检查".to_string(),
+            status: "warn".to_string(),
+            detail: format!("YuanShen.exe 正在运行（PID: {joined}），注入前请先关闭"),
+            path: None,
+        });
+    } else {
+        items.push(PreflightItem {
+            id: "game_running".to_string(),
+            label: "进程占用检查".to_string(),
+            status: "ok".to_string(),
+            detail: "未检测到运行中的 YuanShen.exe".to_string(),
+            path: None,
+        });
+    }
+
+    items
+}
+
+pub fn read_last_result(runtime_root: &Path) -> Option<LaunchResultSummary> {
+    let path = runtime_root.join("out").join("launch.result.json");
+    let raw = fs::read_to_string(&path).ok()?;
+    let val = serde_json::from_str::<serde_json::Value>(&raw).ok()?;
+    let adapter = val.get("adapter").and_then(|a| {
+        if a.is_null() {
+            return None;
+        }
+        Some(LaunchResultAdapter {
+            id: a.get("id")?.as_str()?.to_string(),
+            version: a.get("version").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            game_version: a
+                .get("gameVersion")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+        })
+    });
+    let mods = val
+        .get("mods")
+        .and_then(|m| m.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    Some(LaunchResultMod {
+                        id: item.get("id")?.as_str()?.to_string(),
+                        version: item
+                            .get("version")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        order: item.get("order").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+                        dll: item
+                            .get("dll")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        has_client: item
+                            .get("hasClient")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Some(LaunchResultSummary {
+        ok: val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
+        status: val
+            .get("status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        stage: val
+            .get("stage")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        status_code: val.get("statusCode").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+        runtime_status_code: val
+            .get("runtimeStatusCode")
+            .and_then(|v| v.as_i64())
+            .map(|v| v as i32),
+        message: val
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        pid: val.get("pid").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+        game_version: val
+            .get("gameVersion")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        loaded_mods: val.get("loadedMods").and_then(|v| v.as_u64()).unwrap_or(0) as usize,
+        resumed: val.get("resumed").and_then(|v| v.as_bool()).unwrap_or(false),
+        target_terminated: val
+            .get("targetTerminated")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        result_timestamp_ms: val.get("resultTimestampMs").and_then(|v| v.as_u64()),
+        adapter,
+        mods,
+        raw_json: raw,
+    })
+}
+
+pub fn read_last_request_raw(runtime_root: &Path) -> Option<String> {
+    fs::read_to_string(runtime_root.join("out").join("launch.request.json")).ok()
+}
+
+pub fn read_recent_log_lines(runtime_root: &Path, count: usize) -> Vec<String> {
+    let path = runtime_root.join("logs").join("spindle-loader.log");
+    let Ok(text) = read_tail_utf8(&path, 64 * 1024) else {
+        return Vec::new();
+    };
+    let lines: Vec<String> = text.lines().map(|l| l.to_string()).collect();
+    if lines.len() <= count {
+        lines
+    } else {
+        lines[lines.len() - count..].to_vec()
+    }
+}
+
+fn read_tail_utf8(path: &Path, max_bytes: u64) -> Result<String, String> {
+    let mut file = File::open(path).map_err(|e| format!("打开文件失败: {e}"))?;
+    let len = file.metadata().map_err(|e| e.to_string())?.len();
+    if len > max_bytes {
+        file.seek(SeekFrom::Start(len - max_bytes))
+            .map_err(|e| e.to_string())?;
+    }
+    let mut buf = Vec::new();
+    file.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+    let text = String::from_utf8_lossy(&buf).into_owned();
+    if len > max_bytes {
+        if let Some(pos) = text.find('\n') {
+            return Ok(text[pos + 1..].to_string());
+        }
+    }
+    Ok(text)
+}
+
+pub fn list_log_files(runtime_root: &Path) -> Vec<LogFileEntry> {
+    let logs_dir = runtime_root.join("logs");
+    let mut out = Vec::new();
+    let mut collect = |dir: &Path, is_archive: bool| {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if !p.is_file() {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let modified_ms = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            let name = entry.file_name().to_string_lossy().to_string();
+            out.push(LogFileEntry {
+                name: if is_archive {
+                    format!("archive/{name}")
+                } else {
+                    name
+                },
+                path: p.to_string_lossy().to_string(),
+                size_bytes: meta.len(),
+                modified_ms,
+                is_archive,
+            });
+        }
+    };
+    collect(&logs_dir, false);
+    collect(&logs_dir.join("archive"), true);
+    out.sort_by(|a, b| a.is_archive.cmp(&b.is_archive).then_with(|| b.modified_ms.cmp(&a.modified_ms)));
+    out
+}
+
+pub fn read_log_file_content(runtime_root: &Path, path_str: &str) -> Result<String, String> {
+    let logs_dir = fs::canonicalize(runtime_root.join("logs"))
+        .map_err(|_| "未找到 logs 目录".to_string())?;
+    let target = fs::canonicalize(Path::new(path_str))
+        .map_err(|_| "日志文件不存在".to_string())?;
+    if !target.starts_with(&logs_dir) {
+        return Err("只允许读取 Runtime logs 目录内的文件".to_string());
+    }
+    read_tail_utf8(&target, MAX_LOG_BYTES)
+}
+
+fn split_args(raw: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    for ch in raw.chars() {
+        match ch {
+            '"' => in_quotes = !in_quotes,
+            ' ' | '\t' if !in_quotes => {
+                if !current.is_empty() {
+                    args.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(ch),
+        }
+    }
+    if !current.is_empty() {
+        args.push(current);
+    }
+    args
+}
+
+fn make_compact_error(result: Option<&LaunchResultSummary>, exit_code: i32) -> String {
+    let Some(res) = result else {
+        return format!("注入器异常退出（退出码 {exit_code}）");
+    };
+    if res.ok {
+        return "启动完成".to_string();
+    }
+    let stage = res.stage.as_str();
+    let msg_lower = res.message.to_ascii_lowercase();
+    if stage == "elevation" || msg_lower.contains("elevation request failed") {
+        if msg_lower.contains("1223") || msg_lower.contains("cancel") {
+            return "已取消管理员授权，点击重试以继续".to_string();
+        }
+        return "管理员提权失败，点击重试".to_string();
+    }
+    if stage == "locate_runtime" {
+        return "缺少 SpindleRuntime.dll".to_string();
+    }
+    if stage == "remote_load_library" {
+        return "远程加载 SpindleRuntime.dll 失败".to_string();
+    }
+    if stage == "remote_initialize" {
+        let code = res.runtime_status_code.unwrap_or(res.status_code);
+        return match code {
+            10 => "游戏版本或符号索引校验不匹配".to_string(),
+            11 => "特征映射扫描失败（请检查游戏版本）".to_string(),
+            12 => "函数入口字节校验不一致".to_string(),
+            15 => "Runtime 初始化超时".to_string(),
+            16 | 17 => "Mod 清单或依赖加载失败".to_string(),
+            c if c != 0 => format!("Runtime 初始化失败（错误码 {c}）"),
+            _ => "Runtime 初始化失败".to_string(),
+        };
+    }
+    if stage == "create_process" || stage == "elevation_required" {
+        return "启动游戏进程失败".to_string();
+    }
+    if !res.message.is_empty() {
+        return res.message.clone();
+    }
+    format!("注入失败（退出码 {exit_code}）")
+}
+
+pub fn start_launch_job(
+    app: AppHandle,
+    runtime_root: PathBuf,
+    game_exe: PathBuf,
+    game_version: String,
+    prefs: LauncherPrefs,
+    inject: bool,
+) -> Result<(), String> {
+    if !game_exe.is_file() {
+        return Err("未找到 YuanShen.exe，请先指定正确路径".to_string());
+    }
+    let game_dir = game_exe
+        .parent()
+        .ok_or_else(|| "无法解析游戏目录".to_string())?
+        .to_path_buf();
+    let args = split_args(&prefs.extra_args);
+
+    if !inject {
+        Command::new(&game_exe)
+            .args(&args)
+            .current_dir(&game_dir)
+            .spawn()
+            .map_err(|e| format!("启动游戏失败: {e}"))?;
+        let _ = app.emit(
+            "spindle://launch-finished",
+            LaunchFinishedEvent {
+                mode: "pure".to_string(),
+                ok: true,
+                exit_code: 0,
+                compact_message: "已纯净启动游戏".to_string(),
+                result: None,
+            },
+        );
+        return Ok(());
+    }
+
+    let injector = runtime_root.join("bin").join("SpindleInjector.exe");
+    if !injector.is_file() {
+        return Err("未找到 bin\\SpindleInjector.exe".to_string());
+    }
+
+    let logs_dir = runtime_root.join("logs");
+    let out_dir = runtime_root.join("out");
+    fs::create_dir_all(&logs_dir).map_err(|e| format!("创建 logs 目录失败: {e}"))?;
+    fs::create_dir_all(&out_dir).map_err(|e| format!("创建 out 目录失败: {e}"))?;
+
+    let loader_log = logs_dir.join("spindle-loader.log");
+    if loader_log.is_file() {
+        let archive_dir = logs_dir.join("archive");
+        if fs::create_dir_all(&archive_dir).is_ok() {
+            let stamp = Local::now().format("%Y%m%d-%H%M%S-%3f");
+            let _ = fs::rename(&loader_log, archive_dir.join(format!("spindle-loader.{stamp}.log")));
+        }
+    }
+
+    let request_path = out_dir.join("launch.request.json");
+    let result_path = out_dir.join("launch.result.json");
+    let progress_path = out_dir.join("launch.progress.json");
+    let exit_code_path = out_dir.join("injector.exit.txt");
+    let _ = fs::remove_file(&result_path);
+    let _ = fs::remove_file(&progress_path);
+    let _ = fs::remove_file(&exit_code_path);
+
+    let request = serde_json::json!({
+        "schemaVersion": 1,
+        "targetExe": game_exe.to_string_lossy(),
+        "arguments": args,
+        "workingDirectory": game_dir.to_string_lossy(),
+        "runtimeDir": runtime_root.join("bin").to_string_lossy(),
+        "adapterDir": runtime_root.join("adapters").join("genshin").to_string_lossy(),
+        "adapterModule": "SpindleAdapter.Genshin.dll",
+        "modsDir": runtime_root.join("mods").to_string_lossy(),
+        "configDir": runtime_root.join("config").to_string_lossy(),
+        "logDir": logs_dir.to_string_lossy(),
+        "mappingDir": runtime_root.join("mappings").to_string_lossy(),
+        "resultPath": result_path.to_string_lossy(),
+        "gameId": "genshin",
+        "gameVersion": game_version,
+        "timeoutMs": prefs.timeout_ms.clamp(5000, 120_000),
+    });
+    let req_text = serde_json::to_string_pretty(&request).map_err(|e| e.to_string())?;
+    fs::write(&request_path, format!("{req_text}\n"))
+        .map_err(|e| format!("写入 launch.request.json 失败: {e}"))?;
+
+    let mut child = Command::new(&injector)
+        .arg("--request")
+        .arg(&request_path)
+        .arg("--progress")
+        .arg(&progress_path)
+        .current_dir(&runtime_root)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("启动 SpindleInjector.exe 失败: {e}"))?;
+
+    thread::spawn(move || {
+        let mut last_key = (0i32, String::new(), String::new());
+        loop {
+            if let Ok(text) = fs::read_to_string(&progress_path) {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) {
+                    let event = LaunchProgressEvent {
+                        state: val
+                            .get("state")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("running")
+                            .to_string(),
+                        stage: val
+                            .get("stage")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        index: val.get("index").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+                        total: val.get("total").and_then(|v| v.as_i64()).unwrap_or(8) as i32,
+                        percent: val.get("percent").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+                        message: val
+                            .get("message")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        timestamp_ms: val.get("timestampMs").and_then(|v| v.as_u64()).unwrap_or(0),
+                    };
+                    let key = (event.index, event.state.clone(), event.message.clone());
+                    if key != last_key {
+                        last_key = key;
+                        let _ = app.emit("spindle://launch-progress", event);
+                    }
+                }
+            }
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    let code = status.code().unwrap_or(1);
+                    let _ = fs::write(&exit_code_path, format!("{code}\r\n"));
+                    let result = read_last_result(&runtime_root);
+                    let ok = code == 0 && result.as_ref().map(|r| r.ok).unwrap_or(false);
+                    let compact_message = if ok {
+                        "注入完成，游戏正在启动".to_string()
+                    } else {
+                        make_compact_error(result.as_ref(), code)
+                    };
+                    let _ = app.emit(
+                        "spindle://launch-finished",
+                        LaunchFinishedEvent {
+                            mode: "inject".to_string(),
+                            ok,
+                            exit_code: code,
+                            compact_message,
+                            result,
+                        },
+                    );
+                    break;
+                }
+                Ok(None) => thread::sleep(Duration::from_millis(120)),
+                Err(err) => {
+                    let _ = app.emit(
+                        "spindle://launch-finished",
+                        LaunchFinishedEvent {
+                            mode: "inject".to_string(),
+                            ok: false,
+                            exit_code: -1,
+                            compact_message: format!("等待注入器进程失败: {err}"),
+                            result: None,
+                        },
+                    );
+                    break;
+                }
+            }
+        }
+    });
+
+    Ok(())
+}
+
+pub fn open_in_explorer(target_path: &str, select: bool) -> Result<(), String> {
+    let p = Path::new(target_path);
+    if !p.exists() {
+        return Err(format!("路径不存在: {target_path}"));
+    }
+    let mut cmd = Command::new("explorer.exe");
+    if select && p.is_file() {
+        cmd.arg(format!("/select,{}", p.display()));
+    } else {
+        let dir = if p.is_file() {
+            p.parent().unwrap_or(p)
+        } else {
+            p
+        };
+        cmd.arg(dir);
+    }
+    cmd.spawn()
+        .map_err(|e| format!("打开资源管理器失败: {e}"))?;
+    Ok(())
+}
+
+pub fn read_image_data_url(path_str: &str) -> Result<String, String> {
+    let p = Path::new(path_str);
+    if !p.is_file() {
+        return Err("图片文件不存在".to_string());
+    }
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let mime = match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        _ => return Err("仅支持 PNG / JPG / WebP 图片".to_string()),
+    };
+    let meta = fs::metadata(p).map_err(|e| e.to_string())?;
+    if meta.len() > MAX_IMAGE_BYTES {
+        return Err("图片大小不能超过 15 MB".to_string());
+    }
+    let bytes = fs::read(p).map_err(|e| format!("读取图片失败: {e}"))?;
+    let encoded = STANDARD.encode(&bytes);
+    Ok(format!("data:{mime};base64,{encoded}"))
+}

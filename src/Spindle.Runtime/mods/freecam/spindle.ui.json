@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "order": 20,
+  "title": "自由相机",
+  "description": "类 Minecraft 的脱离角色相机；配置修改后立即热重载。",
+  "configFile": "freecam.txt",
+  "fields": [
+    {
+      "key": "toggle",
+      "label": "Freecam 开关按键",
+      "type": "key",
+      "default": "END",
+      "hint": "默认 END · Shift + 点击「重新绑定」切换 Toggle / Hold",
+      "holdMode": true
+    },
+    {
+      "key": "speed",
+      "label": "移动速度",
+      "type": "float",
+      "min": 0.5,
+      "max": 50,
+      "step": 0.5,
+      "default": 8,
+      "unit": "m/s",
+      "hint": "WASD 水平移动速度"
+    },
+    {
+      "key": "boost",
+      "label": "加速倍率",
+      "type": "float",
+      "min": 1,
+      "max": 10,
+      "step": 0.5,
+      "default": 3,
+      "unit": "×",
+      "hint": "按住 Ctrl 时的速度倍率"
+    },
+    {
+      "key": "sensitivity",
+      "label": "鼠标灵敏度",
+      "type": "float",
+      "min": 0.02,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.12,
+      "hint": "度 / 鼠标计数（默认 0.12）"
+    },
+    {
+      "key": "key_look_speed",
+      "label": "方向键转向速度",
+      "type": "float",
+      "min": 10,
+      "max": 360,
+      "step": 5,
+      "default": 90,
+      "unit": "°/s",
+      "hint": "方向键每秒转动角度"
+    },
+    {
+      "key": "capture_input",
+      "label": "隔离游戏输入",
+      "type": "bool",
+      "default": true,
+      "hint": "激活时拦截游戏键鼠输入，角色不会移动"
+    }
+  ]
+}

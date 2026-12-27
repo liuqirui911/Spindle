@@ -1,0 +1,7 @@
+toggle=END
+toggle_mode=TOGGLE
+speed=8.0
+boost=3.0
+sensitivity=0.12
+key_look_speed=90
+capture_input=1

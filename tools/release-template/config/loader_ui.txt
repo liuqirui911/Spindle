@@ -1,0 +1,8 @@
+# Spindle loader overlay
+# PAUSE is the default key; it is not used by the game.
+# Allowed: F1-F12, PAUSE, SCROLLLOCK, INSERT, DELETE, HOME, END, PAGEUP, PAGEDOWN, TAB, CAPSLOCK, BACKSPACE, A-Z, 0-9, 0xVV
+# scale: interface size percentage, 65-100 (default 85)
+# hide_uid: hide the game's bottom-right UID text, 1=on 0=off (default 0)
+toggle=PAUSE
+scale=85
+hide_uid=0

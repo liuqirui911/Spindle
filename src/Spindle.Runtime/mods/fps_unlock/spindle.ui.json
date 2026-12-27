@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "order": 10,
+  "title": "帧率 · 视野 · 大招",
+  "description": "调整目标帧率、视野角度（FOV）与大招动画镜头，写入 fps_unlock.txt 并热重载。",
+  "configFile": "fps_unlock.txt",
+  "fields": [
+    {
+      "key": "target",
+      "label": "目标帧率",
+      "type": "int",
+      "min": 30,
+      "max": 360,
+      "step": 1,
+      "default": 120,
+      "unit": "FPS",
+      "hint": "游戏帧率上限 · 30–360 FPS"
+    },
+    {
+      "key": "fov",
+      "label": "视野角度",
+      "type": "float",
+      "min": 20,
+      "max": 120,
+      "step": 1,
+      "default": 45,
+      "unit": "°",
+      "hint": "垂直视野角度（FOV）· 20–120° · 默认 45°"
+    },
+    {
+      "key": "fov_limit_check",
+      "label": "广角特殊视角修复",
+      "type": "bool",
+      "default": true,
+      "hint": "瞄准/特殊镜头 FOV ≤ 30° 时不套用自定义 FOV"
+    },
+    {
+      "key": "disable_burst_anim",
+      "label": "取消大招动画",
+      "type": "bool",
+      "default": false,
+      "hint": "跳过五星角色霸屏动画的 EventCamera 特写镜头 · 也会跳过部分剧情/首领强制镜头"
+    }
+  ]
+}
