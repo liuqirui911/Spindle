@@ -2,19 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  Download,
+  ExternalLink,
   FolderOpen,
   Image as ImageIcon,
   Play,
   RefreshCw,
-  ShieldCheck,
   SlidersHorizontal,
   Syringe,
 } from 'lucide-react';
 import { BackgroundPopover } from '../components/BackgroundPopover';
 import type {
   BingBackgroundState,
+  DownloadProgressEvent,
   HoyoverseCatalog,
   LocalMediaItem,
+  MiyousheNewsCategory,
+  MiyousheNewsFeed,
   PageId,
   WorkspaceSnapshot,
 } from '../types';
@@ -48,6 +52,13 @@ interface HomeViewProps {
   onOpenLogsDir: () => void;
   onPickGameExe: () => void;
   onOpenGameDir: () => void;
+  onOpenDownload: () => void;
+  downloadProgress: DownloadProgressEvent | null;
+  newsFeed: MiyousheNewsFeed | null;
+  newsLoading: boolean;
+  newsError: string | null;
+  onRefreshNews: () => void;
+  onOpenExternalUrl: (url: string) => void;
   onLaunch: (injectOverride?: boolean) => void;
   onNavigate: (page: PageId, subtab?: string) => void;
 }
@@ -81,10 +92,18 @@ export function HomeView({
   onOpenLogsDir,
   onPickGameExe,
   onOpenGameDir,
+  onOpenDownload,
+  downloadProgress,
+  newsFeed,
+  newsLoading,
+  newsError,
+  onRefreshNews,
+  onOpenExternalUrl,
   onLaunch,
   onNavigate,
 }: HomeViewProps) {
   const [infoTab, setInfoTab] = useState<'overview' | 'logs'>('overview');
+  const [newsTab, setNewsTab] = useState<MiyousheNewsCategory>('activity');
   const [wpOpen, setWpOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const wpWrapRef = useRef<HTMLDivElement>(null);
@@ -116,17 +135,6 @@ export function HomeView({
   const fpsMod = snapshot.mods.find((m) => m.id === 'spindle.sample.fps_unlock');
   const fpsTarget = fpsMod?.configValues.target ?? '120';
   const fovValue = fpsMod?.configValues.fov ?? '45';
-
-  const hasError = snapshot.preflight.some((i) => i.status === 'error');
-  const gameRunning = snapshot.gameRunningPids.length > 0;
-  const statusTone = hasError ? 'error' : gameRunning || !injectEnabled ? 'warn' : 'ok';
-  const statusText = hasError
-    ? '环境待完善 · 点击左侧诊断查看详情'
-    : gameRunning
-      ? `YuanShen.exe 运行中 (PID ${snapshot.gameRunningPids.join(', ')})`
-      : injectEnabled
-        ? `就绪 · ${snapshot.mods.length} 个模组 · 映射 ${snapshot.activeMappingVersion ?? '未就绪'}`
-        : `纯净模式 · 映射 ${snapshot.activeMappingVersion ?? '无'}`;
 
   const openLaunchMenu = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -211,101 +219,211 @@ export function HomeView({
       </div>
 
       <div className="home-bottom-row">
-        <div className="home-info-card">
-          <div className="card-tabs" role="tablist" aria-label="信息概览">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={infoTab === 'overview'}
-              className={`card-tab${infoTab === 'overview' ? ' active' : ''}`}
-              onClick={() => setInfoTab('overview')}
-            >
-              概览
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={infoTab === 'logs'}
-              className={`card-tab${infoTab === 'logs' ? ' active' : ''}`}
-              onClick={() => setInfoTab('logs')}
-            >
-              最近日志
-            </button>
+        <div className="home-left-stack">
+          <div className="home-info-card">
+            <div className="card-tabs" role="tablist" aria-label="信息概览">
+              <div className="card-tabs-left">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={infoTab === 'overview'}
+                  className={`card-tab${infoTab === 'overview' ? ' active' : ''}`}
+                  onClick={() => setInfoTab('overview')}
+                >
+                  概览
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={infoTab === 'logs'}
+                  className={`card-tab${infoTab === 'logs' ? ' active' : ''}`}
+                  onClick={() => setInfoTab('logs')}
+                >
+                  最近日志
+                </button>
+              </div>
+            </div>
+            <div className="card-body">
+              {infoTab === 'overview' ? (
+                <div className="overview-grid">
+                  <div className="overview-row">
+                    <span className="overview-key">目标游戏</span>
+                    <button
+                      type="button"
+                      className="overview-val link-btn"
+                      title={snapshot.gameExe ?? '点击选择 YuanShen.exe'}
+                      onClick={onPickGameExe}
+                    >
+                      {snapshot.gameExe
+                        ? `原神 PC · ${snapshot.activeMappingVersion ?? '未知版本'}`
+                        : '未定位 · 点击选择'}
+                    </button>
+                  </div>
+                  <div className="overview-row">
+                    <span className="overview-key">核心映射</span>
+                    <span className="overview-val mono">
+                      {activeMapping
+                        ? `${activeMapping.targetCount} 目标 / ${activeMapping.prologueCount} 校验`
+                        : '缺失 core.json'}
+                    </span>
+                  </div>
+                  <div className="overview-row">
+                    <span className="overview-key">当前配置</span>
+                    <span className="overview-val mono">
+                      {fpsTarget} FPS · FOV {fovValue}° · {snapshot.loaderUi.toggle}
+                      {snapshot.loaderUi.hideUid ? ' · 隐藏UID' : ''}
+                    </span>
+                  </div>
+                  <div className="overview-row">
+                    <span className="overview-key">上次注入</span>
+                    <span className="overview-val">
+                      {snapshot.lastResult
+                        ? snapshot.lastResult.ok
+                          ? `成功 · PID ${snapshot.lastResult.pid} · ${snapshot.lastResult.loadedMods} 模组`
+                          : `失败 · 错误码 ${snapshot.lastResult.runtimeStatusCode ?? snapshot.lastResult.statusCode}`
+                        : '暂无记录'}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="log-mini-list scroller">
+                    {snapshot.recentLogLines.length > 0 ? (
+                      snapshot.recentLogLines.slice(-6).map((line, idx) => {
+                        const cls =
+                          line.includes('[ERROR]') || line.includes('FAILED')
+                            ? 'err'
+                            : line.includes('[WARN]')
+                              ? 'warn'
+                              : '';
+                        return (
+                          <div key={idx} className={`log-mini-line ${cls}`} title={line}>
+                            {line}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="log-mini-line">暂无运行日志</div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => onNavigate('diagnostics', 'logs')}
+                    >
+                      查看完整日志
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="card-body">
-            {infoTab === 'overview' ? (
-              <div className="overview-grid">
-                <div className="overview-row">
-                  <span className="overview-key">目标游戏</span>
-                  <button
-                    type="button"
-                    className="overview-val link-btn"
-                    title={snapshot.gameExe ?? '点击选择 YuanShen.exe'}
-                    onClick={onPickGameExe}
-                  >
-                    {snapshot.gameExe
-                      ? `原神 PC · ${snapshot.activeMappingVersion ?? '未知版本'}`
-                      : '未定位 · 点击选择'}
-                  </button>
-                </div>
-                <div className="overview-row">
-                  <span className="overview-key">核心映射</span>
-                  <span className="overview-val mono">
-                    {activeMapping
-                      ? `${activeMapping.targetCount} 目标 / ${activeMapping.prologueCount} 校验`
-                      : '缺失 core.json'}
-                  </span>
-                </div>
-                <div className="overview-row">
-                  <span className="overview-key">当前配置</span>
-                  <span className="overview-val mono">
-                    {fpsTarget} FPS · FOV {fovValue}° · {snapshot.loaderUi.toggle}
-                    {snapshot.loaderUi.hideUid ? ' · 隐藏UID' : ''}
-                  </span>
-                </div>
-                <div className="overview-row">
-                  <span className="overview-key">上次注入</span>
-                  <span className="overview-val">
-                    {snapshot.lastResult
-                      ? snapshot.lastResult.ok
-                        ? `成功 · PID ${snapshot.lastResult.pid} · ${snapshot.lastResult.loadedMods} 模组`
-                        : `失败 · 错误码 ${snapshot.lastResult.runtimeStatusCode ?? snapshot.lastResult.statusCode}`
-                      : '暂无记录'}
-                  </span>
-                </div>
+
+          <div className="home-info-card home-news-card">
+            <div className="card-tabs" role="tablist" aria-label="米游社官方资讯">
+              <div className="card-tabs-left">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={newsTab === 'activity'}
+                  className={`card-tab${newsTab === 'activity' ? ' active' : ''}`}
+                  onClick={() => setNewsTab('activity')}
+                >
+                  活动
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={newsTab === 'announce'}
+                  className={`card-tab${newsTab === 'announce' ? ' active' : ''}`}
+                  onClick={() => setNewsTab('announce')}
+                >
+                  公告
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={newsTab === 'info'}
+                  className={`card-tab${newsTab === 'info' ? ' active' : ''}`}
+                  onClick={() => setNewsTab('info')}
+                >
+                  资讯
+                </button>
               </div>
-            ) : (
-              <div>
-                <div className="log-mini-list scroller">
-                  {snapshot.recentLogLines.length > 0 ? (
-                    snapshot.recentLogLines.slice(-6).map((line, idx) => {
-                      const cls =
-                        line.includes('[ERROR]') || line.includes('FAILED')
-                          ? 'err'
-                          : line.includes('[WARN]')
-                            ? 'warn'
-                            : '';
-                      return (
-                        <div key={idx} className={`log-mini-line ${cls}`} title={line}>
-                          {line}
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="log-mini-line">暂无运行日志</div>
-                  )}
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => onNavigate('diagnostics', 'logs')}
-                  >
-                    查看完整日志
-                  </button>
-                </div>
+              <div className="card-tabs-actions">
+                <button
+                  type="button"
+                  className="card-tab-icon"
+                  title="刷新米游社资讯"
+                  aria-label="刷新米游社资讯"
+                  disabled={newsLoading}
+                  onClick={onRefreshNews}
+                >
+                  <RefreshCw size={12.5} className={newsLoading ? 'spin' : undefined} />
+                </button>
+                <button
+                  type="button"
+                  className="card-tab-icon"
+                  title="打开米游社原神官方主页"
+                  aria-label="打开米游社原神官方主页"
+                  onClick={() =>
+                    onOpenExternalUrl(newsFeed?.sourceUrl ?? 'https://www.miyoushe.com/ys/home/28')
+                  }
+                >
+                  <ExternalLink size={12.5} />
+                </button>
               </div>
-            )}
+            </div>
+            <div className="card-body">
+              {(() => {
+                const items = newsFeed ? newsFeed[newsTab] : [];
+                if (newsLoading && items.length === 0) {
+                  return (
+                    <div className="news-list" aria-busy="true">
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <div key={i} className="news-skeleton" />
+                      ))}
+                    </div>
+                  );
+                }
+                if (items.length === 0 && newsError) {
+                  return (
+                    <div className="news-empty">
+                      <span className="news-empty-text" title={newsError}>
+                        暂时无法拉取米游社资讯
+                      </span>
+                      <button type="button" className="btn-ghost" onClick={onRefreshNews}>
+                        重试
+                      </button>
+                    </div>
+                  );
+                }
+                if (items.length === 0) {
+                  return (
+                    <div className="news-empty">
+                      <span className="news-empty-text">暂无条目</span>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="news-list">
+                    {items.slice(0, 5).map((item) => (
+                      <button
+                        key={item.postId}
+                        type="button"
+                        className="news-row"
+                        title={item.subject}
+                        onClick={() => onOpenExternalUrl(item.url)}
+                      >
+                        <span className="news-title">{item.subject}</span>
+                        <span className="news-date mono">{item.dateLabel}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         </div>
 
@@ -332,12 +450,27 @@ export function HomeView({
           <div className="action-row">
             <button
               type="button"
-              className="icon-action-btn"
-              title="查看环境检查"
-              aria-label="查看环境检查"
-              onClick={() => onNavigate('diagnostics', 'checks')}
+              className={`icon-action-btn${downloadProgress?.active ? ' downloading' : ''}`}
+              title={downloadProgress?.active ? '查看下载进度' : '下载与校验游戏'}
+              aria-label={downloadProgress?.active ? '查看下载进度' : '下载与校验游戏'}
+              onClick={onOpenDownload}
             >
-              <ShieldCheck size={17} />
+              <Download size={17} />
+              {downloadProgress?.active ? (
+                <span
+                  className="icon-action-progress"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      downloadProgress.totalDownloadBytes > 0
+                        ? (downloadProgress.downloadedBytes / downloadProgress.totalDownloadBytes) * 100
+                        : downloadProgress.filesTotal > 0
+                          ? (downloadProgress.filesDone / downloadProgress.filesTotal) * 100
+                          : 0,
+                    )}%`,
+                  }}
+                />
+              ) : null}
             </button>
             <div
               className={`launch-split${injectEnabled ? '' : ' pure'}`}
@@ -364,11 +497,6 @@ export function HomeView({
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="status-strip">
-        <span className={`status-dot ${statusTone}`} />
-        <span className="tabular">{statusText}</span>
       </div>
 
       {menuPos ? (

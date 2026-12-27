@@ -4,6 +4,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import type {
   BackgroundCacheStats,
   BingBackgroundState,
+  DownloadProgressEvent,
+  DownloadRequest,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
   LaunchFinishedEvent,
@@ -12,6 +14,8 @@ import type {
   LocalMediaItem,
   LogFileEntry,
   MapVerifyResult,
+  MiyousheNewsFeed,
+  SophonBuildInfo,
   WorkspaceSnapshot,
 } from './types';
 
@@ -240,6 +244,9 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
     customBackgroundApiUrl: null,
     hoyoverseSelectedId: null,
     backgroundJsonHash: null,
+    downloadDir: 'D:\\Genshin Impact',
+    downloadLang: 'zh-cn',
+    downloadConcurrency: 64,
   },
 };
 
@@ -513,4 +520,132 @@ export async function onLaunchFinished(
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<LaunchFinishedEvent>('spindle://launch-finished', (e) => handler(e.payload));
+}
+
+export async function fetchSophonBuild(targetDir?: string | null): Promise<SophonBuildInfo> {
+  if (!isTauriEnv()) {
+    return {
+      buildId: 'hsre7Zh6GkS5',
+      tag: '7.3.0',
+      localVersion: '7.3.0',
+      manifests: [
+        {
+          matchingField: 'game',
+          categoryName: '游戏资源',
+          manifestId: 'preview-game',
+          manifestChecksum: 'preview',
+          fileCount: 2871,
+          chunkCount: 122974,
+          compressedSize: 138_775_463_565,
+          uncompressedSize: 152_430_000_000,
+        },
+        {
+          matchingField: 'zh-cn',
+          categoryName: '汉语语音',
+          manifestId: 'preview-zh-cn',
+          manifestChecksum: 'preview',
+          fileCount: 182,
+          chunkCount: 14520,
+          compressedSize: 16_820_000_000,
+          uncompressedSize: 19_200_000_000,
+        },
+        {
+          matchingField: 'en-us',
+          categoryName: '英语语音',
+          manifestId: 'preview-en-us',
+          manifestChecksum: 'preview',
+          fileCount: 182,
+          chunkCount: 15100,
+          compressedSize: 17_600_000_000,
+          uncompressedSize: 20_100_000_000,
+        },
+        {
+          matchingField: 'ja-jp',
+          categoryName: '日语语音',
+          manifestId: 'preview-ja-jp',
+          manifestChecksum: 'preview',
+          fileCount: 182,
+          chunkCount: 16900,
+          compressedSize: 19_400_000_000,
+          uncompressedSize: 22_000_000_000,
+        },
+        {
+          matchingField: 'ko-kr',
+          categoryName: '韩语语音',
+          manifestId: 'preview-ko-kr',
+          manifestChecksum: 'preview',
+          fileCount: 182,
+          chunkCount: 14100,
+          compressedSize: 16_100_000_000,
+          uncompressedSize: 18_400_000_000,
+        },
+      ],
+    };
+  }
+  return invoke<SophonBuildInfo>('fetch_sophon_build', {
+    targetDir: targetDir ?? null,
+  });
+}
+
+export async function startGameDownload(
+  request: DownloadRequest,
+): Promise<DownloadProgressEvent> {
+  if (!isTauriEnv()) {
+    throw new Error('浏览器预览模式下不执行游戏下载，请使用 Tauri 桌面端。');
+  }
+  return invoke<DownloadProgressEvent>('start_game_download', { request });
+}
+
+export async function cancelGameDownload(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('cancel_game_download');
+}
+
+export async function getDownloadProgress(): Promise<DownloadProgressEvent | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<DownloadProgressEvent | null>('get_download_progress');
+}
+
+export async function onDownloadProgress(
+  handler: (event: DownloadProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<DownloadProgressEvent>('spindle://download-progress', (e) => handler(e.payload));
+}
+
+export async function fetchMiyousheNews(forceRefresh = false): Promise<MiyousheNewsFeed> {
+  if (!isTauriEnv()) {
+    return {
+      sourceUrl: 'https://www.miyoushe.com/ys/home/28',
+      fetchedAtMs: Date.now(),
+      fromCache: false,
+      activity: [
+        { postId: '80508964', subject: '「提瓦特拼好豆」原神拼豆创作征集活动开启！', createdAt: 1798159810, dateLabel: '12/25', url: 'https://www.miyoushe.com/ys/article/80508964', cover: null, category: 'activity' },
+        { postId: '80313163', subject: '【米游币兑换中心】原神商品上新！', createdAt: 1797415210, dateLabel: '12/16', url: 'https://www.miyoushe.com/ys/article/80313163', cover: null, category: 'activity' },
+        { postId: '80299025', subject: '【有奖活动】原神启动特别征稿活动开启！', createdAt: 1797393621, dateLabel: '12/16', url: 'https://www.miyoushe.com/ys/article/80299025', cover: null, category: 'activity' },
+        { postId: '80299020', subject: '【有奖活动】7.3版本第一期话题活动开启~', createdAt: 1797393616, dateLabel: '12/16', url: 'https://www.miyoushe.com/ys/article/80299020', cover: null, category: 'activity' },
+      ],
+      announce: [
+        { postId: '80479414', subject: '近期违规使用第三方工具情况处理公示（12月23日）', createdAt: 1798027259, dateLabel: '12/23', url: 'https://www.miyoushe.com/ys/article/80479414', cover: null, category: 'announce' },
+        { postId: '80431257', subject: '「幽境危战」活动：紊乱地脉挑战', createdAt: 1797825617, dateLabel: '12/21', url: 'https://www.miyoushe.com/ys/article/80431257', cover: null, category: 'announce' },
+        { postId: '80299010', subject: '「详寻殊异之理」活动：差异校对挑战', createdAt: 1797393614, dateLabel: '12/16', url: 'https://www.miyoushe.com/ys/article/80299010', cover: null, category: 'announce' },
+        { postId: '80292337', subject: '7.3版本游戏问题集中反馈——12月24日更新', createdAt: 1797379200, dateLabel: '12/16', url: 'https://www.miyoushe.com/ys/article/80292337', cover: null, category: 'announce' },
+      ],
+      info: [
+        { postId: '80556099', subject: '《原神》模玩手办新品首发登场！', createdAt: 1798344015, dateLabel: '12/27', url: 'https://www.miyoushe.com/ys/article/80556099', cover: null, category: 'info' },
+        { postId: '80540872', subject: '《原神》×ALTER 钟离·尘世闲游Ver. 1/7手办首发', createdAt: 1798279211, dateLabel: '12/26', url: 'https://www.miyoushe.com/ys/article/80540872', cover: null, category: 'info' },
+        { postId: '80534730', subject: '展望：仍将续写的旅途', createdAt: 1798257614, dateLabel: '12/26', url: 'https://www.miyoushe.com/ys/article/80534730', cover: null, category: 'info' },
+        { postId: '80511916', subject: '原神千星奇域「奇域更新速报」', createdAt: 1798176010, dateLabel: '12/25', url: 'https://www.miyoushe.com/ys/article/80511916', cover: null, category: 'info' },
+      ],
+    };
+  }
+  return invoke<MiyousheNewsFeed>('fetch_miyoushe_news', { forceRefresh });
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauriEnv()) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  return invoke<void>('open_external_url', { url });
 }

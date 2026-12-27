@@ -41,6 +41,14 @@ fn default_hoyoverse_language() -> String {
     "zh-cn".to_string()
 }
 
+fn default_download_lang() -> String {
+    "zh-cn".to_string()
+}
+
+fn default_download_concurrency() -> usize {
+    64
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherPrefs {
@@ -88,6 +96,12 @@ pub struct LauncherPrefs {
     pub hoyoverse_selected_id: Option<String>,
     #[serde(default)]
     pub background_json_hash: Option<String>,
+    #[serde(default)]
+    pub download_dir: Option<String>,
+    #[serde(default = "default_download_lang")]
+    pub download_lang: String,
+    #[serde(default = "default_download_concurrency")]
+    pub download_concurrency: usize,
 }
 
 impl Default for LauncherPrefs {
@@ -115,6 +129,9 @@ impl Default for LauncherPrefs {
             custom_background_api_url: None,
             hoyoverse_selected_id: None,
             background_json_hash: None,
+            download_dir: None,
+            download_lang: default_download_lang(),
+            download_concurrency: default_download_concurrency(),
         }
     }
 }
@@ -367,4 +384,83 @@ pub struct BackgroundCacheStats {
     pub cache_root: String,
     pub bing_bytes: u64,
     pub hoyoverse_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SophonManifestSummary {
+    pub matching_field: String,
+    pub category_name: String,
+    pub manifest_id: String,
+    pub manifest_checksum: String,
+    pub file_count: u64,
+    pub chunk_count: u64,
+    pub compressed_size: u64,
+    pub uncompressed_size: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SophonBuildInfo {
+    pub build_id: String,
+    pub tag: String,
+    pub local_version: Option<String>,
+    pub manifests: Vec<SophonManifestSummary>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadRequest {
+    pub target_dir: String,
+    pub mode: String,
+    pub lang: String,
+    pub concurrency: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadProgressEvent {
+    pub active: bool,
+    pub phase: String,
+    pub mode: String,
+    pub target_dir: String,
+    pub version: Option<String>,
+    pub downloaded_bytes: u64,
+    pub total_download_bytes: u64,
+    pub verified_bytes: u64,
+    pub total_uncompressed_bytes: u64,
+    pub files_done: usize,
+    pub files_total: usize,
+    pub files_skipped: usize,
+    pub files_mismatched: usize,
+    pub chunks_done: usize,
+    pub chunks_total: usize,
+    pub speed_bytes_per_sec: f64,
+    pub current_item: String,
+    pub message: String,
+    pub error: Option<String>,
+    pub timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MiyousheNewsItem {
+    pub post_id: String,
+    pub subject: String,
+    pub created_at: i64,
+    pub date_label: String,
+    pub url: String,
+    pub cover: Option<String>,
+    pub category: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MiyousheNewsFeed {
+    pub activity: Vec<MiyousheNewsItem>,
+    pub announce: Vec<MiyousheNewsItem>,
+    pub info: Vec<MiyousheNewsItem>,
+    pub fetched_at_ms: u64,
+    pub source_url: String,
+    pub from_cache: bool,
 }

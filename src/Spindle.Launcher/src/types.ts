@@ -30,6 +30,9 @@ export interface LauncherPrefs {
   customBackgroundApiUrl: string | null;
   hoyoverseSelectedId: string | null;
   backgroundJsonHash: string | null;
+  downloadDir: string | null;
+  downloadLang: 'zh-cn' | 'en-us' | 'ja-jp' | 'ko-kr' | string;
+  downloadConcurrency: number;
 }
 
 export interface BingMeta {
@@ -236,4 +239,75 @@ export interface ToastMessage {
   title: string;
   message?: string;
   tone: 'info' | 'ok' | 'warn' | 'error';
+}
+
+export interface SophonManifestSummary {
+  matchingField: string;
+  categoryName: string;
+  manifestId: string;
+  manifestChecksum: string;
+  fileCount: number;
+  chunkCount: number;
+  compressedSize: number;
+  uncompressedSize: number;
+}
+
+export interface SophonBuildInfo {
+  buildId: string;
+  tag: string;
+  localVersion: string | null;
+  manifests: SophonManifestSummary[];
+}
+
+export type DownloadMode = 'fast' | 'game' | 'lang' | 'verify';
+
+export interface DownloadRequest {
+  targetDir: string;
+  mode: DownloadMode | string;
+  lang: string;
+  concurrency?: number;
+}
+
+export interface DownloadProgressEvent {
+  active: boolean;
+  phase: 'fetching_manifest' | 'checking' | 'downloading' | 'done' | 'cancelled' | 'error' | string;
+  mode: string;
+  targetDir: string;
+  version: string | null;
+  downloadedBytes: number;
+  totalDownloadBytes: number;
+  verifiedBytes: number;
+  totalUncompressedBytes: number;
+  filesDone: number;
+  filesTotal: number;
+  filesSkipped: number;
+  filesMismatched: number;
+  chunksDone: number;
+  chunksTotal: number;
+  speedBytesPerSec: number;
+  currentItem: string;
+  message: string;
+  error: string | null;
+  timestampMs: number;
+}
+
+export type MiyousheNewsCategory = 'activity' | 'announce' | 'info';
+
+export interface MiyousheNewsItem {
+  postId: string;
+  subject: string;
+  createdAt: number;
+  dateLabel: string;
+  url: string;
+  cover: string | null;
+  category: MiyousheNewsCategory | string;
+}
+
+export interface MiyousheNewsFeed {
+  activity: MiyousheNewsItem[];
+  announce: MiyousheNewsItem[];
+  info: MiyousheNewsItem[];
+  fetchedAtMs: number;
+  sourceUrl: string;
+  fromCache: boolean;
 }

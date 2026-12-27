@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
+  cancelGameDownload,
   clearBgCache,
   fetchBingNext,
   fetchHoyoverseBackgrounds,
+  fetchMiyousheNews,
+  fetchSophonBuild,
   getBgCacheStats,
   getBingState,
+  getDownloadProgress,
   isTauriEnv,
   launchGame,
   listLogFiles,
   loadWorkspace,
+  onDownloadProgress,
   onLaunchFinished,
   onLaunchProgress,
+  openExternalUrl,
   openInExplorer,
   pickDirectoryDialog,
   pickGameExeDialog,
@@ -22,11 +28,13 @@ import {
   saveLoaderConfig,
   saveModConfig,
   scanLocalSlideshow,
+  startGameDownload,
   toMediaUrl,
   updatePrefs,
   verifyMapHash,
 } from './api';
 import { BackgroundStage, type ActiveMedia } from './components/BackgroundStage';
+import { DownloadDialog } from './components/DownloadDialog';
 import { LaunchDialog } from './components/LaunchDialog';
 import { NavRail } from './components/NavRail';
 import { TitleBar } from './components/TitleBar';
@@ -34,6 +42,8 @@ import { ToastStack } from './components/ToastStack';
 import type {
   BackgroundCacheStats,
   BingBackgroundState,
+  DownloadMode,
+  DownloadProgressEvent,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
   LaunchFinishedEvent,
@@ -41,7 +51,9 @@ import type {
   LauncherPrefs,
   LocalMediaItem,
   LogFileEntry,
+  MiyousheNewsFeed,
   PageId,
+  SophonBuildInfo,
   ToastMessage,
   WorkspaceSnapshot,
 } from './types';
@@ -80,6 +92,16 @@ export function App() {
   const [launchProgress, setLaunchProgress] = useState<LaunchProgressEvent | null>(null);
   const [launchFinished, setLaunchFinished] = useState<LaunchFinishedEvent | null>(null);
   const lastInjectOverrideRef = useRef<boolean | undefined>(undefined);
+
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [buildInfo, setBuildInfo] = useState<SophonBuildInfo | null>(null);
+  const [buildLoading, setBuildLoading] = useState(false);
+  const [buildError, setBuildError] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<DownloadProgressEvent | null>(null);
+
+  const [newsFeed, setNewsFeed] = useState<MiyousheNewsFeed | null>(null);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
 
   const pushToast = useCallback(
     (title: string, message: string | undefined, tone: ToastMessage['tone'] = 'info') => {
@@ -144,6 +166,32 @@ export function App() {
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
+  const handleRefreshNews = useCallback(async (forceRefresh: boolean) => {
+    setNewsLoading(true);
+    setNewsError(null);
+    try {
+      const feed = await fetchMiyousheNews(forceRefresh);
+      setNewsFeed(feed);
+    } catch (err) {
+      setNewsError(String(err));
+    } finally {
+      setNewsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void handleRefreshNews(false);
+  }, [handleRefreshNews]);
+
+  const handleOpenExternalUrl = useCallback(
+    (url: string) => {
+      void openExternalUrl(url).catch((err) => {
+        pushToast('无法打开链接', String(err), 'error');
+      });
+    },
+    [pushToast],
+  );
+
   // Slideshow auto-advance timer
   useEffect(() => {
     if (
@@ -205,6 +253,33 @@ export function App() {
     };
   }, [pushToast, refreshWorkspace, snapshot?.prefs.minimizeOnLaunch]);
 
+  useEffect(() => {
+    let unlistenDl: (() => void) | null = null;
+    void getDownloadProgress().then((cur) => {
+      if (cur) setDownloadProgress(cur);
+    });
+    void onDownloadProgress((event) => {
+      setDownloadProgress(event);
+      if (!event.active && event.phase === 'done') {
+        void refreshWorkspace();
+        pushToast(
+          event.mode === 'verify' ? '校验完成' : '下载完成',
+          event.message,
+          event.filesMismatched > 0 ? 'warn' : 'ok',
+        );
+      } else if (!event.active && event.phase === 'error' && event.error) {
+        pushToast('下载失败', event.error, 'error');
+      } else if (!event.active && event.phase === 'cancelled') {
+        pushToast('已取消下载', undefined, 'info');
+      }
+    }).then((fn) => {
+      unlistenDl = fn;
+    });
+    return () => {
+      unlistenDl?.();
+    };
+  }, [pushToast, refreshWorkspace]);
+
   const handleUpdatePrefs = useCallback(
     async (patch: Partial<LauncherPrefs>) => {
       if (!snapshot) return;
@@ -226,6 +301,42 @@ export function App() {
     },
     [snapshot, pushToast],
   );
+
+  const handleFetchBuild = useCallback(async (targetDir: string) => {
+    setBuildLoading(true);
+    setBuildError(null);
+    try {
+      const info = await fetchSophonBuild(targetDir || null);
+      setBuildInfo(info);
+    } catch (err) {
+      setBuildError(String(err));
+    } finally {
+      setBuildLoading(false);
+    }
+  }, []);
+
+  const handleStartDownload = useCallback(
+    async (targetDir: string, mode: DownloadMode, lang: string, concurrency: number) => {
+      await handleUpdatePrefs({
+        downloadDir: targetDir,
+        downloadLang: lang,
+        downloadConcurrency: concurrency,
+      });
+      try {
+        await startGameDownload({ targetDir, mode, lang, concurrency });
+      } catch (err) {
+        const msg = String(err);
+        if (!msg.includes('取消')) {
+          pushToast('启动下载失败', msg, 'error');
+        }
+      }
+    },
+    [handleUpdatePrefs, pushToast],
+  );
+
+  const handleCancelDownload = useCallback(async () => {
+    await cancelGameDownload();
+  }, []);
 
   const handleLoadHoyoverse = useCallback(
     async (forceRefresh: boolean) => {
@@ -544,6 +655,21 @@ export function App() {
       ? snapshot.prefs.curtainOpacity
       : undefined;
 
+  const hasError = snapshot.preflight.some((i) => i.status === 'error');
+  const gameRunning = snapshot.gameRunningPids.length > 0;
+  const statusTone: 'ok' | 'warn' | 'error' = hasError
+    ? 'error'
+    : gameRunning || !snapshot.prefs.injectEnabled
+      ? 'warn'
+      : 'ok';
+  const statusText = hasError
+    ? '环境待完善 · 点击左侧诊断查看详情'
+    : gameRunning
+      ? `YuanShen.exe 运行中 (PID ${snapshot.gameRunningPids.join(', ')})`
+      : snapshot.prefs.injectEnabled
+        ? `就绪 · ${snapshot.mods.length} 个模组 · 映射 ${snapshot.activeMappingVersion ?? '未就绪'}`
+        : `纯净模式 · 映射 ${snapshot.activeMappingVersion ?? '无'}`;
+
   return (
     <div className="app-shell" data-curtain={curtainAttr}>
       <BackgroundStage
@@ -572,7 +698,7 @@ export function App() {
       />
 
       <div className="workspace">
-        <TitleBar />
+        <TitleBar statusTone={statusTone} statusText={statusText} />
         <main className="page-host">
           {activePage === 'home' ? (
             <HomeView
@@ -627,6 +753,13 @@ export function App() {
               onOpenGameDir={() => {
                 if (snapshot.gameExe) void openInExplorer(snapshot.gameExe, true);
               }}
+              onOpenDownload={() => setDownloadOpen(true)}
+              downloadProgress={downloadProgress}
+              newsFeed={newsFeed}
+              newsLoading={newsLoading}
+              newsError={newsError}
+              onRefreshNews={() => void handleRefreshNews(true)}
+              onOpenExternalUrl={handleOpenExternalUrl}
               onLaunch={(inject) => void handleLaunch(inject)}
               onNavigate={handleNavigate}
             />
@@ -681,6 +814,29 @@ export function App() {
           setLaunchOpen(false);
           handleNavigate('diagnostics', 'logs');
         }}
+      />
+
+      <DownloadDialog
+        open={downloadOpen}
+        prefs={snapshot.prefs}
+        defaultGameDir={
+          snapshot.gameExe
+            ? snapshot.gameExe.replace(/[\\/][^\\/]+$/, '')
+            : null
+        }
+        buildInfo={buildInfo}
+        buildLoading={buildLoading}
+        buildError={buildError}
+        progress={downloadProgress}
+        onClose={() => setDownloadOpen(false)}
+        onFetchBuild={(dir) => void handleFetchBuild(dir)}
+        onPickDir={() => pickDirectoryDialog('选择原神安装目录')}
+        onOpenDir={handleOpenFolder}
+        onSavePrefs={(patch) => void handleUpdatePrefs(patch)}
+        onStartDownload={(dir, mode, lang, conc) =>
+          void handleStartDownload(dir, mode, lang, conc)
+        }
+        onCancelDownload={() => void handleCancelDownload()}
       />
 
       <ToastStack toasts={toasts} />

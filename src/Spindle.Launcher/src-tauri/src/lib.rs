@@ -1,13 +1,16 @@
 mod background;
 mod config_io;
 mod discovery;
+mod downloader;
 mod launcher;
+mod miyoushe;
 mod models;
 mod prefs;
 
 use crate::models::{
-    BackgroundCacheStats, BingBackgroundState, HoyoverseBackgroundItem, HoyoverseCatalog,
-    LauncherPrefs, LocalMediaItem, LogFileEntry, MapVerifyResult, WorkspaceSnapshot,
+    BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent, DownloadRequest,
+    HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem, LogFileEntry,
+    MapVerifyResult, MiyousheNewsFeed, SophonBuildInfo, WorkspaceSnapshot,
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -293,6 +296,52 @@ fn clear_bg_cache() -> Result<BackgroundCacheStats, String> {
     background::clear_background_cache()
 }
 
+#[tauri::command]
+async fn fetch_sophon_build(target_dir: Option<String>) -> Result<SophonBuildInfo, String> {
+    downloader::fetch_build_info(target_dir.as_deref()).await
+}
+
+#[tauri::command]
+async fn start_game_download(
+    app: AppHandle,
+    request: DownloadRequest,
+) -> Result<DownloadProgressEvent, String> {
+    let target_dir = request.target_dir.clone();
+    let mode = request.mode.clone();
+    let evt = downloader::start_download_job(app, request).await?;
+    if mode != "verify" {
+        let exe_candidate = PathBuf::from(&target_dir).join("YuanShen.exe");
+        if exe_candidate.is_file() {
+            let mut p = prefs::load_prefs();
+            if p.game_exe.as_deref().unwrap_or("").trim().is_empty() {
+                p.game_exe = Some(exe_candidate.to_string_lossy().to_string());
+                let _ = prefs::save_prefs(&p);
+            }
+        }
+    }
+    Ok(evt)
+}
+
+#[tauri::command]
+fn cancel_game_download() -> bool {
+    downloader::request_cancel()
+}
+
+#[tauri::command]
+fn get_download_progress() -> Option<DownloadProgressEvent> {
+    downloader::get_current_progress()
+}
+
+#[tauri::command]
+async fn fetch_miyoushe_news(force_refresh: Option<bool>) -> Result<MiyousheNewsFeed, String> {
+    miyoushe::fetch_news_feed(force_refresh.unwrap_or(false)).await
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    launcher::open_external_url(&url)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -319,6 +368,12 @@ pub fn run() {
             scan_local_slideshow,
             get_bg_cache_stats,
             clear_bg_cache,
+            fetch_sophon_build,
+            start_game_download,
+            cancel_game_download,
+            get_download_progress,
+            fetch_miyoushe_news,
+            open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spindle Launcher");

@@ -595,6 +595,21 @@ pub fn open_in_explorer(target_path: &str, select: bool) -> Result<(), String> {
     Ok(())
 }
 
+pub fn open_external_url(url: &str) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("仅允许打开 http/https 链接".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("链接格式非法".to_string());
+    }
+    Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", trimmed])
+        .spawn()
+        .map_err(|e| format!("打开外部链接失败: {e}"))?;
+    Ok(())
+}
+
 pub fn read_image_data_url(path_str: &str) -> Result<String, String> {
     let p = Path::new(path_str);
     if !p.is_file() {

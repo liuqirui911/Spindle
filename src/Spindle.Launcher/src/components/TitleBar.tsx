@@ -3,7 +3,12 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriEnv } from '../api';
 import { SpindleMark } from './SpindleMark';
 
-export function TitleBar() {
+interface TitleBarProps {
+  statusTone: 'ok' | 'warn' | 'error';
+  statusText: string;
+}
+
+export function TitleBar({ statusTone, statusText }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -39,6 +44,11 @@ export function TitleBar() {
         <SpindleMark size={18} />
         <span className="brand-wordmark" data-tauri-drag-region>Spindle</span>
         <span className="brand-version" data-tauri-drag-region>0.1.0</span>
+        <span className="titlebar-sep" aria-hidden="true" data-tauri-drag-region />
+        <span className="titlebar-status" data-tauri-drag-region>
+          <span className={`status-dot ${statusTone}`} />
+          <span className="tabular" data-tauri-drag-region>{statusText}</span>
+        </span>
       </div>
       <div className="caption-controls">
         <button
