@@ -530,6 +530,7 @@ pub fn start_launch_job(
     if !game_exe.is_file() {
         return Err("未找到 YuanShen.exe，请先指定正确路径".to_string());
     }
+    let _ = crate::miyoushe::apply_active_game_login_before_launch()?;
     let game_dir = game_exe
         .parent()
         .ok_or_else(|| "无法解析游戏目录".to_string())?

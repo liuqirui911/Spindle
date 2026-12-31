@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'mods' | 'diagnostics' | 'settings';
+export type PageId = 'home' | 'mods' | 'miyoushe' | 'gacha' | 'diagnostics' | 'settings';
 
 export type BackgroundSource =
   | 'builtin'
@@ -326,4 +326,184 @@ export interface GameScanResult {
   drivesFallback: string[];
   uacCancelled: boolean;
   elevated: boolean;
+}
+
+export interface MysRoleSummary {
+  region: string;
+  regionName: string;
+  nickname: string;
+  level: number;
+  gameUidMasked: string;
+}
+
+export interface MysWidgetSummary {
+  currentResin: number;
+  maxResin: number;
+  resinRecoveryTime: string;
+  finishedTaskNum: number;
+  totalTaskNum: number;
+  isExtraTaskRewardReceived: boolean;
+  currentHomeCoin: number;
+  maxHomeCoin: number;
+  currentExpeditionNum: number;
+  maxExpeditionNum: number;
+}
+
+export interface MysSavedAccountItem {
+  id: string;
+  uidMasked: string;
+  accountName: string;
+  displayLabel: string;
+  roleHint: string | null;
+  hasWebTokens: boolean;
+  hasGameLogin: boolean;
+  gameLoginMatchesCurrent: boolean;
+  isActive: boolean;
+  addedAtMs: number;
+}
+
+export interface MysAccountDetail {
+  id: string;
+  uidMasked: string;
+  accountName: string;
+  hasWebTokens: boolean;
+  hasGameLogin: boolean;
+  gameLoginMatchesCurrent: boolean;
+  gameLoginBoundAtMs: number | null;
+  isSignedToday: boolean | null;
+  roles: MysRoleSummary[];
+  widget: MysWidgetSummary | null;
+  warning: string | null;
+  refreshedAtMs: number | null;
+}
+
+export interface MysWorkspaceState {
+  activeAccountId: string | null;
+  accounts: MysSavedAccountItem[];
+  activeDetail: MysAccountDetail | null;
+  currentGameLoginPresent: boolean;
+  storeWarning: string | null;
+}
+
+export interface MysQrStartResponse {
+  ticket: string;
+  qrSvgDataUrl: string;
+  expiresInSecs: number;
+}
+
+export interface MysQrPollResponse {
+  status: 'created' | 'scanned' | 'confirmed' | 'expired' | string;
+  workspace: MysWorkspaceState | null;
+  addedAccountId: string | null;
+}
+
+export interface MysAutoLoginEvent {
+  accountId: string;
+  phase: 'watching' | 'qr_confirmed' | 'bound' | 'timeout' | 'error' | string;
+  message: string;
+}
+
+export interface GachaProfileSummary {
+  uid: string;
+  region: string;
+  nickname: string;
+  totalPulls: number;
+  updatedAtMs: number;
+  isActive: boolean;
+}
+
+export interface GachaFiveStarItem {
+  id: string;
+  time: string;
+  name: string;
+  itemType: string;
+  gachaType: string;
+  pity: number;
+  tag: 'up' | 'lost' | 'guaranteed' | '' | string;
+}
+
+export interface GachaPoolStats {
+  poolType: string;
+  poolName: string;
+  hardPity: number;
+  softPity: number;
+  total: number;
+  primogems: number;
+  currentPity5: number;
+  currentPity4: number;
+  count5: number;
+  count4: number;
+  count3: number;
+  rate5: number;
+  rate4: number;
+  avgPity5: number | null;
+  avgUpPity5: number | null;
+  win5050Count: number;
+  lose5050Count: number;
+  win5050Rate: number | null;
+  fiveStars: GachaFiveStarItem[];
+}
+
+export interface GachaOverallStats {
+  totalPulls: number;
+  totalPrimogems: number;
+  totalFiveStars: number;
+  totalFourStars: number;
+  firstTime: string | null;
+  lastTime: string | null;
+}
+
+export interface GachaWorkspaceState {
+  activeUid: string | null;
+  profiles: GachaProfileSummary[];
+  overall: GachaOverallStats;
+  pools: GachaPoolStats[];
+  hasGameCache: boolean;
+  cachePathHint: string | null;
+  storageWarning: string | null;
+}
+
+export interface GachaRecordRow {
+  id: string;
+  time: string;
+  name: string;
+  itemType: string;
+  rankType: string;
+  gachaType: string;
+  uigfGachaType: string;
+  pity: number | null;
+  tag: string | null;
+}
+
+export interface GachaRecordsPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: GachaRecordRow[];
+}
+
+export interface GachaSyncProgressEvent {
+  active: boolean;
+  phase: 'auth' | 'cache' | 'fetching' | 'done' | 'cancelled' | 'error' | string;
+  poolType: string;
+  poolName: string;
+  page: number;
+  fetchedInPool: number;
+  totalFetched: number;
+  message: string;
+}
+
+export interface GachaSyncResult {
+  uid: string;
+  addedCount: number;
+  totalCount: number;
+  cancelled: boolean;
+  workspace: GachaWorkspaceState;
+}
+
+export interface GachaImportResult {
+  importedUids: string[];
+  addedCount: number;
+  totalCount: number;
+  workspace: GachaWorkspaceState;
 }

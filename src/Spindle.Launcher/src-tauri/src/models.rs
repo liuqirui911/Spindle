@@ -442,27 +442,97 @@ pub struct DownloadProgressEvent {
     pub timestamp_ms: u64,
 }
 
+pub use spindle_bridge_mys::models::MiyousheNewsFeed;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MiyousheNewsItem {
-    pub post_id: String,
-    pub subject: String,
-    pub created_at: i64,
-    pub date_label: String,
-    pub url: String,
-    pub cover: Option<String>,
-    pub category: String,
+pub struct MysRoleSummary {
+    pub region: String,
+    pub region_name: String,
+    pub nickname: String,
+    pub level: i64,
+    pub game_uid_masked: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MiyousheNewsFeed {
-    pub activity: Vec<MiyousheNewsItem>,
-    pub announce: Vec<MiyousheNewsItem>,
-    pub info: Vec<MiyousheNewsItem>,
-    pub fetched_at_ms: u64,
-    pub source_url: String,
-    pub from_cache: bool,
+pub struct MysWidgetSummary {
+    pub current_resin: i64,
+    pub max_resin: i64,
+    pub resin_recovery_time: String,
+    pub finished_task_num: i64,
+    pub total_task_num: i64,
+    pub is_extra_task_reward_received: bool,
+    pub current_home_coin: i64,
+    pub max_home_coin: i64,
+    pub current_expedition_num: i64,
+    pub max_expedition_num: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysSavedAccountItem {
+    pub id: String,
+    pub uid_masked: String,
+    pub account_name: String,
+    pub display_label: String,
+    pub role_hint: Option<String>,
+    pub has_web_tokens: bool,
+    pub has_game_login: bool,
+    pub game_login_matches_current: bool,
+    pub is_active: bool,
+    pub added_at_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysAccountDetail {
+    pub id: String,
+    pub uid_masked: String,
+    pub account_name: String,
+    pub has_web_tokens: bool,
+    pub has_game_login: bool,
+    pub game_login_matches_current: bool,
+    pub game_login_bound_at_ms: Option<u64>,
+    pub is_signed_today: Option<bool>,
+    pub roles: Vec<MysRoleSummary>,
+    pub widget: Option<MysWidgetSummary>,
+    pub warning: Option<String>,
+    pub refreshed_at_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysWorkspaceState {
+    pub active_account_id: Option<String>,
+    pub accounts: Vec<MysSavedAccountItem>,
+    pub active_detail: Option<MysAccountDetail>,
+    pub current_game_login_present: bool,
+    pub store_warning: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysQrStartResponse {
+    pub ticket: String,
+    pub qr_svg_data_url: String,
+    pub expires_in_secs: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysQrPollResponse {
+    pub status: String,
+    pub workspace: Option<MysWorkspaceState>,
+    pub added_account_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MysAutoLoginEvent {
+    pub account_id: String,
+    pub phase: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -483,4 +553,129 @@ pub struct GameScanResult {
     pub drives_fallback: Vec<String>,
     pub uac_cancelled: bool,
     pub elevated: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaProfileSummary {
+    pub uid: String,
+    pub region: String,
+    pub nickname: String,
+    pub total_pulls: usize,
+    pub updated_at_ms: u64,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaFiveStarItem {
+    pub id: String,
+    pub time: String,
+    pub name: String,
+    pub item_type: String,
+    pub gacha_type: String,
+    pub pity: usize,
+    pub tag: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaPoolStats {
+    pub pool_type: String,
+    pub pool_name: String,
+    pub hard_pity: usize,
+    pub soft_pity: usize,
+    pub total: usize,
+    pub primogems: u64,
+    pub current_pity_5: usize,
+    pub current_pity_4: usize,
+    pub count_5: usize,
+    pub count_4: usize,
+    pub count_3: usize,
+    pub rate_5: f64,
+    pub rate_4: f64,
+    pub avg_pity_5: Option<f64>,
+    pub avg_up_pity_5: Option<f64>,
+    pub win_5050_count: usize,
+    pub lose_5050_count: usize,
+    pub win_5050_rate: Option<f64>,
+    pub five_stars: Vec<GachaFiveStarItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaOverallStats {
+    pub total_pulls: usize,
+    pub total_primogems: u64,
+    pub total_five_stars: usize,
+    pub total_four_stars: usize,
+    pub first_time: Option<String>,
+    pub last_time: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaWorkspaceState {
+    pub active_uid: Option<String>,
+    pub profiles: Vec<GachaProfileSummary>,
+    pub overall: GachaOverallStats,
+    pub pools: Vec<GachaPoolStats>,
+    pub has_game_cache: bool,
+    pub cache_path_hint: Option<String>,
+    pub storage_warning: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaRecordRow {
+    pub id: String,
+    pub time: String,
+    pub name: String,
+    pub item_type: String,
+    pub rank_type: String,
+    pub gacha_type: String,
+    pub uigf_gacha_type: String,
+    pub pity: Option<usize>,
+    pub tag: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaRecordsPage {
+    pub total: usize,
+    pub page: usize,
+    pub page_size: usize,
+    pub items: Vec<GachaRecordRow>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaSyncProgressEvent {
+    pub active: bool,
+    pub phase: String,
+    pub pool_type: String,
+    pub pool_name: String,
+    pub page: u32,
+    pub fetched_in_pool: usize,
+    pub total_fetched: usize,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaSyncResult {
+    pub uid: String,
+    pub added_count: usize,
+    pub total_count: usize,
+    pub cancelled: bool,
+    pub workspace: GachaWorkspaceState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GachaImportResult {
+    pub imported_uids: Vec<String>,
+    pub added_count: usize,
+    pub total_count: usize,
+    pub workspace: GachaWorkspaceState,
 }

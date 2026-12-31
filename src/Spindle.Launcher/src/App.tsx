@@ -7,6 +7,13 @@ import {
   fetchHoyoverseBackgrounds,
   fetchMiyousheNews,
   fetchSophonBuild,
+  gachaCancelSync,
+  gachaDeleteProfile,
+  gachaExportUigf,
+  gachaGetState,
+  gachaImportUigf,
+  gachaSwitchProfile,
+  gachaSync,
   getBgCacheStats,
   getBingState,
   getDownloadProgress,
@@ -14,13 +21,27 @@ import {
   launchGame,
   listLogFiles,
   loadWorkspace,
+  mysApplyGameLogin,
+  mysBindGameLogin,
+  mysConfirmGameQrUrl,
+  mysDailySignIn,
+  mysGetState,
+  mysRemoveAccount,
+  mysScanScreenGameQr,
+  mysStartAutoGameQrLogin,
+  mysSwitchAccount,
+  mysUnbindGameLogin,
   onDownloadProgress,
+  onGachaProgress,
   onGameExited,
   onLaunchFinished,
   onLaunchProgress,
+  onMysAutoLogin,
   openExternalUrl,
   openInExplorer,
   pickDirectoryDialog,
+  pickGachaExportPathDialog,
+  pickGachaImportPathDialog,
   pickGameExeDialog,
   pickMediaFileDialog,
   prepareHoyoverseBackground,
@@ -38,6 +59,7 @@ import {
 import { BackgroundStage, type ActiveMedia } from './components/BackgroundStage';
 import { DownloadDialog } from './components/DownloadDialog';
 import { LaunchDialog } from './components/LaunchDialog';
+import { MysQrLoginDialog } from './components/MysQrLoginDialog';
 import { NavRail } from './components/NavRail';
 import { TitleBar } from './components/TitleBar';
 import { ToastStack } from './components/ToastStack';
@@ -46,6 +68,8 @@ import type {
   BingBackgroundState,
   DownloadMode,
   DownloadProgressEvent,
+  GachaSyncProgressEvent,
+  GachaWorkspaceState,
   GameScanResult,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
@@ -55,13 +79,17 @@ import type {
   LocalMediaItem,
   LogFileEntry,
   MiyousheNewsFeed,
+  MysAutoLoginEvent,
+  MysWorkspaceState,
   PageId,
   SophonBuildInfo,
   ToastMessage,
   WorkspaceSnapshot,
 } from './types';
 import { DiagnosticsView } from './views/DiagnosticsView';
+import { GachaView } from './views/GachaView';
 import { HomeView } from './views/HomeView';
+import { MiyousheView } from './views/MiyousheView';
 import { ModsView } from './views/ModsView';
 import { SettingsView } from './views/SettingsView';
 
@@ -111,6 +139,19 @@ export function App() {
 
   const [gameScanning, setGameScanning] = useState(false);
   const [scanResult, setScanResult] = useState<GameScanResult | null>(null);
+
+  const [mysState, setMysState] = useState<MysWorkspaceState | null>(null);
+  const [mysLoading, setMysLoading] = useState(false);
+  const [mysSignInBusy, setMysSignInBusy] = useState(false);
+  const [mysGameQrBusy, setMysGameQrBusy] = useState(false);
+  const [mysGameBindBusy, setMysGameBindBusy] = useState(false);
+  const [mysAutoLoginStatus, setMysAutoLoginStatus] = useState<MysAutoLoginEvent | null>(null);
+  const [mysQrOpen, setMysQrOpen] = useState(false);
+  const [mysQrTitle, setMysQrTitle] = useState('扫码添加米游社账号');
+
+  const [gachaState, setGachaState] = useState<GachaWorkspaceState | null>(null);
+  const [gachaSyncing, setGachaSyncing] = useState(false);
+  const [gachaSyncProgress, setGachaSyncProgress] = useState<GachaSyncProgressEvent | null>(null);
 
   useEffect(() => {
     minimizeOnLaunchRef.current = Boolean(snapshot?.prefs.minimizeOnLaunch);
@@ -212,6 +253,292 @@ export function App() {
   useEffect(() => {
     void handleRefreshNews(false);
   }, [handleRefreshNews]);
+
+  const handleRefreshMysState = useCallback(
+    async (refreshActive: boolean) => {
+      setMysLoading(true);
+      try {
+        const next = await mysGetState(refreshActive);
+        setMysState(next);
+      } catch (err) {
+        pushToast('米游社状态获取失败', String(err), 'error');
+      } finally {
+        setMysLoading(false);
+      }
+    },
+    [pushToast],
+  );
+
+  useEffect(() => {
+    void mysGetState(false)
+      .then((res) => setMysState(res))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (activePage === 'gacha' && !gachaState) {
+      void gachaGetState()
+        .then((res) => setGachaState(res))
+        .catch((err) => pushToast('读取祈愿记录失败', String(err), 'error'));
+    }
+  }, [activePage, gachaState, pushToast]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onGachaProgress((event) => {
+      setGachaSyncProgress(event);
+      if (!event.active) {
+        setGachaSyncing(false);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleGachaSync = useCallback(
+    async (source: 'miyoushe' | 'cache' | 'url', rawUrl?: string, fullRefresh?: boolean) => {
+      setGachaSyncing(true);
+      setGachaSyncProgress({
+        active: true,
+        phase: source === 'cache' ? 'cache' : 'auth',
+        poolType: '',
+        poolName: '',
+        page: 0,
+        fetchedInPool: 0,
+        totalFetched: 0,
+        message: '正在准备同步祈愿记录…',
+      });
+      try {
+        const res = await gachaSync({
+          source,
+          accountId: source === 'miyoushe' ? mysState?.activeAccountId ?? null : null,
+          rawUrl: rawUrl ?? null,
+          fullRefresh: Boolean(fullRefresh),
+        });
+        setGachaState(res.workspace);
+        pushToast(
+          res.cancelled ? '已取消同步' : '祈愿记录已同步',
+          `UID ${res.uid || '—'} · 新增 ${res.addedCount} 条（共 ${res.totalCount} 条）`,
+          res.cancelled ? 'info' : 'ok',
+        );
+      } catch (err) {
+        pushToast('祈愿记录同步失败', String(err), 'error');
+      } finally {
+        setGachaSyncing(false);
+      }
+    },
+    [mysState?.activeAccountId, pushToast],
+  );
+
+  const handleGachaCancelSync = useCallback(() => {
+    void gachaCancelSync();
+  }, []);
+
+  const handleGachaSwitchProfile = useCallback(
+    async (uid: string) => {
+      try {
+        const next = await gachaSwitchProfile(uid);
+        setGachaState(next);
+      } catch (err) {
+        pushToast('切换 UID 档案失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleGachaDeleteProfile = useCallback(
+    async (uid: string) => {
+      try {
+        const next = await gachaDeleteProfile(uid);
+        setGachaState(next);
+        pushToast('已删除祈愿档案', `UID ${uid}`, 'info');
+      } catch (err) {
+        pushToast('删除档案失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleGachaImportUigf = useCallback(async () => {
+    const path = await pickGachaImportPathDialog();
+    if (!path) return;
+    try {
+      const res = await gachaImportUigf(path);
+      setGachaState(res.workspace);
+      pushToast(
+        'UIGF 导入成功',
+        `UID ${res.importedUids.join(', ')} · 新增 ${res.addedCount} 条（共 ${res.totalCount} 条）`,
+        'ok',
+      );
+    } catch (err) {
+      pushToast('UIGF 导入失败', String(err), 'error');
+    }
+  }, [pushToast]);
+
+  const handleGachaExportUigf = useCallback(async () => {
+    const uid = gachaState?.activeUid;
+    if (!uid) return;
+    const path = await pickGachaExportPathDialog(`genshin-gacha-${uid}.json`);
+    if (!path) return;
+    try {
+      const msg = await gachaExportUigf(uid, path);
+      pushToast('UIGF 导出成功', msg, 'ok');
+    } catch (err) {
+      pushToast('UIGF 导出失败', String(err), 'error');
+    }
+  }, [gachaState?.activeUid, pushToast]);
+
+  useEffect(() => {
+    if (
+      activePage === 'miyoushe' &&
+      mysState?.activeAccountId &&
+      mysState.activeDetail?.refreshedAtMs == null &&
+      !mysLoading
+    ) {
+      void handleRefreshMysState(true);
+    }
+  }, [activePage, mysState?.activeAccountId, mysState?.activeDetail?.refreshedAtMs, mysLoading, handleRefreshMysState]);
+
+  const handleOpenAddMysAccount = useCallback(() => {
+    setMysQrTitle('扫码添加米游社账号');
+    setMysQrOpen(true);
+  }, []);
+
+  const handleOpenRescanMysAccount = useCallback(() => {
+    setMysQrTitle('重新扫码更新账号');
+    setMysQrOpen(true);
+  }, []);
+
+  const handleSwitchMysAccount = useCallback(
+    async (accountId: string) => {
+      setMysLoading(true);
+      try {
+        const next = await mysSwitchAccount(accountId, true);
+        setMysState(next);
+      } catch (err) {
+        pushToast('切换账号失败', String(err), 'error');
+      } finally {
+        setMysLoading(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const handleRemoveMysAccount = useCallback(
+    async (accountId: string) => {
+      try {
+        const next = await mysRemoveAccount(accountId);
+        setMysState(next);
+        pushToast('已移除米游社账号', undefined, 'info');
+      } catch (err) {
+        pushToast('移除账号失败', String(err), 'error');
+      }
+    },
+    [pushToast],
+  );
+
+  const handleMysDailySignIn = useCallback(
+    async (accountId: string) => {
+      setMysSignInBusy(true);
+      try {
+        const msg = await mysDailySignIn(accountId);
+        pushToast('米游社签到', msg, 'ok');
+        await handleRefreshMysState(true);
+      } catch (err) {
+        pushToast('米游社签到失败', String(err), 'error');
+      } finally {
+        setMysSignInBusy(false);
+      }
+    },
+    [pushToast, handleRefreshMysState],
+  );
+
+  const handleMysScanScreenQr = useCallback(
+    async (accountId: string) => {
+      setMysGameQrBusy(true);
+      pushToast('正在监听屏幕二维码', '请切到原神扫码登录界面（最长 12 秒）', 'info');
+      try {
+        const msg = await mysScanScreenGameQr(accountId, 12);
+        pushToast('游戏扫码登录已确认', msg, 'ok');
+      } catch (err) {
+        pushToast('游戏扫码登录失败', String(err), 'error');
+      } finally {
+        setMysGameQrBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const handleMysConfirmQrUrl = useCallback(
+    async (accountId: string, qrUrl: string): Promise<boolean> => {
+      setMysGameQrBusy(true);
+      try {
+        const msg = await mysConfirmGameQrUrl(accountId, qrUrl);
+        pushToast('游戏扫码登录已确认', msg, 'ok');
+        return true;
+      } catch (err) {
+        pushToast('二维码确认失败', String(err), 'error');
+        return false;
+      } finally {
+        setMysGameQrBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const handleMysBindGameLogin = useCallback(
+    async (accountId: string) => {
+      setMysGameBindBusy(true);
+      try {
+        const next = await mysBindGameLogin(accountId);
+        setMysState(next);
+        pushToast('已绑定当前游戏登录态', '以后切换/启动此号时会自动写入快照', 'ok');
+      } catch (err) {
+        pushToast('绑定失败', String(err), 'error');
+      } finally {
+        setMysGameBindBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const handleMysUnbindGameLogin = useCallback(
+    async (accountId: string) => {
+      setMysGameBindBusy(true);
+      try {
+        const next = await mysUnbindGameLogin(accountId);
+        setMysState(next);
+        pushToast('已解绑游戏登录态快照', undefined, 'info');
+      } catch (err) {
+        pushToast('解绑失败', String(err), 'error');
+      } finally {
+        setMysGameBindBusy(false);
+      }
+    },
+    [pushToast],
+  );
+
+  const handleMysApplyGameLogin = useCallback(
+    async (accountId: string) => {
+      setMysGameBindBusy(true);
+      try {
+        const next = await mysApplyGameLogin(accountId);
+        setMysState(next);
+        pushToast('已切换游戏登录态', '启动原神将直接登录该账号', 'ok');
+      } catch (err) {
+        pushToast('切换登录态失败', String(err), 'error');
+      } finally {
+        setMysGameBindBusy(false);
+      }
+    },
+    [pushToast],
+  );
 
   const handleOpenExternalUrl = useCallback(
     (url: string) => {
@@ -634,6 +961,72 @@ export function App() {
     [snapshot, launchRunning, pushToast],
   );
 
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onMysAutoLogin((event) => {
+      setMysAutoLoginStatus(event);
+      if (event.phase === 'qr_confirmed') {
+        pushToast('游戏扫码登录已确认', event.message, 'ok');
+      } else if (event.phase === 'bound') {
+        pushToast('已自动绑定游戏登录态', event.message, 'ok');
+        void handleRefreshMysState(false);
+      } else if (event.phase === 'timeout' || event.phase === 'error') {
+        pushToast('自动扫码登录提示', event.message, 'warn');
+      }
+    }).then((fn) => {
+      if (disposed) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
+    });
+    return () => {
+      disposed = true;
+      if (unlisten) unlisten();
+    };
+  }, [pushToast, handleRefreshMysState]);
+
+  const handleLaunchWithAccount = useCallback(
+    async (accountId: string) => {
+      const item = mysState?.accounts.find((a) => a.id === accountId);
+      if (item && !item.isActive) {
+        try {
+          const next = await mysSwitchAccount(accountId, false);
+          setMysState(next);
+        } catch (err) {
+          pushToast('切换账号失败', String(err), 'error');
+          return;
+        }
+      }
+      if (item?.hasGameLogin) {
+        if (!item.gameLoginMatchesCurrent) {
+          try {
+            const next = await mysApplyGameLogin(accountId);
+            setMysState(next);
+          } catch (err) {
+            pushToast('切换游戏登录态失败', String(err), 'error');
+            return;
+          }
+        }
+        await handleLaunch(snapshot?.prefs.injectEnabled);
+        return;
+      }
+      await handleLaunch(snapshot?.prefs.injectEnabled);
+      try {
+        await mysStartAutoGameQrLogin(accountId, 90);
+        pushToast(
+          '该账号尚未绑定游戏快照',
+          '已启动自动扫码监听（最长 90s）：进游戏后切到二维码界面即可自动登录并绑定',
+          'info',
+        );
+      } catch (err) {
+        pushToast('启动自动扫码监听失败', String(err), 'warn');
+      }
+    },
+    [mysState?.accounts, handleLaunch, snapshot?.prefs.injectEnabled, pushToast],
+  );
+
   const handlePickGameExe = useCallback(async () => {
     const picked = await pickGameExeDialog();
     if (!picked) return;
@@ -886,6 +1279,42 @@ export function App() {
               onSaveLoaderConfig={handleSaveLoaderConfig}
               onOpenFolder={handleOpenFolder}
             />
+          ) : activePage === 'miyoushe' ? (
+            <MiyousheView
+              state={mysState}
+              loading={mysLoading}
+              signInBusy={mysSignInBusy}
+              gameQrBusy={mysGameQrBusy}
+              gameBindBusy={mysGameBindBusy}
+              gameRunning={snapshot.gameRunningPids.length > 0}
+              autoLoginStatus={mysAutoLoginStatus}
+              onDismissAutoLoginStatus={() => setMysAutoLoginStatus(null)}
+              onAddAccount={handleOpenAddMysAccount}
+              onRescanAccount={handleOpenRescanMysAccount}
+              onSwitchAccount={(id) => void handleSwitchMysAccount(id)}
+              onRemoveAccount={(id) => void handleRemoveMysAccount(id)}
+              onRefreshActive={() => void handleRefreshMysState(true)}
+              onDailySignIn={(id) => void handleMysDailySignIn(id)}
+              onScanScreenQr={(id) => void handleMysScanScreenQr(id)}
+              onConfirmQrUrl={handleMysConfirmQrUrl}
+              onBindGameLogin={(id) => void handleMysBindGameLogin(id)}
+              onUnbindGameLogin={(id) => void handleMysUnbindGameLogin(id)}
+              onApplyGameLogin={(id) => void handleMysApplyGameLogin(id)}
+              onLaunchWithAccount={(id) => void handleLaunchWithAccount(id)}
+            />
+          ) : activePage === 'gacha' ? (
+            <GachaView
+              state={gachaState}
+              hasMysAccount={(mysState?.accounts.length ?? 0) > 0}
+              syncing={gachaSyncing}
+              syncProgress={gachaSyncProgress}
+              onSync={(source, rawUrl, full) => void handleGachaSync(source, rawUrl, full)}
+              onCancelSync={handleGachaCancelSync}
+              onSwitchProfile={(uid) => void handleGachaSwitchProfile(uid)}
+              onDeleteProfile={(uid) => void handleGachaDeleteProfile(uid)}
+              onImportUigf={() => void handleGachaImportUigf()}
+              onExportUigf={() => void handleGachaExportUigf()}
+            />
           ) : activePage === 'diagnostics' ? (
             <DiagnosticsView
               snapshot={snapshot}
@@ -954,6 +1383,22 @@ export function App() {
           void handleStartDownload(dir, mode, lang, conc)
         }
         onCancelDownload={() => void handleCancelDownload()}
+      />
+
+      <MysQrLoginDialog
+        open={mysQrOpen}
+        title={mysQrTitle}
+        onClose={() => setMysQrOpen(false)}
+        onConfirmed={(workspace, addedId) => {
+          setMysState(workspace);
+          setMysQrOpen(false);
+          const added = workspace.accounts.find((a) => a.id === addedId);
+          pushToast(
+            '米游社账号已保存',
+            added ? `${added.displayLabel} (${added.uidMasked})` : undefined,
+            'ok',
+          );
+        }}
       />
 
       <ToastStack toasts={toasts} />

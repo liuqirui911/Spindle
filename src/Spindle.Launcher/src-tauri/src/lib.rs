@@ -2,6 +2,8 @@ mod background;
 mod config_io;
 mod discovery;
 mod downloader;
+mod gacha;
+mod game_auth;
 mod game_scan;
 mod launcher;
 mod miyoushe;
@@ -10,8 +12,10 @@ mod prefs;
 
 use crate::models::{
     BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent, DownloadRequest,
-    GameScanResult, HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem,
-    LogFileEntry, MapVerifyResult, MiyousheNewsFeed, SophonBuildInfo, WorkspaceSnapshot,
+    GachaImportResult, GachaRecordsPage, GachaSyncResult, GachaWorkspaceState, GameScanResult,
+    HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem, LogFileEntry,
+    MapVerifyResult, MiyousheNewsFeed, MysQrPollResponse, MysQrStartResponse, MysWorkspaceState,
+    SophonBuildInfo, WorkspaceSnapshot,
 };
 
 pub fn run_cli_game_scan(out_path: &str) -> i32 {
@@ -348,6 +352,147 @@ async fn fetch_miyoushe_news(force_refresh: Option<bool>) -> Result<MiyousheNews
 }
 
 #[tauri::command]
+async fn mys_get_state(refresh_active: Option<bool>) -> Result<MysWorkspaceState, String> {
+    miyoushe::get_workspace_state(refresh_active.unwrap_or(false)).await
+}
+
+#[tauri::command]
+async fn mys_switch_account(
+    account_id: String,
+    refresh_live: Option<bool>,
+) -> Result<MysWorkspaceState, String> {
+    miyoushe::switch_account(&account_id, refresh_live.unwrap_or(true)).await
+}
+
+#[tauri::command]
+async fn mys_remove_account(account_id: String) -> Result<MysWorkspaceState, String> {
+    miyoushe::remove_account(&account_id).await
+}
+
+#[tauri::command]
+async fn mys_create_qr_login() -> Result<MysQrStartResponse, String> {
+    miyoushe::create_qr_login().await
+}
+
+#[tauri::command]
+async fn mys_poll_qr_login(ticket: String) -> Result<MysQrPollResponse, String> {
+    miyoushe::poll_qr_login(&ticket).await
+}
+
+#[tauri::command]
+async fn mys_daily_sign_in(account_id: Option<String>) -> Result<String, String> {
+    miyoushe::daily_sign_in(account_id.as_deref()).await
+}
+
+#[tauri::command]
+async fn mys_bind_game_login(account_id: Option<String>) -> Result<MysWorkspaceState, String> {
+    miyoushe::bind_current_game_login(account_id.as_deref()).await
+}
+
+#[tauri::command]
+async fn mys_unbind_game_login(account_id: Option<String>) -> Result<MysWorkspaceState, String> {
+    miyoushe::unbind_game_login(account_id.as_deref()).await
+}
+
+#[tauri::command]
+async fn mys_apply_game_login(account_id: Option<String>) -> Result<MysWorkspaceState, String> {
+    miyoushe::apply_account_game_login(account_id.as_deref()).await
+}
+
+#[tauri::command]
+async fn mys_scan_screen_game_qr(
+    account_id: Option<String>,
+    timeout_secs: Option<u64>,
+) -> Result<String, String> {
+    miyoushe::scan_screen_and_confirm_game_qr(account_id.as_deref(), timeout_secs.unwrap_or(12))
+        .await
+}
+
+#[tauri::command]
+async fn mys_confirm_game_qr_url(
+    account_id: Option<String>,
+    qr_url: String,
+) -> Result<String, String> {
+    miyoushe::confirm_game_qr_for_account(account_id.as_deref(), &qr_url).await
+}
+
+#[tauri::command]
+fn mys_start_auto_game_qr_login(
+    app: AppHandle,
+    account_id: Option<String>,
+    timeout_secs: Option<u64>,
+) -> Result<String, String> {
+    miyoushe::start_auto_game_qr_login(app, account_id.as_deref(), timeout_secs.unwrap_or(90))
+}
+
+#[tauri::command]
+fn gacha_get_state(uid: Option<String>) -> GachaWorkspaceState {
+    gacha::get_workspace(uid.as_deref())
+}
+
+#[tauri::command]
+fn gacha_switch_profile(uid: String) -> Result<GachaWorkspaceState, String> {
+    gacha::switch_profile(&uid)
+}
+
+#[tauri::command]
+fn gacha_delete_profile(uid: String) -> Result<GachaWorkspaceState, String> {
+    gacha::delete_profile(&uid)
+}
+
+#[tauri::command]
+async fn gacha_sync(
+    app: AppHandle,
+    source: String,
+    account_id: Option<String>,
+    raw_url: Option<String>,
+    full_refresh: Option<bool>,
+) -> Result<GachaSyncResult, String> {
+    gacha::sync_gacha(
+        app,
+        &source,
+        account_id.as_deref(),
+        raw_url.as_deref(),
+        full_refresh.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command]
+fn gacha_cancel_sync() -> bool {
+    gacha::cancel_sync()
+}
+
+#[tauri::command]
+fn gacha_query_records(
+    uid: Option<String>,
+    pool_type: Option<String>,
+    rank_type: Option<String>,
+    search: Option<String>,
+    page: Option<usize>,
+    page_size: Option<usize>,
+) -> GachaRecordsPage {
+    gacha::query_records(
+        uid.as_deref(),
+        pool_type.as_deref(),
+        rank_type.as_deref(),
+        search.as_deref(),
+        page.unwrap_or(1),
+        page_size.unwrap_or(50),
+    )
+}
+
+#[tauri::command]
+fn gacha_import_uigf(path: String) -> Result<GachaImportResult, String> {
+    gacha::import_uigf_file(&path)
+}
+
+#[tauri::command]
+fn gacha_export_uigf(uid: Option<String>, path: String) -> Result<String, String> {
+    gacha::export_uigf_file(uid.as_deref(), &path)
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     launcher::open_external_url(&url)
 }
@@ -391,6 +536,26 @@ pub fn run() {
             cancel_game_download,
             get_download_progress,
             fetch_miyoushe_news,
+            mys_get_state,
+            mys_switch_account,
+            mys_remove_account,
+            mys_create_qr_login,
+            mys_poll_qr_login,
+            mys_daily_sign_in,
+            mys_bind_game_login,
+            mys_unbind_game_login,
+            mys_apply_game_login,
+            mys_scan_screen_game_qr,
+            mys_confirm_game_qr_url,
+            mys_start_auto_game_qr_login,
+            gacha_get_state,
+            gacha_switch_profile,
+            gacha_delete_profile,
+            gacha_sync,
+            gacha_cancel_sync,
+            gacha_query_records,
+            gacha_import_uigf,
+            gacha_export_uigf,
             open_external_url,
             scan_game_exe,
         ])

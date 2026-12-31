@@ -1,11 +1,16 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import type {
   BackgroundCacheStats,
   BingBackgroundState,
   DownloadProgressEvent,
   DownloadRequest,
+  GachaImportResult,
+  GachaRecordsPage,
+  GachaSyncProgressEvent,
+  GachaSyncResult,
+  GachaWorkspaceState,
   GameScanResult,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
@@ -16,6 +21,10 @@ import type {
   LogFileEntry,
   MapVerifyResult,
   MiyousheNewsFeed,
+  MysAutoLoginEvent,
+  MysQrPollResponse,
+  MysQrStartResponse,
+  MysWorkspaceState,
   SophonBuildInfo,
   WorkspaceSnapshot,
 } from './types';
@@ -680,4 +689,545 @@ export async function scanGameExe(allowElevate = true): Promise<GameScanResult> 
     };
   }
   return invoke<GameScanResult>('scan_game_exe', { allowElevate });
+}
+
+let previewMysState: MysWorkspaceState = {
+  activeAccountId: 'acc_preview_1',
+  accounts: [
+    {
+      id: 'acc_preview_1',
+      uidMasked: '***558',
+      accountName: '空（预览主号）',
+      displayLabel: '空（预览主号）',
+      roleHint: '天空岛 Lv.60 · ***558',
+      hasWebTokens: true,
+      hasGameLogin: true,
+      gameLoginMatchesCurrent: true,
+      isActive: true,
+      addedAtMs: Date.now() - 86_400_000,
+    },
+    {
+      id: 'acc_preview_2',
+      uidMasked: '***901',
+      accountName: '荧（预览小号）',
+      displayLabel: '荧（预览小号）',
+      roleHint: '世界树 Lv.50 · ***901',
+      hasWebTokens: false,
+      hasGameLogin: false,
+      gameLoginMatchesCurrent: false,
+      isActive: false,
+      addedAtMs: Date.now() - 3_600_000,
+    },
+  ],
+  activeDetail: {
+    id: 'acc_preview_1',
+    uidMasked: '***558',
+    accountName: '空（预览主号）',
+    hasWebTokens: true,
+    hasGameLogin: true,
+    gameLoginMatchesCurrent: true,
+    gameLoginBoundAtMs: Date.now() - 3_600_000,
+    isSignedToday: false,
+    roles: [
+      {
+        region: 'cn_gf01',
+        regionName: '天空岛',
+        nickname: '空',
+        level: 60,
+        gameUidMasked: '***558',
+      },
+    ],
+    widget: {
+      currentResin: 142,
+      maxResin: 200,
+      resinRecoveryTime: '27840',
+      finishedTaskNum: 3,
+      totalTaskNum: 4,
+      isExtraTaskRewardReceived: false,
+      currentHomeCoin: 1850,
+      maxHomeCoin: 2400,
+      currentExpeditionNum: 5,
+      maxExpeditionNum: 5,
+    },
+    warning: null,
+    refreshedAtMs: Date.now(),
+  },
+  currentGameLoginPresent: true,
+  storeWarning: null,
+};
+
+export async function mysGetState(refreshActive = false): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) {
+    void refreshActive;
+    return structuredClone(previewMysState);
+  }
+  return invoke<MysWorkspaceState>('mys_get_state', { refreshActive });
+}
+
+export async function mysSwitchAccount(
+  accountId: string,
+  refreshLive = true,
+): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) {
+    void refreshLive;
+    previewMysState = {
+      ...previewMysState,
+      activeAccountId: accountId,
+      accounts: previewMysState.accounts.map((a) => ({
+        ...a,
+        isActive: a.id === accountId,
+      })),
+      activeDetail:
+        previewMysState.accounts.find((a) => a.id === accountId)
+          ? {
+              id: accountId,
+              uidMasked:
+                previewMysState.accounts.find((a) => a.id === accountId)?.uidMasked ?? '***',
+              accountName:
+                previewMysState.accounts.find((a) => a.id === accountId)?.displayLabel ?? '',
+              hasWebTokens: Boolean(
+                previewMysState.accounts.find((a) => a.id === accountId)?.hasWebTokens,
+              ),
+              hasGameLogin: Boolean(
+                previewMysState.accounts.find((a) => a.id === accountId)?.hasGameLogin,
+              ),
+              gameLoginMatchesCurrent: Boolean(
+                previewMysState.accounts.find((a) => a.id === accountId)?.gameLoginMatchesCurrent,
+              ),
+              gameLoginBoundAtMs: null,
+              isSignedToday: accountId === 'acc_preview_2',
+              roles: [
+                {
+                  region: accountId === 'acc_preview_2' ? 'cn_qd01' : 'cn_gf01',
+                  regionName: accountId === 'acc_preview_2' ? '世界树' : '天空岛',
+                  nickname: accountId === 'acc_preview_2' ? '荧' : '空',
+                  level: accountId === 'acc_preview_2' ? 50 : 60,
+                  gameUidMasked: accountId === 'acc_preview_2' ? '***901' : '***558',
+                },
+              ],
+              widget: {
+                currentResin: accountId === 'acc_preview_2' ? 196 : 142,
+                maxResin: 200,
+                resinRecoveryTime: accountId === 'acc_preview_2' ? '1920' : '27840',
+                finishedTaskNum: accountId === 'acc_preview_2' ? 4 : 3,
+                totalTaskNum: 4,
+                isExtraTaskRewardReceived: accountId === 'acc_preview_2',
+                currentHomeCoin: accountId === 'acc_preview_2' ? 2400 : 1850,
+                maxHomeCoin: 2400,
+                currentExpeditionNum: 5,
+                maxExpeditionNum: 5,
+              },
+              warning: null,
+              refreshedAtMs: Date.now(),
+            }
+          : null,
+    };
+    return structuredClone(previewMysState);
+  }
+  return invoke<MysWorkspaceState>('mys_switch_account', { accountId, refreshLive });
+}
+
+export async function mysRemoveAccount(accountId: string): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) {
+    const remaining = previewMysState.accounts.filter((a) => a.id !== accountId);
+    const nextActive = remaining[0]?.id ?? null;
+    previewMysState = {
+      activeAccountId: nextActive,
+      accounts: remaining.map((a) => ({ ...a, isActive: a.id === nextActive })),
+      activeDetail: nextActive ? previewMysState.activeDetail : null,
+      currentGameLoginPresent: true,
+      storeWarning: null,
+    };
+    return structuredClone(previewMysState);
+  }
+  return invoke<MysWorkspaceState>('mys_remove_account', { accountId });
+}
+
+export async function mysCreateQrLogin(): Promise<MysQrStartResponse> {
+  if (!isTauriEnv()) {
+    return {
+      ticket: 'preview-ticket',
+      qrSvgDataUrl:
+        'data:image/svg+xml;base64,' +
+        btoa(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" width="220" height="220"><rect width="21" height="21" fill="#fff"/><rect x="2" y="2" width="7" height="7" fill="#000"/><rect x="3" y="3" width="5" height="5" fill="#fff"/><rect x="4" y="4" width="3" height="3" fill="#000"/><rect x="12" y="2" width="7" height="7" fill="#000"/><rect x="13" y="3" width="5" height="5" fill="#fff"/><rect x="14" y="4" width="3" height="3" fill="#000"/><rect x="2" y="12" width="7" height="7" fill="#000"/><rect x="3" y="13" width="5" height="5" fill="#fff"/><rect x="4" y="14" width="3" height="3" fill="#000"/></svg>',
+        ),
+      expiresInSecs: 120,
+    };
+  }
+  return invoke<MysQrStartResponse>('mys_create_qr_login');
+}
+
+export async function mysPollQrLogin(ticket: string): Promise<MysQrPollResponse> {
+  if (!isTauriEnv()) {
+    return { status: 'created', workspace: null, addedAccountId: null };
+  }
+  return invoke<MysQrPollResponse>('mys_poll_qr_login', { ticket });
+}
+
+export async function mysDailySignIn(accountId?: string | null): Promise<string> {
+  if (!isTauriEnv()) return '预览模式：今日已完成签到';
+  return invoke<string>('mys_daily_sign_in', { accountId: accountId ?? null });
+}
+
+export async function mysBindGameLogin(accountId?: string | null): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) {
+    previewMysState = {
+      ...previewMysState,
+      accounts: previewMysState.accounts.map((a) =>
+        a.id === (accountId ?? previewMysState.activeAccountId)
+          ? { ...a, hasGameLogin: true, gameLoginMatchesCurrent: true }
+          : { ...a, gameLoginMatchesCurrent: false },
+      ),
+      activeDetail: previewMysState.activeDetail
+        ? {
+            ...previewMysState.activeDetail,
+            hasGameLogin: true,
+            gameLoginMatchesCurrent: true,
+            gameLoginBoundAtMs: Date.now(),
+          }
+        : null,
+    };
+    return structuredClone(previewMysState);
+  }
+  return invoke<MysWorkspaceState>('mys_bind_game_login', { accountId: accountId ?? null });
+}
+
+export async function mysUnbindGameLogin(accountId?: string | null): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) {
+    previewMysState = {
+      ...previewMysState,
+      accounts: previewMysState.accounts.map((a) =>
+        a.id === (accountId ?? previewMysState.activeAccountId)
+          ? { ...a, hasGameLogin: false, gameLoginMatchesCurrent: false }
+          : a,
+      ),
+      activeDetail: previewMysState.activeDetail
+        ? {
+            ...previewMysState.activeDetail,
+            hasGameLogin: false,
+            gameLoginMatchesCurrent: false,
+            gameLoginBoundAtMs: null,
+          }
+        : null,
+    };
+    return structuredClone(previewMysState);
+  }
+  return invoke<MysWorkspaceState>('mys_unbind_game_login', { accountId: accountId ?? null });
+}
+
+export async function mysApplyGameLogin(accountId?: string | null): Promise<MysWorkspaceState> {
+  if (!isTauriEnv()) return mysBindGameLogin(accountId);
+  return invoke<MysWorkspaceState>('mys_apply_game_login', { accountId: accountId ?? null });
+}
+
+export async function mysScanScreenGameQr(
+  accountId?: string | null,
+  timeoutSecs = 12,
+): Promise<string> {
+  if (!isTauriEnv()) return '预览模式：已模拟识别屏幕二维码并确认登录';
+  return invoke<string>('mys_scan_screen_game_qr', {
+    accountId: accountId ?? null,
+    timeoutSecs,
+  });
+}
+
+export async function mysConfirmGameQrUrl(
+  accountId: string | null | undefined,
+  qrUrl: string,
+): Promise<string> {
+  if (!isTauriEnv()) return '预览模式：已模拟确认二维码链接登录';
+  return invoke<string>('mys_confirm_game_qr_url', {
+    accountId: accountId ?? null,
+    qrUrl,
+  });
+}
+
+export async function mysStartAutoGameQrLogin(
+  accountId?: string | null,
+  timeoutSecs = 90,
+): Promise<string> {
+  if (!isTauriEnv()) return '预览模式：已模拟启动自动扫码登录监听';
+  return invoke<string>('mys_start_auto_game_qr_login', {
+    accountId: accountId ?? null,
+    timeoutSecs,
+  });
+}
+
+export async function onMysAutoLogin(
+  handler: (event: MysAutoLoginEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<MysAutoLoginEvent>('spindle://mys-auto-login', (e) => handler(e.payload));
+}
+
+const PREVIEW_GACHA_STATE: GachaWorkspaceState = {
+  activeUid: '100234558',
+  profiles: [
+    {
+      uid: '100234558',
+      region: 'cn_gf01',
+      nickname: '空',
+      totalPulls: 412,
+      updatedAtMs: Date.now() - 600_000,
+      isActive: true,
+    },
+  ],
+  overall: {
+    totalPulls: 412,
+    totalPrimogems: 412 * 160,
+    totalFiveStars: 6,
+    totalFourStars: 48,
+    firstTime: '2025-11-02 19:20:00',
+    lastTime: '2026-12-28 21:05:12',
+  },
+  pools: [
+    {
+      poolType: '301',
+      poolName: '角色活动祈愿',
+      hardPity: 90,
+      softPity: 74,
+      total: 248,
+      primogems: 248 * 160,
+      currentPity5: 41,
+      currentPity4: 6,
+      count5: 4,
+      count4: 29,
+      count3: 215,
+      rate5: 1.61,
+      rate4: 11.69,
+      avgPity5: 51.75,
+      avgUpPity5: 69.0,
+      win5050Count: 2,
+      lose5050Count: 1,
+      win5050Rate: 66.67,
+      fiveStars: [
+        { id: '904', time: '2026-12-12 20:10:00', name: '玛薇卡', itemType: '角色', gachaType: '301', pity: 76, tag: 'up' },
+        { id: '903', time: '2026-09-18 18:22:00', name: '芙宁娜', itemType: '角色', gachaType: '400', pity: 34, tag: 'guaranteed' },
+        { id: '902', time: '2026-08-03 12:04:00', name: '刻晴', itemType: '角色', gachaType: '301', pity: 79, tag: 'lost' },
+        { id: '901', time: '2026-05-10 09:30:00', name: '纳西妲', itemType: '角色', gachaType: '301', pity: 18, tag: 'up' },
+      ],
+    },
+    {
+      poolType: '302',
+      poolName: '武器活动祈愿',
+      hardPity: 80,
+      softPity: 63,
+      total: 92,
+      primogems: 92 * 160,
+      currentPity5: 27,
+      currentPity4: 3,
+      count5: 1,
+      count4: 11,
+      count3: 80,
+      rate5: 1.09,
+      rate4: 11.96,
+      avgPity5: 65,
+      avgUpPity5: null,
+      win5050Count: 0,
+      lose5050Count: 0,
+      win5050Rate: null,
+      fiveStars: [
+        { id: '801', time: '2026-11-11 22:00:00', name: '静水流涌之辉', itemType: '武器', gachaType: '302', pity: 65, tag: '' },
+      ],
+    },
+    {
+      poolType: '200',
+      poolName: '常驻祈愿',
+      hardPity: 90,
+      softPity: 74,
+      total: 72,
+      primogems: 72 * 160,
+      currentPity5: 12,
+      currentPity4: 4,
+      count5: 1,
+      count4: 8,
+      count3: 63,
+      rate5: 1.39,
+      rate4: 11.11,
+      avgPity5: 60,
+      avgUpPity5: null,
+      win5050Count: 0,
+      lose5050Count: 0,
+      win5050Rate: null,
+      fiveStars: [
+        { id: '701', time: '2026-04-02 15:44:00', name: '阿莫斯之弓', itemType: '武器', gachaType: '200', pity: 60, tag: '' },
+      ],
+    },
+    {
+      poolType: '500',
+      poolName: '集录祈愿',
+      hardPity: 90,
+      softPity: 74,
+      total: 0,
+      primogems: 0,
+      currentPity5: 0,
+      currentPity4: 0,
+      count5: 0,
+      count4: 0,
+      count3: 0,
+      rate5: 0,
+      rate4: 0,
+      avgPity5: null,
+      avgUpPity5: null,
+      win5050Count: 0,
+      lose5050Count: 0,
+      win5050Rate: null,
+      fiveStars: [],
+    },
+    {
+      poolType: '100',
+      poolName: '新手祈愿',
+      hardPity: 20,
+      softPity: 20,
+      total: 0,
+      primogems: 0,
+      currentPity5: 0,
+      currentPity4: 0,
+      count5: 0,
+      count4: 0,
+      count3: 0,
+      rate5: 0,
+      rate4: 0,
+      avgPity5: null,
+      avgUpPity5: null,
+      win5050Count: 0,
+      lose5050Count: 0,
+      win5050Rate: null,
+      fiveStars: [],
+    },
+  ],
+  hasGameCache: true,
+  cachePathHint: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game\\YuanShen_Data\\webCaches\\2.58.0.0\\Cache\\Cache_Data\\data_2',
+  storageWarning: null,
+};
+
+const PREVIEW_GACHA_ROWS = [
+  { id: '904', time: '2026-12-12 20:10:00', name: '玛薇卡', itemType: '角色', rankType: '5', gachaType: '301', uigfGachaType: '301', pity: 76, tag: 'up' },
+  { id: '903b', time: '2026-12-12 20:09:50', name: '班尼特', itemType: '角色', rankType: '4', gachaType: '301', uigfGachaType: '301', pity: 8, tag: null },
+  { id: '903a', time: '2026-12-12 20:09:40', name: '冷刃', itemType: '武器', rankType: '3', gachaType: '301', uigfGachaType: '301', pity: null, tag: null },
+  { id: '903', time: '2026-09-18 18:22:00', name: '芙宁娜', itemType: '角色', rankType: '5', gachaType: '400', uigfGachaType: '301', pity: 34, tag: 'guaranteed' },
+  { id: '801', time: '2026-11-11 22:00:00', name: '静水流涌之辉', itemType: '武器', rankType: '5', gachaType: '302', uigfGachaType: '302', pity: 65, tag: null },
+  { id: '902', time: '2026-08-03 12:04:00', name: '刻晴', itemType: '角色', rankType: '5', gachaType: '301', uigfGachaType: '301', pity: 79, tag: 'lost' },
+  { id: '701', time: '2026-04-02 15:44:00', name: '阿莫斯之弓', itemType: '武器', rankType: '5', gachaType: '200', uigfGachaType: '200', pity: 60, tag: null },
+];
+
+export async function pickGachaImportPathDialog(): Promise<string | null> {
+  if (!isTauriEnv()) return null;
+  const result = await open({
+    title: '选择 UIGF JSON 抽卡记录文件',
+    multiple: false,
+    directory: false,
+    filters: [{ name: 'UIGF JSON', extensions: ['json'] }],
+  });
+  return typeof result === 'string' ? result : null;
+}
+
+export async function pickGachaExportPathDialog(defaultName: string): Promise<string | null> {
+  if (!isTauriEnv()) return null;
+  const result = await save({
+    title: '导出 UIGF v4.0 JSON',
+    defaultPath: defaultName,
+    filters: [{ name: 'UIGF JSON', extensions: ['json'] }],
+  });
+  return typeof result === 'string' ? result : null;
+}
+
+export async function gachaGetState(uid?: string | null): Promise<GachaWorkspaceState> {
+  if (!isTauriEnv()) return structuredClone(PREVIEW_GACHA_STATE);
+  return invoke<GachaWorkspaceState>('gacha_get_state', { uid: uid ?? null });
+}
+
+export async function gachaSwitchProfile(uid: string): Promise<GachaWorkspaceState> {
+  if (!isTauriEnv()) return structuredClone(PREVIEW_GACHA_STATE);
+  return invoke<GachaWorkspaceState>('gacha_switch_profile', { uid });
+}
+
+export async function gachaDeleteProfile(uid: string): Promise<GachaWorkspaceState> {
+  if (!isTauriEnv()) return structuredClone(PREVIEW_GACHA_STATE);
+  return invoke<GachaWorkspaceState>('gacha_delete_profile', { uid });
+}
+
+export async function gachaSync(params: {
+  source: 'miyoushe' | 'cache' | 'url';
+  accountId?: string | null;
+  rawUrl?: string | null;
+  fullRefresh?: boolean;
+}): Promise<GachaSyncResult> {
+  if (!isTauriEnv()) {
+    throw new Error('浏览器预览模式下不请求真实抽卡记录，请使用 Tauri 桌面端。');
+  }
+  return invoke<GachaSyncResult>('gacha_sync', {
+    source: params.source,
+    accountId: params.accountId ?? null,
+    rawUrl: params.rawUrl ?? null,
+    fullRefresh: params.fullRefresh ?? false,
+  });
+}
+
+export async function gachaCancelSync(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('gacha_cancel_sync');
+}
+
+export async function gachaQueryRecords(params: {
+  uid?: string | null;
+  poolType?: string | null;
+  rankType?: string | null;
+  search?: string | null;
+  page?: number;
+  pageSize?: number;
+}): Promise<GachaRecordsPage> {
+  if (!isTauriEnv()) {
+    const filtered = PREVIEW_GACHA_ROWS.filter((r) => {
+      if (params.poolType && params.poolType !== 'all' && r.uigfGachaType !== params.poolType) {
+        return false;
+      }
+      if (params.rankType && params.rankType !== 'all' && r.rankType !== params.rankType) {
+        return false;
+      }
+      if (params.search && params.search.trim()) {
+        const q = params.search.trim().toLowerCase();
+        if (!r.name.toLowerCase().includes(q) && !r.itemType.toLowerCase().includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+    return {
+      total: filtered.length,
+      page: params.page ?? 1,
+      pageSize: params.pageSize ?? 50,
+      items: filtered,
+    };
+  }
+  return invoke<GachaRecordsPage>('gacha_query_records', {
+    uid: params.uid ?? null,
+    poolType: params.poolType ?? null,
+    rankType: params.rankType ?? null,
+    search: params.search ?? null,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 50,
+  });
+}
+
+export async function gachaImportUigf(path: string): Promise<GachaImportResult> {
+  if (!isTauriEnv()) {
+    throw new Error('预览模式下不支持导入本地文件');
+  }
+  return invoke<GachaImportResult>('gacha_import_uigf', { path });
+}
+
+export async function gachaExportUigf(uid: string | null | undefined, path: string): Promise<string> {
+  if (!isTauriEnv()) {
+    throw new Error('预览模式下不支持导出本地文件');
+  }
+  return invoke<string>('gacha_export_uigf', { uid: uid ?? null, path });
+}
+
+export async function onGachaProgress(
+  handler: (event: GachaSyncProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<GachaSyncProgressEvent>('spindle://gacha-progress', (e) => handler(e.payload));
 }
