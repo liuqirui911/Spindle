@@ -2,6 +2,7 @@ mod background;
 mod config_io;
 mod discovery;
 mod downloader;
+mod game_scan;
 mod launcher;
 mod miyoushe;
 mod models;
@@ -9,9 +10,13 @@ mod prefs;
 
 use crate::models::{
     BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent, DownloadRequest,
-    HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem, LogFileEntry,
-    MapVerifyResult, MiyousheNewsFeed, SophonBuildInfo, WorkspaceSnapshot,
+    GameScanResult, HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem,
+    LogFileEntry, MapVerifyResult, MiyousheNewsFeed, SophonBuildInfo, WorkspaceSnapshot,
 };
+
+pub fn run_cli_game_scan(out_path: &str) -> i32 {
+    game_scan::run_cli_scan_to_file(out_path)
+}
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -156,7 +161,7 @@ fn save_loader_config(
 }
 
 #[tauri::command]
-fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<(), String> {
+async fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<(), String> {
     let p = prefs::load_prefs();
     let inject = inject_override.unwrap_or(p.inject_enabled);
     let (game_exe, _) = discovery::find_game_exe(&p);
@@ -188,7 +193,12 @@ fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<(), Stri
     };
 
     let should_minimize = p.minimize_on_launch;
-    launcher::start_launch_job(app.clone(), root, game_exe, game_version, p, inject)?;
+    let app_for_job = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        launcher::start_launch_job(app_for_job, root, game_exe, game_version, p, inject)
+    })
+    .await
+    .map_err(|e| format!("启动任务失败: {e}"))??;
     if should_minimize && !inject {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.minimize();
@@ -342,6 +352,14 @@ fn open_external_url(url: String) -> Result<(), String> {
     launcher::open_external_url(&url)
 }
 
+#[tauri::command]
+async fn scan_game_exe(allow_elevate: Option<bool>) -> Result<GameScanResult, String> {
+    let allow = allow_elevate.unwrap_or(true);
+    tauri::async_runtime::spawn_blocking(move || game_scan::scan_with_optional_elevation(allow))
+        .await
+        .map_err(|e| format!("扫描任务失败: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -374,6 +392,7 @@ pub fn run() {
             get_download_progress,
             fetch_miyoushe_news,
             open_external_url,
+            scan_game_exe,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spindle Launcher");

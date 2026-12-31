@@ -248,6 +248,18 @@ pub fn find_game_exe(prefs: &LauncherPrefs) -> (Option<PathBuf>, String) {
         return (Some(found), "注册表检测".to_string());
     }
 
+    if crate::game_scan::is_process_elevated() {
+        let scanned = crate::game_scan::scan_local_direct();
+        if let Some(best) = scanned.candidates.into_iter().next() {
+            let label = if best.source == "ntfs_mft" {
+                "NTFS MFT 扫描"
+            } else {
+                "目录扫描"
+            };
+            return (Some(PathBuf::from(best.path)), label.to_string());
+        }
+    }
+
     (None, "未检测到".to_string())
 }
 

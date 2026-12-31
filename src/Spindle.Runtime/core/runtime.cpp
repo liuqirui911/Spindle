@@ -19,6 +19,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <cstdarg>
@@ -36,6 +37,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -53,6 +55,11 @@ constexpr size_t kMinScanAnchorBytes = 2;
 
 enum class ScanResolveMode { Direct, RipRelative };
 
+struct FixedRun {
+    size_t offset = 0;
+    size_t length = 0;
+};
+
 struct ScanPattern {
     std::vector<uint8_t> bytes;
     std::vector<uint8_t> mask;  // 1 = fixed byte, 0 = wildcard
@@ -62,6 +69,11 @@ struct ScanPattern {
     int32_t addend = 0;
     size_t anchor_offset = 0;
     std::vector<uint8_t> anchor;
+    std::vector<FixedRun> fixed_runs;
+    size_t rare_offset = 0;
+    uint8_t rare_byte = 0;
+    size_t second_offset = 0;
+    uint8_t second_byte = 0;
 };
 
 struct MappingTarget {
@@ -159,6 +171,7 @@ struct PhysicalHook {
     size_t resume_size = 0;
     std::string label;
     bool uses_context = false;
+    bool pending_enable = false;
     std::vector<HookNode> nodes;
 };
 
@@ -218,8 +231,11 @@ SpindleApi g_mod_api{};
 bool g_services_ready = false;
 
 std::mutex g_log_mutex;
+HANDLE g_log_handle = INVALID_HANDLE_VALUE;
+bool g_log_keep_open = false;
 std::mutex g_hook_mutex;
 std::map<uintptr_t, PhysicalHook> g_physical_hooks;
+bool g_defer_hook_enable = false;
 /* Removed nodes are never freed immediately: another thread may still be
    executing their entry thunk or callback. They are reclaimed at shutdown
    after every physical hook has been removed from the target. */
@@ -245,6 +261,25 @@ const char* LevelName(int32_t level) {
     }
 }
 
+void BeginLogBatch() {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    g_log_keep_open = true;
+}
+
+void EndLogBatch() {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    g_log_keep_open = false;
+    if (g_log_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(g_log_handle);
+        g_log_handle = INVALID_HANDLE_VALUE;
+    }
+}
+
+struct ScopedLogBatch {
+    ScopedLogBatch() { BeginLogBatch(); }
+    ~ScopedLogBatch() { EndLogBatch(); }
+};
+
 void LogMessage(int32_t level, const std::string& message) {
     if (message.empty()) return;
     SYSTEMTIME st{};
@@ -256,13 +291,18 @@ void LogMessage(int32_t level, const std::string& message) {
                                            message.c_str());
     std::lock_guard<std::mutex> lock(g_log_mutex);
     if (!g_state.log_path.empty()) {
-        HANDLE file = CreateFileW(g_state.log_path.c_str(), FILE_APPEND_DATA,
-                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                  OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (file != INVALID_HANDLE_VALUE) {
+        if (g_log_handle == INVALID_HANDLE_VALUE) {
+            g_log_handle = CreateFileW(g_state.log_path.c_str(), FILE_APPEND_DATA,
+                                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                       OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        }
+        if (g_log_handle != INVALID_HANDLE_VALUE) {
             DWORD written = 0;
-            WriteFile(file, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
-            CloseHandle(file);
+            WriteFile(g_log_handle, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
+            if (!g_log_keep_open) {
+                CloseHandle(g_log_handle);
+                g_log_handle = INVALID_HANDLE_VALUE;
+            }
         }
     }
     OutputDebugStringA(line.c_str());
@@ -400,6 +440,7 @@ bool ParseScanPattern(const std::string& text, ScanPattern& out, std::string& er
         size_t run_start = i;
         while (i < out.mask.size() && out.mask[i] != 0) ++i;
         size_t run_length = i - run_start;
+        out.fixed_runs.push_back(FixedRun{run_start, run_length});
         fixed_count += run_length;
         if (run_length > best_length) {
             best_length = run_length;
@@ -417,6 +458,10 @@ bool ParseScanPattern(const std::string& text, ScanPattern& out, std::string& er
     out.anchor_offset = best_start;
     out.anchor.assign(out.bytes.begin() + static_cast<std::ptrdiff_t>(best_start),
                       out.bytes.begin() + static_cast<std::ptrdiff_t>(best_start + best_length));
+    out.rare_offset = best_start;
+    out.rare_byte = out.bytes[best_start];
+    out.second_offset = best_start + 1;
+    out.second_byte = out.bytes[best_start + 1];
     return true;
 }
 
@@ -558,49 +603,181 @@ struct ScanMatchResult {
     uintptr_t second = 0;
 };
 
-ScanMatchResult ScanExecutableSections(const std::vector<ExecutableSection>& sections,
-                                       const ScanPattern& pattern) {
-    ScanMatchResult result;
-    const size_t pattern_size = pattern.bytes.size();
+struct ScanTile {
+    size_t section_index = 0;
+    size_t start = 0;
+    size_t end = 0;
+};
+
+void PreparePatternRareBytes(const std::vector<ExecutableSection>& sections,
+                             std::vector<MappingTarget>& targets) {
+    size_t total_bytes = 0;
+    for (const auto& section : sections) total_bytes += section.size;
+    if (total_bytes == 0) return;
+
+    const size_t step = std::max<size_t>(1, total_bytes / 65536);
+    std::array<uint32_t, 256> freq{};
     for (const auto& section : sections) {
-        if (pattern_size == 0 || pattern_size > section.size) continue;
-        const size_t limit = section.size - pattern_size;
-        size_t search_from = 0;
-        while (search_from <= limit) {
-            const uint8_t* begin = section.data + search_from + pattern.anchor_offset;
-            const size_t available = limit - search_from + 1;
-            const uint8_t* hit = static_cast<const uint8_t*>(std::memchr(begin, pattern.anchor[0], available));
-            if (hit == nullptr) break;
-            const size_t anchor_pos = static_cast<size_t>(hit - section.data);
-            const size_t start_pos = anchor_pos - pattern.anchor_offset;
-            if (std::memcmp(hit, pattern.anchor.data(), pattern.anchor.size()) == 0) {
-                bool matched = true;
-                for (size_t i = 0; i < pattern_size; ++i) {
-                    if (pattern.mask[i] != 0 && section.data[start_pos + i] != pattern.bytes[i]) {
-                        matched = false;
-                        break;
-                    }
-                }
-                if (matched) {
-                    const uintptr_t address = section.start + start_pos;
-                    if (result.count == 0) {
-                        result.first = address;
-                    } else if (result.count == 1) {
-                        result.second = address;
-                    }
-                    ++result.count;
-                    if (result.count >= 2) return result;
-                }
-            }
-            search_from = start_pos + 1;
+        for (size_t i = 0; i < section.size; i += step) {
+            ++freq[section.data[i]];
         }
     }
-    return result;
+
+    for (auto& target : targets) {
+        auto& pat = target.scan;
+        if (pat.bytes.empty()) continue;
+        bool has_best = false;
+        size_t best_off = pat.anchor_offset;
+        uint32_t best_freq = std::numeric_limits<uint32_t>::max();
+        bool has_second = false;
+        size_t second_off = pat.anchor_offset;
+        uint32_t second_freq = std::numeric_limits<uint32_t>::max();
+
+        for (size_t i = 0; i < pat.mask.size(); ++i) {
+            if (pat.mask[i] == 0) continue;
+            const uint32_t f = freq[pat.bytes[i]];
+            if (!has_best || f < best_freq) {
+                if (has_best) {
+                    has_second = true;
+                    second_off = best_off;
+                    second_freq = best_freq;
+                }
+                has_best = true;
+                best_off = i;
+                best_freq = f;
+            } else if (!has_second || f < second_freq) {
+                has_second = true;
+                second_off = i;
+                second_freq = f;
+            }
+        }
+        if (has_best) {
+            pat.rare_offset = best_off;
+            pat.rare_byte = pat.bytes[best_off];
+        }
+        if (has_second) {
+            pat.second_offset = second_off;
+            pat.second_byte = pat.bytes[second_off];
+        } else if (has_best) {
+            pat.second_offset = best_off;
+            pat.second_byte = pat.bytes[best_off];
+        }
+    }
 }
 
-int32_t ResolveTargetBySignature(MappingTarget& target, const std::vector<ExecutableSection>& sections,
-                                 uintptr_t image_end, std::string& detail) {
-    const ScanMatchResult matches = ScanExecutableSections(sections, target.scan);
+std::vector<ScanMatchResult> ScanAllTargetsParallel(
+    const std::vector<ExecutableSection>& sections,
+    const std::vector<MappingTarget>& targets) {
+    const size_t target_count = targets.size();
+    std::vector<ScanMatchResult> results(target_count);
+    if (target_count == 0 || sections.empty()) return results;
+
+    constexpr size_t kTileBytes = 512 * 1024;
+    size_t total_bytes = 0;
+    std::vector<ScanTile> tiles;
+    for (size_t si = 0; si < sections.size(); ++si) {
+        const size_t sec_size = sections[si].size;
+        total_bytes += sec_size;
+        for (size_t off = 0; off < sec_size; off += kTileBytes) {
+            tiles.push_back(ScanTile{si, off, std::min(sec_size, off + kTileBytes)});
+        }
+    }
+    if (tiles.empty()) return results;
+
+    const unsigned hw = std::thread::hardware_concurrency();
+    const size_t max_workers = std::min<size_t>(std::max<unsigned>(1, hw), 16);
+    const size_t worker_count = (total_bytes < 1024 * 1024 || tiles.size() <= 1)
+                                    ? 1
+                                    : std::min(max_workers, tiles.size());
+
+    std::vector<std::atomic<size_t>> global_counts(target_count);
+    for (auto& c : global_counts) c.store(0, std::memory_order_relaxed);
+    std::atomic<size_t> next_tile{0};
+
+    std::vector<std::vector<std::vector<uintptr_t>>> worker_hits(worker_count);
+    for (auto& w : worker_hits) w.resize(target_count);
+
+    auto run_worker = [&](size_t worker_idx) {
+        auto& my_hits = worker_hits[worker_idx];
+        for (;;) {
+            const size_t tile_idx = next_tile.fetch_add(1, std::memory_order_relaxed);
+            if (tile_idx >= tiles.size()) break;
+            const ScanTile tile = tiles[tile_idx];
+            const ExecutableSection& section = sections[tile.section_index];
+
+            for (size_t ti = 0; ti < target_count; ++ti) {
+                if (global_counts[ti].load(std::memory_order_relaxed) >= 2) continue;
+                const ScanPattern& pattern = targets[ti].scan;
+                const size_t pattern_size = pattern.bytes.size();
+                if (pattern_size == 0 || pattern_size > section.size) continue;
+                const size_t max_start = section.size - pattern_size + 1;
+                if (tile.start >= max_start) continue;
+                const size_t tile_end = std::min(tile.end, max_start);
+
+                size_t search_from = tile.start;
+                while (search_from < tile_end) {
+                    const uint8_t* begin = section.data + search_from + pattern.rare_offset;
+                    const size_t available = tile_end - search_from;
+                    const uint8_t* hit = static_cast<const uint8_t*>(
+                        std::memchr(begin, pattern.rare_byte, available));
+                    if (hit == nullptr) break;
+                    const size_t start_pos = static_cast<size_t>(hit - section.data) - pattern.rare_offset;
+                    if (section.data[start_pos + pattern.second_offset] == pattern.second_byte &&
+                        std::memcmp(section.data + start_pos + pattern.anchor_offset,
+                                    pattern.anchor.data(), pattern.anchor.size()) == 0) {
+                        bool matched = true;
+                        for (const auto& run : pattern.fixed_runs) {
+                            if (run.offset == pattern.anchor_offset && run.length == pattern.anchor.size()) {
+                                continue;
+                            }
+                            if (std::memcmp(section.data + start_pos + run.offset,
+                                            pattern.bytes.data() + run.offset, run.length) != 0) {
+                                matched = false;
+                                break;
+                            }
+                        }
+                        if (matched) {
+                            my_hits[ti].push_back(section.start + start_pos);
+                            const size_t total = global_counts[ti].fetch_add(1, std::memory_order_relaxed) + 1;
+                            if (total >= 2) break;
+                        }
+                    }
+                    search_from = start_pos + 1;
+                }
+            }
+        }
+    };
+
+    if (worker_count == 1) {
+        run_worker(0);
+    } else {
+        std::vector<std::thread> threads;
+        threads.reserve(worker_count - 1);
+        for (size_t wi = 1; wi < worker_count; ++wi) {
+            threads.emplace_back(run_worker, wi);
+        }
+        run_worker(0);
+        for (auto& t : threads) t.join();
+    }
+
+    for (size_t ti = 0; ti < target_count; ++ti) {
+        std::vector<uintptr_t> merged;
+        for (size_t wi = 0; wi < worker_count; ++wi) {
+            const auto& h = worker_hits[wi][ti];
+            merged.insert(merged.end(), h.begin(), h.end());
+        }
+        std::sort(merged.begin(), merged.end());
+        ScanMatchResult r;
+        r.count = merged.size();
+        if (!merged.empty()) r.first = merged[0];
+        if (merged.size() >= 2) r.second = merged[1];
+        results[ti] = r;
+    }
+    return results;
+}
+
+int32_t FinalizeResolvedTarget(MappingTarget& target, const ScanMatchResult& matches,
+                               uintptr_t image_end, std::string& detail) {
     if (matches.count == 0) {
         detail = "signature matched 0 locations in executable sections";
         return SPINDLE_ERR_MAPPING;
@@ -833,10 +1010,13 @@ int32_t LoadMapping(const std::wstring& path, const std::string& expected_game_v
         error = "signature scan setup failed: " + section_error;
         return SPINDLE_ERR_MAPPING;
     }
+    PreparePatternRareBytes(sections, mapping.targets);
+    const std::vector<ScanMatchResult> scan_results = ScanAllTargetsParallel(sections, mapping.targets);
     size_t prologue_verified = 0;
-    for (auto& target : mapping.targets) {
+    for (size_t i = 0; i < mapping.targets.size(); ++i) {
+        auto& target = mapping.targets[i];
         std::string detail;
-        const int32_t status = ResolveTargetBySignature(target, sections, image_end, detail);
+        const int32_t status = FinalizeResolvedTarget(target, scan_results[i], image_end, detail);
         if (status != SPINDLE_OK) {
             error = util::FormatString("target '%s': %s", target.id.c_str(), detail.c_str());
             return status;
@@ -1090,18 +1270,35 @@ int32_t AttachHookCommon(const char* log_target, uintptr_t target_address,
             return SPINDLE_ERR_HOOK;
         }
         UpdateJumpStub(physical.head_stub, physical.trampoline);
-        status = MH_EnableHook(reinterpret_cast<LPVOID>(target_address));
-        if (status != MH_OK) {
-            const MH_STATUS remove_status = MH_RemoveHook(reinterpret_cast<LPVOID>(target_address));
-            if (remove_status == MH_OK) {
-                VirtualFree(physical.head_stub, 0, MEM_RELEASE);
-            } else {
-                RuntimeLog(SPINDLE_LOG_ERROR, "MH_RemoveHook cleanup after EnableHook failure failed for '%s': %s",
-                           log_target, MH_StatusToString(remove_status));
+        if (g_defer_hook_enable) {
+            status = MH_QueueEnableHook(reinterpret_cast<LPVOID>(target_address));
+            if (status != MH_OK) {
+                const MH_STATUS remove_status = MH_RemoveHook(reinterpret_cast<LPVOID>(target_address));
+                if (remove_status == MH_OK) {
+                    VirtualFree(physical.head_stub, 0, MEM_RELEASE);
+                } else {
+                    RuntimeLog(SPINDLE_LOG_ERROR, "MH_RemoveHook cleanup after QueueEnableHook failure failed for '%s': %s",
+                               log_target, MH_StatusToString(remove_status));
+                }
+                RuntimeLog(SPINDLE_LOG_ERROR, "MH_QueueEnableHook failed for '%s' at 0x%llX: %s",
+                           log_target, static_cast<unsigned long long>(target_address), MH_StatusToString(status));
+                return SPINDLE_ERR_HOOK;
             }
-            RuntimeLog(SPINDLE_LOG_ERROR, "MH_EnableHook failed for '%s' at 0x%llX: %s",
-                       log_target, static_cast<unsigned long long>(target_address), MH_StatusToString(status));
-            return SPINDLE_ERR_HOOK;
+            physical.pending_enable = true;
+        } else {
+            status = MH_EnableHook(reinterpret_cast<LPVOID>(target_address));
+            if (status != MH_OK) {
+                const MH_STATUS remove_status = MH_RemoveHook(reinterpret_cast<LPVOID>(target_address));
+                if (remove_status == MH_OK) {
+                    VirtualFree(physical.head_stub, 0, MEM_RELEASE);
+                } else {
+                    RuntimeLog(SPINDLE_LOG_ERROR, "MH_RemoveHook cleanup after EnableHook failure failed for '%s': %s",
+                               log_target, MH_StatusToString(remove_status));
+                }
+                RuntimeLog(SPINDLE_LOG_ERROR, "MH_EnableHook failed for '%s' at 0x%llX: %s",
+                           log_target, static_cast<unsigned long long>(target_address), MH_StatusToString(status));
+                return SPINDLE_ERR_HOOK;
+            }
         }
         existing = g_physical_hooks.emplace(target_address, std::move(physical)).first;
     }
@@ -1283,20 +1480,42 @@ int32_t HookRemove(SpindleHookHandle handle) {
     return SPINDLE_ERR_NOT_FOUND;
 }
 
+int32_t CommitDeferredHooks(std::string& error) {
+    std::lock_guard<std::mutex> lock(g_hook_mutex);
+    g_defer_hook_enable = false;
+    size_t pending_count = 0;
+    for (const auto& pair : g_physical_hooks) {
+        if (pair.second.pending_enable) ++pending_count;
+    }
+    if (pending_count == 0) return SPINDLE_OK;
+    const MH_STATUS status = MH_ApplyQueued();
+    if (status != MH_OK) {
+        error = util::FormatString("MH_ApplyQueued failed for %zu hook(s): %s",
+                                   pending_count, MH_StatusToString(status));
+        RuntimeLog(SPINDLE_LOG_ERROR, "%s", error.c_str());
+        return SPINDLE_ERR_HOOK;
+    }
+    for (auto& pair : g_physical_hooks) {
+        pair.second.pending_enable = false;
+    }
+    RuntimeLog(SPINDLE_LOG_INFO, "batch enabled %zu physical hook(s) via MH_ApplyQueued", pending_count);
+    return SPINDLE_OK;
+}
+
 void ShutdownAllHooks() {
     std::lock_guard<std::mutex> lock(g_hook_mutex);
+    g_defer_hook_enable = false;
+    if (!g_physical_hooks.empty() && g_minhook_initialized.load(std::memory_order_acquire)) {
+        const MH_STATUS batch_disable = MH_DisableHook(MH_ALL_HOOKS);
+        if (batch_disable != MH_OK && batch_disable != MH_ERROR_DISABLED &&
+            batch_disable != MH_ERROR_NOT_CREATED) {
+            RuntimeLog(SPINDLE_LOG_WARN, "shutdown: batch MH_DisableHook(MH_ALL_HOOKS) returned %s",
+                       MH_StatusToString(batch_disable));
+        }
+    }
     bool all_removed = true;
     for (auto& pair : g_physical_hooks) {
         PhysicalHook& physical = pair.second;
-        const MH_STATUS disable_status = MH_DisableHook(reinterpret_cast<LPVOID>(physical.target));
-        if (disable_status != MH_OK && disable_status != MH_ERROR_DISABLED &&
-            disable_status != MH_ERROR_NOT_CREATED) {
-            RuntimeLog(SPINDLE_LOG_ERROR, "shutdown: MH_DisableHook failed for '%s' at 0x%llX: %s",
-                       physical.label.c_str(), static_cast<unsigned long long>(physical.target),
-                       MH_StatusToString(disable_status));
-            all_removed = false;
-            continue;
-        }
         const MH_STATUS remove_status = MH_RemoveHook(reinterpret_cast<LPVOID>(physical.target));
         if (remove_status != MH_OK && remove_status != MH_ERROR_NOT_CREATED) {
             RuntimeLog(SPINDLE_LOG_ERROR, "shutdown: MH_RemoveHook failed for '%s' at 0x%llX: %s",
@@ -2165,7 +2384,37 @@ int32_t InitializeInternal() {
     const std::wstring game_mapping_dir = util::JoinPath(g_state.mapping_dir, util::Utf8ToWide(g_state.game_id));
     const std::wstring requested_mapping_dir = util::JoinPath(game_mapping_dir, requested_version_wide);
     const std::wstring exact_core_path = util::JoinPath(requested_mapping_dir, L"core.json");
+    const std::wstring exact_symbol_map_path = util::JoinPath(requested_mapping_dir, L"spindle.map");
+    const bool exact_symbol_map_exists = FileExists(exact_symbol_map_path);
     g_state.mapping_path = exact_core_path;
+
+    // Overlap exact spindle.map validation/checksum with core.json signature scanning.
+    std::unique_ptr<SymbolMap> prefetched_map;
+    int32_t prefetched_map_status = SPINDLE_ERR_NOT_FOUND;
+    std::string prefetched_map_error;
+    std::thread map_prefetch_thread;
+    struct ThreadJoinGuard {
+        std::thread& t;
+        ~ThreadJoinGuard() {
+            if (t.joinable()) t.join();
+        }
+    } map_join_guard{map_prefetch_thread};
+    if (FileExists(exact_core_path) && exact_symbol_map_exists) {
+        const std::wstring map_path_copy = exact_symbol_map_path;
+        const std::string game_id_copy = g_state.game_id;
+        const std::string version_copy = g_state.game_version;
+        const std::string module_name_copy = util::WideToUtf8(util::FileName(util::ModulePath(nullptr)));
+        const uintptr_t main_base_copy = g_state.main_base;
+        map_prefetch_thread = std::thread([&, map_path_copy, game_id_copy, version_copy, module_name_copy, main_base_copy]() {
+            auto candidate = std::make_unique<SymbolMap>();
+            std::string err;
+            const int32_t status = candidate->Load(
+                map_path_copy, game_id_copy, version_copy, module_name_copy, main_base_copy, err);
+            prefetched_map_status = status;
+            prefetched_map_error = std::move(err);
+            if (status == SPINDLE_OK) prefetched_map = std::move(candidate);
+        });
+    }
 
     std::vector<std::wstring> core_versions;
     if (FileExists(exact_core_path)) core_versions.push_back(requested_version_wide);
@@ -2214,84 +2463,100 @@ int32_t InitializeInternal() {
             }
         }
         if (!loaded) {
+            if (map_prefetch_thread.joinable()) map_prefetch_thread.join();
             return Fail("mapping", first_core_status, first_core_error);
         }
     }
 
+    if (map_prefetch_thread.joinable()) map_prefetch_thread.join();
+
     // Full symbol index is optional next to core.json. Prefer the mapping
     // version that was actually loaded, then the requested version, then the
     // newest available version; every non-exact choice emits a WARN.
-    const std::wstring exact_symbol_map_path = util::JoinPath(requested_mapping_dir, L"spindle.map");
-    std::vector<std::wstring> map_versions;
-    auto add_map_version = [&](const std::wstring& version_wide) {
-        const std::wstring candidate_path = util::JoinPath(util::JoinPath(game_mapping_dir, version_wide), L"spindle.map");
-        if (!FileExists(candidate_path)) return;
-        for (const auto& existing : map_versions) {
-            if (util::EqualsNoCase(existing, version_wide)) return;
-        }
-        map_versions.push_back(version_wide);
-    };
-    if (!loaded_mapping_version.empty()) add_map_version(util::Utf8ToWide(loaded_mapping_version));
-    if (FileExists(exact_symbol_map_path)) add_map_version(requested_version_wide);
-    for (const auto& version : ListMappingVersionDirs(game_mapping_dir, L"spindle.map")) {
-        add_map_version(version);
+    bool map_loaded = false;
+    if (prefetched_map && prefetched_map_status == SPINDLE_OK &&
+        (loaded_mapping_version.empty() ||
+         util::EqualsNoCase(util::Utf8ToWide(loaded_mapping_version), requested_version_wide))) {
+        RuntimeLog(SPINDLE_LOG_INFO, "%s", prefetched_map->Stats().c_str());
+        g_state.symbol_map = std::move(prefetched_map);
+        map_loaded = true;
     }
 
-    const bool exact_symbol_map_exists = FileExists(exact_symbol_map_path);
-    if (map_versions.empty()) {
-        RuntimeLog(SPINDLE_LOG_INFO, "spindle.map not found (optional): %ls", exact_symbol_map_path.c_str());
-    } else {
-        int32_t first_map_status = SPINDLE_OK;
-        std::string first_map_error;
-        std::string fallback_reason = exact_symbol_map_exists ? "" : "not found";
-        if (!loaded_mapping_version.empty() &&
-            !util::EqualsNoCase(util::Utf8ToWide(loaded_mapping_version), requested_version_wide)) {
-            fallback_reason = "requested core mapping fell back to " + loaded_mapping_version;
+    if (!map_loaded) {
+        std::vector<std::wstring> map_versions;
+        auto add_map_version = [&](const std::wstring& version_wide) {
+            const std::wstring candidate_path = util::JoinPath(util::JoinPath(game_mapping_dir, version_wide), L"spindle.map");
+            if (!FileExists(candidate_path)) return;
+            for (const auto& existing : map_versions) {
+                if (util::EqualsNoCase(existing, version_wide)) return;
+            }
+            map_versions.push_back(version_wide);
+        };
+        if (!loaded_mapping_version.empty()) add_map_version(util::Utf8ToWide(loaded_mapping_version));
+        if (exact_symbol_map_exists) add_map_version(requested_version_wide);
+        for (const auto& version : ListMappingVersionDirs(game_mapping_dir, L"spindle.map")) {
+            add_map_version(version);
         }
-        bool map_loaded = false;
-        for (size_t i = 0; i < map_versions.size(); ++i) {
-            const std::wstring& version_wide = map_versions[i];
-            const std::string version = util::WideToUtf8(version_wide);
-            const std::wstring symbol_map_path = util::JoinPath(util::JoinPath(game_mapping_dir, version_wide), L"spindle.map");
-            auto symbol_map = std::make_unique<SymbolMap>();
-            std::string symbol_map_error;
-            const std::string module_name = util::WideToUtf8(util::FileName(util::ModulePath(nullptr)));
-            const int32_t symbol_map_status = symbol_map->Load(
-                symbol_map_path, g_state.game_id, version, module_name, g_state.main_base, symbol_map_error);
-            if (symbol_map_status == SPINDLE_OK) {
-                RuntimeLog(SPINDLE_LOG_INFO, "%s", symbol_map->Stats().c_str());
-                g_state.symbol_map = std::move(symbol_map);
-                map_loaded = true;
-                if (!util::EqualsNoCase(version_wide, requested_version_wide)) {
-                    RuntimeLog(SPINDLE_LOG_WARN,
-                               "spindle.map fallback: requested %s/%s map is unavailable or rejected (%s); "
-                               "using %s/%s (%ls)",
-                               g_state.game_id.c_str(), g_state.game_version.c_str(),
-                               fallback_reason.empty() ? "not found" : fallback_reason.c_str(),
-                               g_state.game_id.c_str(), version.c_str(), symbol_map_path.c_str());
+
+        if (map_versions.empty()) {
+            RuntimeLog(SPINDLE_LOG_INFO, "spindle.map not found (optional): %ls", exact_symbol_map_path.c_str());
+        } else {
+            int32_t first_map_status = SPINDLE_OK;
+            std::string first_map_error;
+            std::string fallback_reason = exact_symbol_map_exists ? "" : "not found";
+            if (!loaded_mapping_version.empty() &&
+                !util::EqualsNoCase(util::Utf8ToWide(loaded_mapping_version), requested_version_wide)) {
+                fallback_reason = "requested core mapping fell back to " + loaded_mapping_version;
+            }
+            for (size_t i = 0; i < map_versions.size(); ++i) {
+                const std::wstring& version_wide = map_versions[i];
+                const std::string version = util::WideToUtf8(version_wide);
+                const std::wstring symbol_map_path = util::JoinPath(util::JoinPath(game_mapping_dir, version_wide), L"spindle.map");
+                auto symbol_map = std::make_unique<SymbolMap>();
+                std::string symbol_map_error;
+                const std::string module_name = util::WideToUtf8(util::FileName(util::ModulePath(nullptr)));
+                const int32_t symbol_map_status = symbol_map->Load(
+                    symbol_map_path, g_state.game_id, version, module_name, g_state.main_base, symbol_map_error);
+                if (symbol_map_status == SPINDLE_OK) {
+                    RuntimeLog(SPINDLE_LOG_INFO, "%s", symbol_map->Stats().c_str());
+                    g_state.symbol_map = std::move(symbol_map);
+                    map_loaded = true;
+                    if (!util::EqualsNoCase(version_wide, requested_version_wide)) {
+                        RuntimeLog(SPINDLE_LOG_WARN,
+                                   "spindle.map fallback: requested %s/%s map is unavailable or rejected (%s); "
+                                   "using %s/%s (%ls)",
+                                   g_state.game_id.c_str(), g_state.game_version.c_str(),
+                                   fallback_reason.empty() ? "not found" : fallback_reason.c_str(),
+                                   g_state.game_id.c_str(), version.c_str(), symbol_map_path.c_str());
+                    }
+                    break;
                 }
-                break;
+                if (i == 0) {
+                    first_map_status = symbol_map_status;
+                    first_map_error = symbol_map_error;
+                    if (fallback_reason.empty()) fallback_reason = symbol_map_error;
+                }
+                if (i + 1 < map_versions.size() || i > 0) {
+                    RuntimeLog(SPINDLE_LOG_WARN, "spindle.map candidate rejected: %ls (%s)",
+                               symbol_map_path.c_str(), symbol_map_error.c_str());
+                }
             }
-            if (i == 0) {
-                first_map_status = symbol_map_status;
-                first_map_error = symbol_map_error;
-                if (fallback_reason.empty()) fallback_reason = symbol_map_error;
-            }
-            if (i + 1 < map_versions.size() || i > 0) {
-                RuntimeLog(SPINDLE_LOG_WARN, "spindle.map candidate rejected: %ls (%s)",
-                           symbol_map_path.c_str(), symbol_map_error.c_str());
+            if (!map_loaded) {
+                if (exact_symbol_map_exists) {
+                    return Fail("mapping", first_map_status, first_map_error);
+                }
+                RuntimeLog(SPINDLE_LOG_WARN,
+                           "spindle.map fallback unavailable: %s/%s map is unavailable or rejected (%s); "
+                           "continuing without full symbol index",
+                           g_state.game_id.c_str(), g_state.game_version.c_str(),
+                           first_map_error.empty() ? "not found" : first_map_error.c_str());
             }
         }
-        if (!map_loaded) {
-            if (exact_symbol_map_exists) {
-                return Fail("mapping", first_map_status, first_map_error);
-            }
-            RuntimeLog(SPINDLE_LOG_WARN,
-                       "spindle.map fallback unavailable: %s/%s map is unavailable or rejected (%s); "
-                       "continuing without full symbol index",
-                       g_state.game_id.c_str(), g_state.game_version.c_str(),
-                       first_map_error.empty() ? "not found" : first_map_error.c_str());
-        }
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_hook_mutex);
+        g_defer_hook_enable = true;
     }
 
     std::string adapter_error;
@@ -2304,6 +2569,12 @@ int32_t InitializeInternal() {
     int32_t mods_status = LoadMods(mods_error);
     if (mods_status != SPINDLE_OK) {
         return Fail("mods", mods_status, mods_error);
+    }
+
+    std::string hook_commit_error;
+    int32_t hook_commit_status = CommitDeferredHooks(hook_commit_error);
+    if (hook_commit_status != SPINDLE_OK) {
+        return Fail("hooks", hook_commit_status, hook_commit_error);
     }
 
     RuntimeLog(SPINDLE_LOG_INFO, "Spindle Runtime ready: adapter=%s mods=%zu",
@@ -2382,6 +2653,7 @@ SPINDLE_RUNTIME_API int32_t SPINDLE_CALL SpindleRuntimeInitialize(
 
         util::EnsureDirectory(g_state.log_dir);
         g_state.log_path = util::JoinPath(g_state.log_dir, L"spindle-loader.log");
+        ScopedLogBatch log_batch;
         InitializeApiTables();
 
         int32_t status = InitializeInternal();

@@ -523,8 +523,8 @@ int32_t InjectRuntime(const LaunchRequest& request, PROCESS_INFORMATION& pi, ULO
         return error.code;
     }
 
-    // Step 2: resolve SpindleRuntimeInitialize RVA using a local image mapping.
-    HMODULE local_runtime = LoadLibraryExW(runtime_dll_full.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    // Step 2: resolve SpindleRuntimeInitialize RVA using a non-executing image mapping.
+    HMODULE local_runtime = LoadLibraryExW(runtime_dll_full.c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES);
     if (local_runtime == nullptr) {
         error = {SPINDLE_ERR_INJECTION, "resolve_runtime_export",
                  util::FormatString("failed to load runtime DLL locally for export lookup: %s",

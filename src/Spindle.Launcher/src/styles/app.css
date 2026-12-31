@@ -1988,6 +1988,85 @@ select:focus-visible {
   user-select: text;
 }
 
+.scan-results-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scan-summary-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.scan-warn {
+  color: #e4a852;
+}
+
+.scan-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scan-candidate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.scan-candidate-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-hover);
+}
+
+.scan-candidate-row.selected {
+  border-color: var(--accent-tint-border);
+  background: rgba(23, 168, 170, 0.08);
+}
+
+.scan-candidate-path {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-candidate-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.scan-badge {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.scan-badge.ok {
+  background: transparent;
+  border: 0;
+  color: #6bd7d9;
+}
+
 /* Native <dialog> Launch Modal */
 dialog.launch-dialog {
   width: 372px;

@@ -15,6 +15,7 @@ import {
   listLogFiles,
   loadWorkspace,
   onDownloadProgress,
+  onGameExited,
   onLaunchFinished,
   onLaunchProgress,
   openExternalUrl,
@@ -27,6 +28,7 @@ import {
   resetModConfig,
   saveLoaderConfig,
   saveModConfig,
+  scanGameExe,
   scanLocalSlideshow,
   startGameDownload,
   toMediaUrl,
@@ -44,6 +46,7 @@ import type {
   BingBackgroundState,
   DownloadMode,
   DownloadProgressEvent,
+  GameScanResult,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
   LaunchFinishedEvent,
@@ -92,6 +95,9 @@ export function App() {
   const [launchProgress, setLaunchProgress] = useState<LaunchProgressEvent | null>(null);
   const [launchFinished, setLaunchFinished] = useState<LaunchFinishedEvent | null>(null);
   const lastInjectOverrideRef = useRef<boolean | undefined>(undefined);
+  const minimizeOnLaunchRef = useRef(false);
+  const minimizeTimerRef = useRef<number | null>(null);
+  const toastTimersRef = useRef<Map<number, number>>(new Map());
 
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [buildInfo, setBuildInfo] = useState<SophonBuildInfo | null>(null);
@@ -103,13 +109,37 @@ export function App() {
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsError, setNewsError] = useState<string | null>(null);
 
+  const [gameScanning, setGameScanning] = useState(false);
+  const [scanResult, setScanResult] = useState<GameScanResult | null>(null);
+
+  useEffect(() => {
+    minimizeOnLaunchRef.current = Boolean(snapshot?.prefs.minimizeOnLaunch);
+  }, [snapshot?.prefs.minimizeOnLaunch]);
+
   const pushToast = useCallback(
     (title: string, message: string | undefined, tone: ToastMessage['tone'] = 'info') => {
-      const id = toastIdRef.current++;
-      setToasts((prev) => [...prev.slice(-3), { id, title, message, tone }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 3200);
+      setToasts((prev) => {
+        const existing = prev.find(
+          (t) => t.title === title && t.message === message && t.tone === tone,
+        );
+        if (existing) {
+          const prevTimer = toastTimersRef.current.get(existing.id);
+          if (prevTimer !== undefined) window.clearTimeout(prevTimer);
+          const nextTimer = window.setTimeout(() => {
+            toastTimersRef.current.delete(existing.id);
+            setToasts((cur) => cur.filter((t) => t.id !== existing.id));
+          }, 3200);
+          toastTimersRef.current.set(existing.id, nextTimer);
+          return prev;
+        }
+        const id = toastIdRef.current++;
+        const nextTimer = window.setTimeout(() => {
+          toastTimersRef.current.delete(id);
+          setToasts((cur) => cur.filter((t) => t.id !== id));
+        }, 3200);
+        toastTimersRef.current.set(id, nextTimer);
+        return [...prev.slice(-3), { id, title, message, tone }];
+      });
     },
     [],
   );
@@ -222,11 +252,16 @@ export function App() {
   ]);
 
   useEffect(() => {
+    let disposed = false;
     let unlistenProg: (() => void) | null = null;
     let unlistenDone: (() => void) | null = null;
     void onLaunchProgress((event) => {
       setLaunchProgress(event);
     }).then((fn) => {
+      if (disposed) {
+        fn();
+        return;
+      }
       unlistenProg = fn;
     });
     void onLaunchFinished((event) => {
@@ -235,28 +270,56 @@ export function App() {
       void refreshWorkspace();
       if (event.ok && event.mode === 'pure') {
         setLaunchOpen(false);
-        pushToast('已纯净启动', 'YuanShen.exe 已拉起', 'ok');
+        pushToast('已启动游戏', 'YuanShen.exe 已拉起', 'ok');
       } else if (event.ok) {
         pushToast('注入完成', '游戏正在启动', 'ok');
-        if (snapshot?.prefs.minimizeOnLaunch && isTauriEnv()) {
-          window.setTimeout(() => {
-            void getCurrentWindow().minimize();
+        if (minimizeOnLaunchRef.current) {
+          if (minimizeTimerRef.current !== null) {
+            window.clearTimeout(minimizeTimerRef.current);
+          }
+          minimizeTimerRef.current = window.setTimeout(() => {
+            minimizeTimerRef.current = null;
+            setLaunchOpen(false);
+            if (isTauriEnv()) {
+              void getCurrentWindow().minimize();
+            }
           }, 800);
         }
       }
     }).then((fn) => {
+      if (disposed) {
+        fn();
+        return;
+      }
       unlistenDone = fn;
     });
+    let unlistenExit: (() => void) | null = null;
+    void onGameExited(() => {
+      void refreshWorkspace();
+    }).then((fn) => {
+      if (disposed) {
+        fn();
+        return;
+      }
+      unlistenExit = fn;
+    });
     return () => {
+      disposed = true;
+      if (minimizeTimerRef.current !== null) {
+        window.clearTimeout(minimizeTimerRef.current);
+        minimizeTimerRef.current = null;
+      }
       unlistenProg?.();
       unlistenDone?.();
+      unlistenExit?.();
     };
-  }, [pushToast, refreshWorkspace, snapshot?.prefs.minimizeOnLaunch]);
+  }, [pushToast, refreshWorkspace]);
 
   useEffect(() => {
+    let disposed = false;
     let unlistenDl: (() => void) | null = null;
     void getDownloadProgress().then((cur) => {
-      if (cur) setDownloadProgress(cur);
+      if (!disposed && cur) setDownloadProgress(cur);
     });
     void onDownloadProgress((event) => {
       setDownloadProgress(event);
@@ -273,9 +336,14 @@ export function App() {
         pushToast('已取消下载', undefined, 'info');
       }
     }).then((fn) => {
+      if (disposed) {
+        fn();
+        return;
+      }
       unlistenDl = fn;
     });
     return () => {
+      disposed = true;
       unlistenDl?.();
     };
   }, [pushToast, refreshWorkspace]);
@@ -536,7 +604,11 @@ export function App() {
 
   const handleLaunch = useCallback(
     async (injectOverride?: boolean) => {
-      if (!snapshot) return;
+      if (!snapshot || launchRunning) return;
+      if (minimizeTimerRef.current !== null) {
+        window.clearTimeout(minimizeTimerRef.current);
+        minimizeTimerRef.current = null;
+      }
       const inject = injectOverride ?? snapshot.prefs.injectEnabled;
       lastInjectOverrideRef.current = inject;
       setLaunchProgress(null);
@@ -559,7 +631,7 @@ export function App() {
         }
       }
     },
-    [snapshot, pushToast],
+    [snapshot, launchRunning, pushToast],
   );
 
   const handlePickGameExe = useCallback(async () => {
@@ -568,6 +640,46 @@ export function App() {
     await handleUpdatePrefs({ gameExe: picked });
     pushToast('已更新游戏路径', picked, 'ok');
   }, [handleUpdatePrefs, pushToast]);
+
+  const handleScanGameExe = useCallback(async () => {
+    if (gameScanning) return;
+    setGameScanning(true);
+    try {
+      const result = await scanGameExe(true);
+      setScanResult(result);
+      const methodLabel =
+        result.method === 'ntfs_mft'
+          ? 'NTFS MFT'
+          : result.method === 'hybrid'
+            ? 'MFT+目录扫描'
+            : '目录扫描';
+      if (result.candidates.length === 0) {
+        pushToast(
+          '未找到 YuanShen.exe',
+          `${methodLabel} · ${result.elapsedMs} ms${result.uacCancelled ? '（已取消提权，仅普通扫描）' : ''}`,
+          'warn',
+        );
+      } else if (result.candidates.length === 1) {
+        const only = result.candidates[0];
+        await handleUpdatePrefs({ gameExe: only.path });
+        pushToast(
+          '已自动定位 YuanShen.exe',
+          `${methodLabel} · ${result.elapsedMs} ms`,
+          'ok',
+        );
+      } else {
+        pushToast(
+          `找到 ${result.candidates.length} 个 YuanShen.exe`,
+          `${methodLabel} · ${result.elapsedMs} ms · 可在设置中选择`,
+          'ok',
+        );
+      }
+    } catch (err) {
+      pushToast('全盘查找失败', String(err), 'error');
+    } finally {
+      setGameScanning(false);
+    }
+  }, [gameScanning, handleUpdatePrefs, pushToast]);
 
   const handlePickRuntimeDir = useCallback(async () => {
     const picked = await pickDirectoryDialog('选择 Spindle Runtime 根目录');
@@ -668,7 +780,7 @@ export function App() {
       ? `YuanShen.exe 运行中 (PID ${snapshot.gameRunningPids.join(', ')})`
       : snapshot.prefs.injectEnabled
         ? `就绪 · ${snapshot.mods.length} 个模组 · 映射 ${snapshot.activeMappingVersion ?? '未就绪'}`
-        : `纯净模式 · 映射 ${snapshot.activeMappingVersion ?? '无'}`;
+        : `未启用注入 · 映射 ${snapshot.activeMappingVersion ?? '无'}`;
 
   return (
     <div className="app-shell" data-curtain={curtainAttr}>
@@ -750,6 +862,8 @@ export function App() {
                 if (snapshot.runtimeRoot) handleOpenFolder(`${snapshot.runtimeRoot}\\logs`);
               }}
               onPickGameExe={() => void handlePickGameExe()}
+              onScanGameExe={() => void handleScanGameExe()}
+              gameScanning={gameScanning}
               onOpenGameDir={() => {
                 if (snapshot.gameExe) void openInExplorer(snapshot.gameExe, true);
               }}
@@ -794,6 +908,9 @@ export function App() {
               onSaveLoaderConfig={handleSaveLoaderConfig}
               onPickRuntimeDir={() => void handlePickRuntimeDir()}
               onPickGameExe={() => void handlePickGameExe()}
+              onScanGameExe={() => void handleScanGameExe()}
+              gameScanning={gameScanning}
+              scanResult={scanResult}
               onPickLocalFile={() => void handlePickLocalFile()}
               onPickSlideshowFolder={() => void handlePickSlideshowFolder()}
               onClearBgCache={handleClearBgCache}

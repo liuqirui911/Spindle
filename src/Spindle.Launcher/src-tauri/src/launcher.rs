@@ -9,11 +9,127 @@ use std::io::{Read, Seek, SeekFrom};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use std::time::{Duration, Instant, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager};
+use windows_sys::Win32::Foundation::{GetLastError, ERROR_CANCELLED};
+use windows_sys::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW};
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const ERROR_ELEVATION_REQUIRED_CODE: i32 = 740;
+static GAME_WATCHER_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+struct GameWatcherGuard;
+
+impl Drop for GameWatcherGuard {
+    fn drop(&mut self) {
+        GAME_WATCHER_ACTIVE.store(false, Ordering::Release);
+    }
+}
+
+fn spawn_game_exit_watcher(app: AppHandle, expected_pid: Option<u32>, restore_when_minimized: bool) {
+    if GAME_WATCHER_ACTIVE
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+
+    thread::spawn(move || {
+        let _guard = GameWatcherGuard;
+
+        // Phase 1: wait up to 15s for YuanShen.exe to appear in the process list.
+        let appear_deadline = Instant::now() + Duration::from_secs(15);
+        let mut tracked_pid = expected_pid;
+        let mut appeared = false;
+        loop {
+            let pids = crate::discovery::find_running_yuanshen();
+            if let Some(pid) = tracked_pid {
+                if pids.contains(&pid) {
+                    appeared = true;
+                    break;
+                }
+            }
+            if let Some(&first_pid) = pids.first() {
+                tracked_pid = Some(first_pid);
+                appeared = true;
+                break;
+            }
+            if Instant::now() >= appear_deadline {
+                break;
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+
+        if !appeared {
+            return;
+        }
+
+        // Phase 2: poll until the tracked game process exits.
+        loop {
+            thread::sleep(Duration::from_millis(1000));
+            let pids = crate::discovery::find_running_yuanshen();
+            let still_running = match tracked_pid {
+                Some(pid) => pids.contains(&pid),
+                None => !pids.is_empty(),
+            };
+            if !still_running {
+                break;
+            }
+        }
+
+        let _ = app.emit("spindle://game-exited", ());
+
+        if restore_when_minimized && crate::prefs::load_prefs().minimize_on_launch {
+            if let Some(window) = app.get_webview_window("main") {
+                if window.is_minimized().unwrap_or(false) {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+        }
+    });
+}
+
+fn to_wide_null(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn spawn_game_elevated(game_exe: &Path, game_dir: &Path, extra_args: &str) -> Result<(), String> {
+    let verb = to_wide_null("runas");
+    let file = to_wide_null(&game_exe.to_string_lossy());
+    let dir = to_wide_null(&game_dir.to_string_lossy());
+    let trimmed_args = extra_args.trim();
+    let params = if trimmed_args.is_empty() {
+        None
+    } else {
+        Some(to_wide_null(trimmed_args))
+    };
+
+    let mut sei: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    sei.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    sei.lpVerb = verb.as_ptr();
+    sei.lpFile = file.as_ptr();
+    sei.lpParameters = params
+        .as_ref()
+        .map(|p| p.as_ptr())
+        .unwrap_or(std::ptr::null());
+    sei.lpDirectory = dir.as_ptr();
+    sei.nShow = SW_SHOWNORMAL;
+
+    let ok = unsafe { ShellExecuteExW(&mut sei) };
+    if ok == 0 {
+        let err = unsafe { GetLastError() };
+        if err == ERROR_CANCELLED {
+            return Err("已取消管理员授权".to_string());
+        }
+        return Err(format!("提权启动游戏失败（错误码 {err}）"));
+    }
+    Ok(())
+}
 const MAX_LOG_BYTES: u64 = 512 * 1024;
 const MAX_IMAGE_BYTES: u64 = 15 * 1024 * 1024;
 
@@ -421,18 +537,26 @@ pub fn start_launch_job(
     let args = split_args(&prefs.extra_args);
 
     if !inject {
-        Command::new(&game_exe)
+        let child_pid = match Command::new(&game_exe)
             .args(&args)
             .current_dir(&game_dir)
             .spawn()
-            .map_err(|e| format!("启动游戏失败: {e}"))?;
+        {
+            Ok(child) => Some(child.id()),
+            Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED_CODE) => {
+                spawn_game_elevated(&game_exe, &game_dir, &prefs.extra_args)?;
+                None
+            }
+            Err(e) => return Err(format!("启动游戏失败: {e}")),
+        };
+        spawn_game_exit_watcher(app.clone(), child_pid, prefs.minimize_on_launch);
         let _ = app.emit(
             "spindle://launch-finished",
             LaunchFinishedEvent {
                 mode: "pure".to_string(),
                 ok: true,
                 exit_code: 0,
-                compact_message: "已纯净启动游戏".to_string(),
+                compact_message: "已启动游戏".to_string(),
                 result: None,
             },
         );
@@ -497,6 +621,7 @@ pub fn start_launch_job(
         .spawn()
         .map_err(|e| format!("启动 SpindleInjector.exe 失败: {e}"))?;
 
+    let minimize_on_launch = prefs.minimize_on_launch;
     thread::spawn(move || {
         let mut last_key = (0i32, String::new(), String::new());
         loop {
@@ -536,6 +661,10 @@ pub fn start_launch_job(
                     let _ = fs::write(&exit_code_path, format!("{code}\r\n"));
                     let result = read_last_result(&runtime_root);
                     let ok = code == 0 && result.as_ref().map(|r| r.ok).unwrap_or(false);
+                    if ok {
+                        let expected_pid = result.as_ref().map(|r| r.pid).filter(|&p| p != 0);
+                        spawn_game_exit_watcher(app.clone(), expected_pid, minimize_on_launch);
+                    }
                     let compact_message = if ok {
                         "注入完成，游戏正在启动".to_string()
                     } else {
@@ -553,7 +682,7 @@ pub fn start_launch_job(
                     );
                     break;
                 }
-                Ok(None) => thread::sleep(Duration::from_millis(120)),
+                Ok(None) => thread::sleep(Duration::from_millis(25)),
                 Err(err) => {
                     let _ = app.emit(
                         "spindle://launch-finished",

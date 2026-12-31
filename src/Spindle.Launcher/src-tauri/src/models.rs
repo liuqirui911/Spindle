@@ -464,3 +464,23 @@ pub struct MiyousheNewsFeed {
     pub source_url: String,
     pub from_cache: bool,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameScanCandidate {
+    pub path: String,
+    pub has_game_data: bool,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameScanResult {
+    pub candidates: Vec<GameScanCandidate>,
+    pub method: String,
+    pub elapsed_ms: u64,
+    pub drives_mft: Vec<String>,
+    pub drives_fallback: Vec<String>,
+    pub uac_cancelled: bool,
+    pub elevated: bool,
+}

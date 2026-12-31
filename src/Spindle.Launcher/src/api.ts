@@ -6,6 +6,7 @@ import type {
   BingBackgroundState,
   DownloadProgressEvent,
   DownloadRequest,
+  GameScanResult,
   HoyoverseBackgroundItem,
   HoyoverseCatalog,
   LaunchFinishedEvent,
@@ -522,6 +523,11 @@ export async function onLaunchFinished(
   return listen<LaunchFinishedEvent>('spindle://launch-finished', (e) => handler(e.payload));
 }
 
+export async function onGameExited(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen('spindle://game-exited', () => handler());
+}
+
 export async function fetchSophonBuild(targetDir?: string | null): Promise<SophonBuildInfo> {
   if (!isTauriEnv()) {
     return {
@@ -648,4 +654,30 @@ export async function openExternalUrl(url: string): Promise<void> {
     return;
   }
   return invoke<void>('open_external_url', { url });
+}
+
+export async function scanGameExe(allowElevate = true): Promise<GameScanResult> {
+  if (!isTauriEnv()) {
+    return {
+      candidates: [
+        {
+          path: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game\\YuanShen.exe',
+          hasGameData: true,
+          source: 'ntfs_mft',
+        },
+        {
+          path: 'E:\\Games\\Genshin Impact Backup\\YuanShen.exe',
+          hasGameData: true,
+          source: 'ntfs_mft',
+        },
+      ],
+      method: 'ntfs_mft',
+      elapsedMs: 412,
+      drivesMft: ['C:', 'D:', 'E:'],
+      drivesFallback: [],
+      uacCancelled: false,
+      elevated: true,
+    };
+  }
+  return invoke<GameScanResult>('scan_game_exe', { allowElevate });
 }

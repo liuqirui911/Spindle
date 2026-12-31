@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Check, Film, FolderOpen, Trash2 } from 'lucide-react';
+import { Check, Film, FolderOpen, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { BUILTIN_BACKGROUND } from '../assets/builtinBackground';
 import { SpindleMark } from '../components/SpindleMark';
-import type { BackgroundCacheStats, LauncherPrefs, WorkspaceSnapshot } from '../types';
+import type {
+  BackgroundCacheStats,
+  GameScanResult,
+  LauncherPrefs,
+  WorkspaceSnapshot,
+} from '../types';
 import { captureSpindleKey } from '../utils/keybind';
 
 interface SettingsViewProps {
   snapshot: WorkspaceSnapshot;
   cacheStats: BackgroundCacheStats | null;
+  gameScanning: boolean;
+  scanResult: GameScanResult | null;
   onUpdatePrefs: (patch: Partial<LauncherPrefs>) => Promise<void>;
   onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean) => Promise<void>;
   onPickRuntimeDir: () => void;
   onPickGameExe: () => void;
+  onScanGameExe: () => void;
   onPickLocalFile: () => void;
   onPickSlideshowFolder: () => void;
   onClearBgCache: () => Promise<void>;
@@ -29,10 +37,13 @@ function formatMb(bytes: number): string {
 export function SettingsView({
   snapshot,
   cacheStats,
+  gameScanning,
+  scanResult,
   onUpdatePrefs,
   onSaveLoaderConfig,
   onPickRuntimeDir,
   onPickGameExe,
+  onScanGameExe,
   onPickLocalFile,
   onPickSlideshowFolder,
   onClearBgCache,
@@ -131,12 +142,25 @@ export function SettingsView({
               </div>
 
               <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <div>
                     <div className="field-label">目标游戏（YuanShen.exe）</div>
                     <div className="field-hint">来源：{snapshot.gameExeSource}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={gameScanning}
+                      onClick={onScanGameExe}
+                    >
+                      {gameScanning ? (
+                        <RefreshCw size={13} className="spin" />
+                      ) : (
+                        <Search size={13} />
+                      )}
+                      <span>{gameScanning ? '查找中…' : '全盘查找'}</span>
+                    </button>
                     <button type="button" className="btn-secondary" onClick={onPickGameExe}>
                       选择文件
                     </button>
@@ -154,6 +178,53 @@ export function SettingsView({
                 <div className="path-box" title={snapshot.gameExe ?? undefined}>
                   {snapshot.gameExe ?? '（未检测到）'}
                 </div>
+                {scanResult ? (
+                  <div className="scan-results-wrap">
+                    <div className="scan-summary-line mono">
+                      <span>
+                        {scanResult.method === 'ntfs_mft'
+                          ? 'NTFS MFT'
+                          : scanResult.method === 'hybrid'
+                            ? 'MFT + 目录扫描'
+                            : '目录扫描'}
+                        {' · '}
+                        {scanResult.elapsedMs} ms
+                        {' · '}
+                        命中 {scanResult.candidates.length} 个
+                      </span>
+                      {scanResult.uacCancelled ? (
+                        <span className="scan-warn">已取消提权，仅使用普通目录扫描</span>
+                      ) : null}
+                    </div>
+                    {scanResult.candidates.length > 0 ? (
+                      <div className="scan-candidate-list">
+                        {scanResult.candidates.map((cand) => {
+                          const isCurrent =
+                            snapshot.gameExe?.toLowerCase() === cand.path.toLowerCase();
+                          return (
+                            <button
+                              key={cand.path}
+                              type="button"
+                              className={`scan-candidate-row${isCurrent ? ' selected' : ''}`}
+                              title={cand.path}
+                              onClick={() => void onUpdatePrefs({ gameExe: cand.path })}
+                            >
+                              <span className="scan-candidate-path mono">{cand.path}</span>
+                              <span className="scan-candidate-meta">
+                                {cand.hasGameData ? (
+                                  <span className="scan-badge ok">含 YuanShen_Data</span>
+                                ) : (
+                                  <span className="scan-badge">仅 exe</span>
+                                )}
+                                {isCurrent ? <Check size={13} color="#5fd1d3" /> : null}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               <div className="card settings-row">
@@ -254,7 +325,7 @@ export function SettingsView({
               <div className="card settings-row">
                 <div className="field-info">
                   <div className="field-label">默认启用注入</div>
-                  <div className="field-hint">关闭后主页主按钮切换为纯净启动</div>
+                  <div className="field-hint">关闭后主页主按钮切换为启动游戏</div>
                 </div>
                 <label className="switch-wrap">
                   <input
@@ -288,7 +359,7 @@ export function SettingsView({
               <div className="card settings-row">
                 <div className="field-info">
                   <div className="field-label">启动后最小化窗口</div>
-                  <div className="field-hint">注入成功或纯净启动后自动最小化启动器</div>
+                  <div className="field-hint">注入成功或启动游戏后自动最小化，关闭游戏后自动还原窗口</div>
                 </div>
                 <label className="switch-wrap">
                   <input

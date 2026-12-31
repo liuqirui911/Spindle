@@ -51,6 +51,8 @@ interface HomeViewProps {
   onRefresh: () => void;
   onOpenLogsDir: () => void;
   onPickGameExe: () => void;
+  onScanGameExe: () => void;
+  gameScanning: boolean;
   onOpenGameDir: () => void;
   onOpenDownload: () => void;
   downloadProgress: DownloadProgressEvent | null;
@@ -91,6 +93,8 @@ export function HomeView({
   onRefresh,
   onOpenLogsDir,
   onPickGameExe,
+  onScanGameExe,
+  gameScanning,
   onOpenGameDir,
   onOpenDownload,
   downloadProgress,
@@ -139,8 +143,8 @@ export function HomeView({
   const openLaunchMenu = (event: React.MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    const x = Math.min(event.clientX, window.innerWidth - 208);
-    const y = Math.min(event.clientY, window.innerHeight - 168);
+    const x = Math.min(event.clientX, window.innerWidth - 228);
+    const y = Math.min(event.clientY, window.innerHeight - 216);
     setMenuPos({ x, y });
   };
 
@@ -163,7 +167,7 @@ export function HomeView({
           <button
             type="button"
             className={`rail-tool-btn${injectEnabled ? ' active-accent' : ''}`}
-            title={injectEnabled ? '当前：启动并注入（点击切换纯净启动）' : '当前：纯净启动（点击启用注入）'}
+            title={injectEnabled ? '当前：启动并注入（点击切换启动游戏）' : '当前：启动游戏（点击启用注入）'}
             aria-label="切换注入模式"
             onClick={onToggleInject}
           >
@@ -483,7 +487,7 @@ export function HomeView({
                 onClick={() => onLaunch(injectEnabled)}
               >
                 <Play size={13} fill="currentColor" />
-                <span>{injectEnabled ? '启动并注入' : '纯净启动'}</span>
+                <span>{injectEnabled ? '启动并注入' : '启动游戏'}</span>
               </button>
               <div className="launch-divider" />
               <button
@@ -527,7 +531,7 @@ export function HomeView({
               onLaunch(false);
             }}
           >
-            <span>纯净启动</span>
+            <span>启动游戏</span>
             {!injectEnabled ? <Check size={13} /> : null}
           </button>
           <div className="nav-divider" />
@@ -540,6 +544,17 @@ export function HomeView({
             }}
           >
             <span>选择 YuanShen.exe…</span>
+          </button>
+          <button
+            type="button"
+            className="context-menu-item"
+            disabled={gameScanning}
+            onClick={() => {
+              setMenuPos(null);
+              onScanGameExe();
+            }}
+          >
+            <span>{gameScanning ? '正在查找 YuanShen.exe…' : '全盘查找 YuanShen.exe'}</span>
           </button>
           <button
             type="button"

@@ -311,3 +311,19 @@ export interface MiyousheNewsFeed {
   sourceUrl: string;
   fromCache: boolean;
 }
+
+export interface GameScanCandidate {
+  path: string;
+  hasGameData: boolean;
+  source: 'ntfs_mft' | 'pruned_walk' | string;
+}
+
+export interface GameScanResult {
+  candidates: GameScanCandidate[];
+  method: 'ntfs_mft' | 'hybrid' | 'pruned_walk' | string;
+  elapsedMs: number;
+  drivesMft: string[];
+  drivesFallback: string[];
+  uacCancelled: boolean;
+  elevated: boolean;
+}
