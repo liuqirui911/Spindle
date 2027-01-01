@@ -1,6 +1,10 @@
-# Spindle
+<div align="center">
+  <img src="assets/logo.png" alt="Spindle" width="112" height="112" />
+  <h1>Spindle</h1>
+  <p>面向《原神》PC（当前适配 7.3.0 x64）的桌面启动器与原生模组加载器</p>
+</div>
 
-面向《原神》PC（当前适配 7.3.0 x64）的桌面启动器与原生模组加载器。启动器本体（`Spindle.Launcher`）、米游社桥接库（`Spindle.Bridge.Mys`）和助手库（`Spindle.Agent`）采用 **MIT** 许可，游戏内运行时（`Spindle.Runtime`）与映射数据（`mappings/`）采用 **GNU AGPL v3.0** 许可，二者通过外部进程与 JSON/配置文件解耦。
+启动器本体（`Spindle.Launcher`）、安装器（`Spindle.Installer`）、米游社桥接库（`Spindle.Bridge.Mys`）、换服库（`Spindle.GameServer`）和助手库（`Spindle.Agent`）采用 **MIT** 许可，游戏内运行时（`Spindle.Runtime`）与映射数据（`mappings/`）采用 **GNU AGPL v3.0** 许可，二者通过外部进程与 JSON/配置文件解耦。
 
 > 架构说明、构建运行、模组开发与维护手册请查阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/RUNBOOK.md](docs/RUNBOOK.md)、[docs/MODDING.md](docs/MODDING.md) 和 [docs/MAINTAINERS.md](docs/MAINTAINERS.md)。
 
@@ -117,6 +121,7 @@ Spindle/
 ├─ README.md
 ├─ LICENSE                         # 默认许可（MIT）
 ├─ .githooks/pre-commit            # 提交前检查钩子
+├─ assets/                         # 项目 Logo 资产（PNG / SVG）
 ├─ docs/                           # 架构、运行、模组开发、映射与维护文档
 ├─ mappings/                       # 映射数据与符号索引（GNU AGPL v3.0）
 │  └─ genshin/7.3.0/               # core.json、spindle.map（及 .sha256）
