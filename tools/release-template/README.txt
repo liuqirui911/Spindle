@@ -1,4 +1,4 @@
-Spindle Runtime 原神 7.3.0 发布包（v0.1.0）
+Spindle Runtime 原神 7.3.0 发布包（v0.1.1）
 ==========================================
 
 本包是 Spindle Runtime（Native Mod Loader）的独立运行期发布包（GNU AGPL v3.0），面向 Windows 10/11 x64 + 原神 PC 7.3.0（国服 YuanShen.exe 与国际服 GenshinImpact.exe）。

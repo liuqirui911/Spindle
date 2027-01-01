@@ -138,7 +138,7 @@ $builtAt = $runtimeInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
 $packagedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
 $versionText = @(
     'Spindle portable release package'
-    'Package version: 0.1.0'
+    'Package version: 0.1.1'
     'Target game: Genshin Impact PC 7.3.0 (CN/Bilibili YuanShen.exe and OS GenshinImpact.exe, Windows x64)'
     'Runtime: SpindleRuntime 0.1.0'
     'Adapter: SpindleAdapter.Genshin 0.1.0'

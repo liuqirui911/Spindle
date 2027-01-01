@@ -42,7 +42,7 @@ pub fn http_client() -> &'static Client {
     CLIENT.get_or_init(|| {
         Client::builder()
             .timeout(Duration::from_secs(30))
-            .user_agent("SpindleLauncher/0.1.0")
+            .user_agent("SpindleLauncher/0.1.1")
             .build()
             .expect("failed to build reqwest client")
     })

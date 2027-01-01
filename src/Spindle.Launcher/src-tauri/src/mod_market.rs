@@ -226,7 +226,7 @@ fn write_cached_index(index_url: &str, raw: &str, fetched_at_ms: u64) {
 
 fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .user_agent("SpindleLauncher/0.1.0")
+        .user_agent("SpindleLauncher/0.1.1")
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(timeout_secs))
         .build()

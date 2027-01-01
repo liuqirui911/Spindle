@@ -1,6 +1,6 @@
 [package]
 name = "spindle-installer"
-version = "0.1.0"
+version = "0.1.1"
 description = "Spindle Setup - Offline MIT-licensed installer for Spindle Launcher"
 authors = ["Spindle Contributors"]
 license = "MIT"

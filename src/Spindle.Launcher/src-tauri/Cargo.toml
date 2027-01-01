@@ -1,6 +1,6 @@
 [package]
 name = "spindle-launcher"
-version = "0.1.0"
+version = "0.1.1"
 description = "Spindle Launcher - MIT-licensed desktop launcher for Spindle Runtime"
 authors = ["Spindle Contributors"]
 license = "MIT"

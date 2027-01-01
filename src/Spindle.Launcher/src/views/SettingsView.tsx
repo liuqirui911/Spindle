@@ -858,7 +858,7 @@ export function SettingsView({
                 <div>
                   <div style={{ fontSize: 16, fontWeight: 600 }}>Spindle Launcher</div>
                   <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
-                    v0.1.0 · Tauri v2 + React + TypeScript
+                    v0.1.1 · Tauri v2 + React + TypeScript
                   </div>
                 </div>
               </div>

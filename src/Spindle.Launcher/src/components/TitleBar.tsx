@@ -45,7 +45,7 @@ export function TitleBar({ statusTone, statusText }: TitleBarProps) {
       <div className="titlebar-brand" data-tauri-drag-region>
         <SpindleMark size={18} />
         <span className="brand-wordmark" data-tauri-drag-region>Spindle</span>
-        <span className="brand-version" data-tauri-drag-region>0.1.0</span>
+        <span className="brand-version" data-tauri-drag-region>0.1.1</span>
         <span className="titlebar-sep" aria-hidden="true" data-tauri-drag-region />
         <span className="titlebar-status" data-tauri-drag-region>
           <span className={`status-dot ${statusTone}`} />
