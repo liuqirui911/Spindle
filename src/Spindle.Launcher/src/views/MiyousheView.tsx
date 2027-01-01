@@ -14,6 +14,7 @@ import {
   Unlink2,
 } from 'lucide-react';
 import type { MysAutoLoginEvent, MysWorkspaceState } from '../types';
+import { useI18n } from '../i18n';
 
 interface MiyousheViewProps {
   state: MysWorkspaceState | null;
@@ -78,6 +79,7 @@ export function MiyousheView({
   onApplyGameLogin,
   onLaunchWithAccount,
 }: MiyousheViewProps) {
+  const { t } = useI18n();
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [showManualQr, setShowManualQr] = useState(false);
   const [manualQrUrl, setManualQrUrl] = useState('');
@@ -86,11 +88,11 @@ export function MiyousheView({
   const active = state?.activeDetail ?? null;
 
   return (
-    <section className="curtain-page" aria-label="米游社">
+    <section className="curtain-page" aria-label={t('mys.label')}>
       <div className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">米游社</h1>
-          <span className="page-count tabular">{accounts.length} 个账号</span>
+          <h1 className="page-title">{t('mys.title')}</h1>
+          <span className="page-count tabular">{accounts.length}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {active ? (
@@ -101,12 +103,12 @@ export function MiyousheView({
               onClick={onRefreshActive}
             >
               <RefreshCw size={13} />
-              <span>{loading ? '刷新中…' : '刷新当前'}</span>
+              <span>{loading ? t('common.loading') : t('mys.refreshStatus')}</span>
             </button>
           ) : null}
           <button type="button" className="btn-primary" onClick={onAddAccount}>
             <Plus size={14} />
-            <span>添加账号</span>
+            <span>{t('mys.addAccount')}</span>
           </button>
         </div>
       </div>
@@ -232,10 +234,10 @@ export function MiyousheView({
                       <CheckCircle2 size={13} />
                       <span>
                         {active.isSignedToday === true
-                          ? '今日已签'
+                          ? t('mys.signed')
                           : active.isSignedToday === false
-                            ? '今日未签'
-                            : '待刷新'}
+                            ? t('mys.unsigned')
+                            : t('common.refresh')}
                       </span>
                     </div>
                     <button
@@ -255,10 +257,10 @@ export function MiyousheView({
                       <Sparkles size={13} />
                       <span>
                         {active.isSignedToday === true
-                          ? '已签到'
+                          ? t('mys.signed')
                           : signInBusy
-                            ? '签到中…'
-                            : '社区签到'}
+                            ? t('common.loading')
+                            : t('mys.dailySign')}
                       </span>
                     </button>
                   </div>
@@ -311,7 +313,7 @@ export function MiyousheView({
                     >
                       <ScanLine size={13} />
                       <span>
-                        {gameQrBusy ? '正在识别屏幕二维码（最长 12s）…' : '识别屏幕二维码登录游戏'}
+                        {gameQrBusy ? t('common.loading') : t('mys.scanGameQr')}
                       </span>
                     </button>
                     <button
@@ -320,7 +322,7 @@ export function MiyousheView({
                       onClick={() => setShowManualQr((v) => !v)}
                     >
                       <QrCode size={13} />
-                      <span>{showManualQr ? '收起链接输入' : '粘贴二维码链接'}</span>
+                      <span>{showManualQr ? t('common.close') : t('mys.pasteGameQr')}</span>
                     </button>
                   </div>
 
@@ -435,7 +437,7 @@ export function MiyousheView({
                         onClick={() => onLaunchWithAccount(active.id)}
                       >
                         <Play size={13} />
-                        <span>{active.hasGameLogin ? '以此号启动' : '以此号启动（首次自动扫码）'}</span>
+                        <span>{t('mys.launchWithAccount')}</span>
                       </button>
                     </div>
                   </div>

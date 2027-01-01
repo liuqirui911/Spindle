@@ -47,5 +47,103 @@
       "default": "off",
       "hint": "off / on / boost · 重启游戏生效"
     }
-  ]
+  ],
+  "i18n": {
+    "zh-TW": {
+      "title": "FSR Bridge",
+      "description": "Genshin FSR Bridge 超分/影格生成宿主；修改 fsr_bridge.txt 後重啟遊戲生效。",
+      "fields": {
+        "Enabled": { "label": "啟用 FSR Bridge", "hint": "關閉後不載入 Dx11FsrBridge.dll · 重啟遊戲生效" },
+        "RenderScaleOwner": { "label": "渲染精度歸屬", "hint": "spindle 或 bridge · bridge 由 Bridge 接管 9 檔渲染精度選單 · 重啟遊戲生效" },
+        "UpscaleBackend": { "label": "超分後端", "hint": "native=FSR / ngx=DLSS / auto · 重啟遊戲生效" },
+        "BridgeOsd": { "label": "Bridge 內建 OSD", "hint": "上游效能疊加層，遊戲內 Insert 開關 · 重啟遊戲生效" },
+        "FrameGen": { "label": "影格生成", "hint": "啟用 D3D12 代理交換鏈影格生成 · 重啟遊戲生效" },
+        "LowLatency": { "label": "低延遲模式", "hint": "off / on / boost · 重啟遊戲生效" }
+      }
+    },
+    "en-US": {
+      "title": "FSR Bridge",
+      "description": "Genshin FSR Bridge upscaling/frame-generation host; restart the game after editing fsr_bridge.txt.",
+      "fields": {
+        "Enabled": { "label": "Enable FSR Bridge", "hint": "Skip loading Dx11FsrBridge.dll when off · restart required" },
+        "RenderScaleOwner": { "label": "Render Scale Owner", "hint": "spindle or bridge · bridge manages 9-tier render scale menu · restart required" },
+        "UpscaleBackend": { "label": "Upscale Backend", "hint": "native=FSR / ngx=DLSS / auto · restart required" },
+        "BridgeOsd": { "label": "Bridge Built-in OSD", "hint": "Upstream performance overlay, toggle with Insert in game · restart required" },
+        "FrameGen": { "label": "Frame Generation", "hint": "Enable D3D12 proxy swapchain frame generation · restart required" },
+        "LowLatency": { "label": "Low Latency Mode", "hint": "off / on / boost · restart required" }
+      }
+    },
+    "ja-JP": {
+      "title": "FSR Bridge",
+      "description": "Genshin FSR Bridge 超解像・フレーム生成ホスト。fsr_bridge.txt 変更後はゲームを再起動してください。",
+      "fields": {
+        "Enabled": { "label": "FSR Bridge を有効化", "hint": "オフ時は Dx11FsrBridge.dll を読み込みません · 再起動で反映" },
+        "RenderScaleOwner": { "label": "レンダリング解像度の管理元", "hint": "spindle または bridge · bridge は 9 段階メニューを担当 · 再起動で反映" },
+        "UpscaleBackend": { "label": "超解像バックエンド", "hint": "native=FSR / ngx=DLSS / auto · 再起動で反映" },
+        "BridgeOsd": { "label": "Bridge 内蔵 OSD", "hint": "パフォーマンスオーバーレイ（ゲーム内 Insert で切替）· 再起動で反映" },
+        "FrameGen": { "label": "フレーム生成", "hint": "D3D12 プロキシスワップチェーンでフレーム生成 · 再起動で反映" },
+        "LowLatency": { "label": "低遅延モード", "hint": "off / on / boost · 再起動で反映" }
+      }
+    },
+    "ko-KR": {
+      "title": "FSR Bridge",
+      "description": "Genshin FSR Bridge 업스케일링/프레임 생성 호스트입니다. fsr_bridge.txt 수정 후 게임 재시작이 필요합니다.",
+      "fields": {
+        "Enabled": { "label": "FSR Bridge 활성화", "hint": "끄면 Dx11FsrBridge.dll을 로드하지 않음 · 재시작 후 적용" },
+        "RenderScaleOwner": { "label": "렌더 스케일 소유자", "hint": "spindle 또는 bridge · bridge가 9단계 렌더 스케일 메뉴 관리 · 재시작 후 적용" },
+        "UpscaleBackend": { "label": "업스케일 백엔드", "hint": "native=FSR / ngx=DLSS / auto · 재시작 후 적용" },
+        "BridgeOsd": { "label": "Bridge 내장 OSD", "hint": "성능 오버레이 (게임 내 Insert로 토글) · 재시작 후 적용" },
+        "FrameGen": { "label": "프레임 생성", "hint": "D3D12 프록시 스왑체인 프레임 생성 활성화 · 재시작 후 적용" },
+        "LowLatency": { "label": "저지연 모드", "hint": "off / on / boost · 재시작 후 적용" }
+      }
+    },
+    "fr-FR": {
+      "title": "FSR Bridge",
+      "description": "Hôte de mise à l'échelle et génération d'images Genshin FSR Bridge ; redémarrez le jeu après modification.",
+      "fields": {
+        "Enabled": { "label": "Activer FSR Bridge", "hint": "Ne charge pas Dx11FsrBridge.dll si désactivé · redémarrage requis" },
+        "RenderScaleOwner": { "label": "Contrôle échelle de rendu", "hint": "spindle ou bridge · bridge gère les 9 paliers · redémarrage requis" },
+        "UpscaleBackend": { "label": "Moteur d'upscaling", "hint": "native=FSR / ngx=DLSS / auto · redémarrage requis" },
+        "BridgeOsd": { "label": "OSD intégré Bridge", "hint": "Superposition de performances, touche Insert en jeu · redémarrage requis" },
+        "FrameGen": { "label": "Génération d'images", "hint": "Active la génération d'images via swapchain D3D12 · redémarrage requis" },
+        "LowLatency": { "label": "Mode faible latence", "hint": "off / on / boost · redémarrage requis" }
+      }
+    },
+    "de-DE": {
+      "title": "FSR Bridge",
+      "description": "Genshin FSR Bridge Upscaling-/Frame-Generation-Host; Spiel nach Änderung von fsr_bridge.txt neu starten.",
+      "fields": {
+        "Enabled": { "label": "FSR Bridge aktivieren", "hint": "Lädt Dx11FsrBridge.dll im ausgeschalteten Zustand nicht · Neustart nötig" },
+        "RenderScaleOwner": { "label": "Render-Scale-Besitzer", "hint": "spindle oder bridge · bridge übernimmt 9-Stufen-Menü · Neustart nötig" },
+        "UpscaleBackend": { "label": "Upscaling-Backend", "hint": "native=FSR / ngx=DLSS / auto · Neustart nötig" },
+        "BridgeOsd": { "label": "Bridge-OSD", "hint": "Leistungs-Overlay, im Spiel mit Einfg umschaltbar · Neustart nötig" },
+        "FrameGen": { "label": "Frame-Generation", "hint": "Aktiviert D3D12-Proxy-Swapchain-Frame-Generation · Neustart nötig" },
+        "LowLatency": { "label": "Niedrige Latenz", "hint": "off / on / boost · Neustart nötig" }
+      }
+    },
+    "es-ES": {
+      "title": "FSR Bridge",
+      "description": "Host de escalado y generación de fotogramas Genshin FSR Bridge; reinicia el juego tras editar fsr_bridge.txt.",
+      "fields": {
+        "Enabled": { "label": "Activar FSR Bridge", "hint": "No carga Dx11FsrBridge.dll si está desactivado · requiere reinicio" },
+        "RenderScaleOwner": { "label": "Control de escala de render", "hint": "spindle o bridge · bridge gestiona el menú de 9 niveles · requiere reinicio" },
+        "UpscaleBackend": { "label": "Motor de escalado", "hint": "native=FSR / ngx=DLSS / auto · requiere reinicio" },
+        "BridgeOsd": { "label": "OSD integrado de Bridge", "hint": "Superposición de rendimiento, tecla Insert en juego · requiere reinicio" },
+        "FrameGen": { "label": "Generación de fotogramas", "hint": "Activa generación de fotogramas D3D12 · requiere reinicio" },
+        "LowLatency": { "label": "Modo baja latencia", "hint": "off / on / boost · requiere reinicio" }
+      }
+    },
+    "ru-RU": {
+      "title": "FSR Bridge",
+      "description": "Хост масштабирования и генерации кадров Genshin FSR Bridge; перезапустите игру после изменения fsr_bridge.txt.",
+      "fields": {
+        "Enabled": { "label": "Включить FSR Bridge", "hint": "Не загружает Dx11FsrBridge.dll при отключении · нужен перезапуск" },
+        "RenderScaleOwner": { "label": "Владелец масштаба рендера", "hint": "spindle или bridge · bridge управляет меню из 9 уровней · нужен перезапуск" },
+        "UpscaleBackend": { "label": "Бэкенд масштабирования", "hint": "native=FSR / ngx=DLSS / auto · нужен перезапуск" },
+        "BridgeOsd": { "label": "Встроенный OSD Bridge", "hint": "Оверлей производительности (клавиша Insert в игре) · нужен перезапуск" },
+        "FrameGen": { "label": "Генерация кадров", "hint": "Включает генерацию кадров через прокси-swapchain D3D12 · нужен перезапуск" },
+        "LowLatency": { "label": "Режим низкой задержки", "hint": "off / on / boost · нужен перезапуск" }
+      }
+    }
+  }
 }

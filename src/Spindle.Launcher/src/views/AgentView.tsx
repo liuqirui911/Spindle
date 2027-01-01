@@ -46,6 +46,7 @@ import {
   reasoningEffortLabel,
   type ModelEffortOption,
 } from '../components/ModelEffortControl';
+import { tGlobal, useI18n } from '../i18n';
 import type {
   AgentAutomationRule,
   AgentConfigView,
@@ -797,14 +798,14 @@ function ApprovalSignoff({
         )}
         <div className="signoff-actions">
           <button type="button" className="btn-ghost danger" onClick={onReject}>
-            拒绝
+            {tGlobal('agent.deny')}
           </button>
           <button
             type="button"
             className={isAction ? 'btn-secondary' : 'btn-primary'}
             onClick={onApprove}
           >
-            允许一次
+            {tGlobal('agent.approve')}
           </button>
         </div>
       </div>
@@ -818,6 +819,7 @@ export function AgentView({
   onOpenExternalUrl,
   onToast,
 }: AgentViewProps) {
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<AgentSessionSummary[]>([]);
   const [activeSession, setActiveSession] = useState<AgentSession | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -1491,8 +1493,8 @@ export function AgentView({
     <section className="curtain-page agent-page" aria-label="Agent">
       <div className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">Agent</h1>
-          <span className="page-count">{activeSession?.title || '新会话'}</span>
+          <h1 className="page-title">{t('agent.title')}</h1>
+          <span className="page-count">{activeSession?.title || t('agent.newChat')}</span>
         </div>
         <div className="page-head-actions">
           <button
@@ -1501,7 +1503,7 @@ export function AgentView({
             onClick={() => onOpenSettings('automations')}
           >
             <RefreshCw size={13} />
-            <span>自动化</span>
+            <span>{t('agent.settings')}</span>
           </button>
           <button
             type="button"
@@ -1509,7 +1511,7 @@ export function AgentView({
             onClick={() => onOpenSettings('providers')}
           >
             <SlidersHorizontal size={13} />
-            <span>设置</span>
+            <span>{t('nav.settings')}</span>
           </button>
         </div>
       </div>
@@ -1522,7 +1524,7 @@ export function AgentView({
           onClick={handleNewSession}
         >
           <Plus size={12} />
-          <span>新建</span>
+          <span>{t('agent.newChat')}</span>
         </button>
         <div className="agent-ticket-tabs" role="tablist" aria-label="最近会话">
           {visibleSessions.map((s) => {
@@ -1986,8 +1988,8 @@ export function AgentView({
           <textarea
             ref={textareaRef}
             rows={1}
-            placeholder="输入问题或指令…"
-            aria-label="输入指令"
+            placeholder={t('agent.inputPlaceholder')}
+            aria-label={t('agent.inputPlaceholder')}
             value={inputText}
             onChange={(e) => {
               setInputText(e.target.value);
@@ -2021,13 +2023,13 @@ export function AgentView({
                   onClick={() => onOpenSettings('providers')}
                 >
                   <span className="dot" />
-                  <span className="m-name">未配置模型</span>
+                  <span className="m-name">{t('agent.effortUnconfigured')}</span>
                 </button>
               )}
               {streaming ? (
                 <button type="button" className="btn-primary is-stop" onClick={handleCancel}>
                   <Square size={11} />
-                  <span>停止</span>
+                  <span>{t('agent.stop')}</span>
                 </button>
               ) : (
                 <button
@@ -2036,7 +2038,7 @@ export function AgentView({
                   disabled={!canSend}
                 >
                   <Send size={12} />
-                  <span>发送</span>
+                  <span>{t('agent.send')}</span>
                 </button>
               )}
             </div>

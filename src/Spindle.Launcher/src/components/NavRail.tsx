@@ -1,4 +1,5 @@
 import { Activity, Blocks, Compass, Home, Menu, Settings, Sparkles, SquareTerminal } from 'lucide-react';
+import { useI18n, type TranslationKey } from '../i18n';
 import type { PageId } from '../types';
 
 interface NavRailProps {
@@ -8,13 +9,13 @@ interface NavRailProps {
   onToggleExpanded: () => void;
 }
 
-const PRIMARY_ITEMS: { id: PageId; label: string; icon: typeof Home }[] = [
-  { id: 'home', label: '主页', icon: Home },
-  { id: 'mods', label: '模组', icon: Blocks },
-  { id: 'miyoushe', label: '米游社', icon: Compass },
-  { id: 'gacha', label: '祈愿', icon: Sparkles },
-  { id: 'agent', label: 'Agent', icon: SquareTerminal },
-  { id: 'diagnostics', label: '诊断', icon: Activity },
+const PRIMARY_ITEMS: { id: PageId; labelKey: TranslationKey; icon: typeof Home }[] = [
+  { id: 'home', labelKey: 'nav.home', icon: Home },
+  { id: 'mods', labelKey: 'nav.mods', icon: Blocks },
+  { id: 'miyoushe', labelKey: 'nav.miyoushe', icon: Compass },
+  { id: 'gacha', labelKey: 'nav.gacha', icon: Sparkles },
+  { id: 'agent', labelKey: 'nav.agent', icon: SquareTerminal },
+  { id: 'diagnostics', labelKey: 'nav.diagnostics', icon: Activity },
 ];
 
 export function NavRail({
@@ -23,44 +24,48 @@ export function NavRail({
   onSelectPage,
   onToggleExpanded,
 }: NavRailProps) {
+  const { t } = useI18n();
   return (
-    <aside className={`nav-rail${expanded ? ' expanded' : ''}`} aria-label="主导航">
+    <aside className={`nav-rail${expanded ? ' expanded' : ''}`} aria-label={t('nav.mainLabel')}>
       <div className="nav-group">
         <button
           type="button"
           className="nav-item"
-          title={expanded ? '收起导航' : '展开导航'}
-          aria-label={expanded ? '收起导航' : '展开导航'}
+          title={expanded ? t('nav.collapse') : t('nav.expand')}
+          aria-label={expanded ? t('nav.collapse') : t('nav.expand')}
           onClick={onToggleExpanded}
         >
           <Menu />
           <span className="nav-label">Spindle</span>
         </button>
         <div className="nav-divider" />
-        {PRIMARY_ITEMS.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`nav-item${activePage === id ? ' active' : ''}`}
-            title={label}
-            aria-current={activePage === id ? 'page' : undefined}
-            onClick={() => onSelectPage(id)}
-          >
-            <Icon />
-            <span className="nav-label">{label}</span>
-          </button>
-        ))}
+        {PRIMARY_ITEMS.map(({ id, labelKey, icon: Icon }) => {
+          const label = t(labelKey);
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`nav-item${activePage === id ? ' active' : ''}`}
+              title={label}
+              aria-current={activePage === id ? 'page' : undefined}
+              onClick={() => onSelectPage(id)}
+            >
+              <Icon />
+              <span className="nav-label">{label}</span>
+            </button>
+          );
+        })}
       </div>
       <div className="nav-group">
         <button
           type="button"
           className={`nav-item${activePage === 'settings' ? ' active' : ''}`}
-          title="设置"
+          title={t('nav.settings')}
           aria-current={activePage === 'settings' ? 'page' : undefined}
           onClick={() => onSelectPage('settings')}
         >
           <Settings />
-          <span className="nav-label">设置</span>
+          <span className="nav-label">{t('nav.settings')}</span>
         </button>
       </div>
     </aside>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriEnv } from '../api';
+import { useI18n } from '../i18n';
 import { SpindleMark } from './SpindleMark';
 
 interface TitleBarProps {
@@ -9,6 +10,7 @@ interface TitleBarProps {
 }
 
 export function TitleBar({ statusTone, statusText }: TitleBarProps) {
+  const { t } = useI18n();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -54,7 +56,7 @@ export function TitleBar({ statusTone, statusText }: TitleBarProps) {
         <button
           type="button"
           className="caption-btn"
-          aria-label="最小化"
+          aria-label={t('title.minimize')}
           onClick={handleMinimize}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -64,7 +66,7 @@ export function TitleBar({ statusTone, statusText }: TitleBarProps) {
         <button
           type="button"
           className="caption-btn"
-          aria-label={maximized ? '还原' : '最大化'}
+          aria-label={maximized ? t('title.restore') : t('title.maximize')}
           onClick={handleToggleMaximize}
         >
           {maximized ? (
@@ -81,7 +83,7 @@ export function TitleBar({ statusTone, statusText }: TitleBarProps) {
         <button
           type="button"
           className="caption-btn close"
-          aria-label="关闭"
+          aria-label={t('title.close')}
           onClick={handleClose}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, RefreshCw, X } from 'lucide-react';
+import { useI18n, type TranslationKey } from '../i18n';
 import type {
   DownloadMode,
   DownloadProgressEvent,
@@ -24,11 +25,11 @@ interface DownloadDialogProps {
   onCancelDownload: () => void;
 }
 
-const MODE_OPTIONS: Array<{ value: DownloadMode; label: string }> = [
-  { value: 'fast', label: '完整安装 / 更新' },
-  { value: 'game', label: '仅游戏本体' },
-  { value: 'lang', label: '仅语音包' },
-  { value: 'verify', label: '仅校验完整性' },
+const MODE_OPTIONS: Array<{ value: DownloadMode; labelKey: TranslationKey }> = [
+  { value: 'fast', labelKey: 'dl.modeFast' },
+  { value: 'game', labelKey: 'dl.modeGame' },
+  { value: 'lang', labelKey: 'dl.modeLang' },
+  { value: 'verify', labelKey: 'dl.modeVerify' },
 ];
 
 const LANG_OPTIONS: Array<{ value: string; label: string }> = [
@@ -77,6 +78,7 @@ export function DownloadDialog({
   onStartDownload,
   onCancelDownload,
 }: DownloadDialogProps) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const autoFetchedRef = useRef(false);
   const [targetDir, setTargetDir] = useState<string>(
@@ -194,7 +196,7 @@ export function DownloadDialog({
       <div className="dl-head">
         <div className="dl-title-group">
           <h2 id="download-dialog-title" className="dl-title">
-            游戏下载与校验
+            {t('dl.title')}
           </h2>
           {buildInfo ? (
             <span className="dl-version-tag mono">{buildInfo.tag}</span>
@@ -214,7 +216,7 @@ export function DownloadDialog({
           <button
             type="button"
             className="btn-ghost"
-            aria-label="关闭"
+            aria-label={t('common.close')}
             onClick={onClose}
           >
             <X size={15} />
@@ -224,14 +226,14 @@ export function DownloadDialog({
 
       <div className="dl-section">
         <div className="dl-label-row">
-          <span className="dl-label">安装目录</span>
+          <span className="dl-label">{t('dl.targetDir')}</span>
           <span className="dl-sub mono">
-            本地版本：{buildInfo?.localVersion ?? '未记录'}
+            {buildInfo?.localVersion ?? t('common.none')}
           </span>
         </div>
         <div className="dl-dir-row">
           <div className="path-box dl-path-box" title={targetDir}>
-            {targetDir || '未选择目录'}
+            {targetDir || t('common.notSelected')}
           </div>
           <button
             type="button"
@@ -239,13 +241,13 @@ export function DownloadDialog({
             disabled={isRunning}
             onClick={() => void handlePick()}
           >
-            选择
+            {t('settings.pickDir')}
           </button>
           <button
             type="button"
             className="btn-secondary"
-            title="在资源管理器中打开"
-            aria-label="打开安装目录"
+            title={t('common.openDir')}
+            aria-label={t('common.openDir')}
             disabled={!targetDir}
             onClick={() => onOpenDir(targetDir)}
           >
@@ -256,7 +258,7 @@ export function DownloadDialog({
 
       <div className="dl-options-grid">
         <label className="dl-field">
-          <span className="dl-label">模式</span>
+          <span className="dl-label">{t('dl.mode')}</span>
           <select
             className="native-select"
             value={mode}
@@ -265,14 +267,14 @@ export function DownloadDialog({
           >
             {MODE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.labelKey)}
               </option>
             ))}
           </select>
         </label>
 
         <label className="dl-field">
-          <span className="dl-label">语音包</span>
+          <span className="dl-label">{t('dl.voiceLang')}</span>
           <select
             className="native-select"
             value={lang}
@@ -292,7 +294,7 @@ export function DownloadDialog({
         </label>
 
         <label className="dl-field">
-          <span className="dl-label">并发连接</span>
+          <span className="dl-label">{t('dl.concurrency')}</span>
           <select
             className="native-select mono"
             value={concurrency}
@@ -412,7 +414,7 @@ export function DownloadDialog({
               后台运行
             </button>
             <button type="button" className="btn-danger" onClick={onCancelDownload}>
-              取消下载
+              {t('dl.stop')}
             </button>
           </>
         ) : (
@@ -423,7 +425,7 @@ export function DownloadDialog({
               disabled={buildLoading}
               onClick={() => onFetchBuild(targetDir)}
             >
-              获取版本信息
+              {t('common.refresh')}
             </button>
             <button
               type="button"
@@ -431,7 +433,7 @@ export function DownloadDialog({
               disabled={!targetDir.trim()}
               onClick={() => onStartDownload(targetDir, mode, lang, concurrency)}
             >
-              {mode === 'verify' ? '开始校验' : '开始下载'}
+              {t('dl.start')}
             </button>
           </>
         )}

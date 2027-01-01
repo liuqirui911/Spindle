@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import type { LogFileEntry, MapVerifyResult, WorkspaceSnapshot } from '../types';
 
 interface DiagnosticsViewProps {
@@ -32,6 +33,7 @@ export function DiagnosticsView({
   onOpenFolder,
   onToast,
 }: DiagnosticsViewProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<'checks' | 'logs' | 'records'>(
     initialTab === 'logs' ? 'logs' : initialTab === 'records' ? 'records' : 'checks',
   );
@@ -93,21 +95,24 @@ export function DiagnosticsView({
     try {
       const res = await onVerifyMap(activeMapping.version);
       setVerifyResult(res);
-      onToast(res.ok ? '校验通过' : '校验失败', res.message, res.ok ? 'ok' : 'error');
+      onToast(res.ok ? t('diag.verifyOk') : t('diag.verifyFail'), res.message, res.ok ? 'ok' : 'error');
     } catch (err) {
-      onToast('校验失败', String(err), 'error');
+      onToast(t('diag.verifyFail'), String(err), 'error');
     } finally {
       setVerifying(false);
     }
   };
 
   return (
-    <section className="curtain-page" aria-label="诊断">
+    <section className="curtain-page" aria-label={t('diag.label')}>
       <div className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">诊断</h1>
+          <h1 className="page-title">{t('diag.title')}</h1>
           <span className="page-count tabular">
-            {snapshot.preflight.filter((i) => i.status === 'ok').length}/{snapshot.preflight.length} 项通过
+            {t('diag.passed', {
+              ok: snapshot.preflight.filter((i) => i.status === 'ok').length,
+              total: snapshot.preflight.length,
+            })}
           </span>
         </div>
         <div className="pivot" role="tablist">
@@ -118,7 +123,7 @@ export function DiagnosticsView({
             className={`pivot-btn${tab === 'checks' ? ' active' : ''}`}
             onClick={() => setTab('checks')}
           >
-            环境检查
+            {t('diag.tabChecks')}
           </button>
           <button
             type="button"
@@ -127,7 +132,7 @@ export function DiagnosticsView({
             className={`pivot-btn${tab === 'logs' ? ' active' : ''}`}
             onClick={() => setTab('logs')}
           >
-            运行日志
+            {t('diag.tabLogs')}
           </button>
           <button
             type="button"
@@ -136,7 +141,7 @@ export function DiagnosticsView({
             className={`pivot-btn${tab === 'records' ? ' active' : ''}`}
             onClick={() => setTab('records')}
           >
-            启动记录
+            {t('diag.tabRecords')}
           </button>
         </div>
       </div>
@@ -151,7 +156,7 @@ export function DiagnosticsView({
               onClick={() => snapshot.runtimeRoot && onOpenFolder(snapshot.runtimeRoot)}
             >
               <FolderOpen size={13} />
-              <span>打开 Runtime 目录</span>
+              <span>{t('diag.openRuntimeDir')}</span>
             </button>
             <button
               type="button"
@@ -160,11 +165,11 @@ export function DiagnosticsView({
               onClick={() => void handleVerifyMap()}
             >
               <ShieldCheck size={13} />
-              <span>{verifying ? '正在校验…' : '校验 spindle.map SHA-256'}</span>
+              <span>{verifying ? t('diag.verifying') : t('diag.verifyMap')}</span>
             </button>
             <button type="button" className="btn-primary" onClick={onRefresh}>
               <RefreshCw size={13} />
-              <span>重新检测</span>
+              <span>{t('diag.recheck')}</span>
             </button>
           </div>
 
@@ -210,7 +215,7 @@ export function DiagnosticsView({
                 <span
                   className={`tag ${item.status === 'ok' ? 'ok' : item.status === 'warn' ? 'warn' : 'err'}`}
                 >
-                  {item.status === 'ok' ? '正常' : item.status === 'warn' ? '警告' : '异常'}
+                  {item.status === 'ok' ? t('diag.statusOk') : item.status === 'warn' ? t('diag.statusWarn') : t('diag.statusErr')}
                 </span>
               </div>
             ))}
@@ -223,7 +228,7 @@ export function DiagnosticsView({
               <select
                 className="native-select mono"
                 value={selectedLogPath}
-                aria-label="选择日志文件"
+                aria-label={t('diag.selectLog')}
                 onChange={(e) => setSelectedLogPath(e.target.value)}
               >
                 {logFiles.map((f) => (
@@ -237,7 +242,7 @@ export function DiagnosticsView({
                 <input
                   type="search"
                   className="input-box"
-                  placeholder="过滤日志关键词…"
+                  placeholder={t('diag.filterLogs')}
                   value={logQuery}
                   onChange={(e) => setLogQuery(e.target.value)}
                 />
@@ -252,7 +257,7 @@ export function DiagnosticsView({
                 }
                 onClick={() => setLogFilter(logFilter === 'all' ? 'issues' : 'all')}
               >
-                {logFilter === 'issues' ? '仅警告与错误' : '全部级别'}
+                {logFilter === 'issues' ? t('diag.onlyIssues') : t('diag.allLogs')}
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -265,22 +270,22 @@ export function DiagnosticsView({
                 }}
               >
                 <RefreshCw size={13} />
-                <span>刷新</span>
+                <span>{t('common.refresh')}</span>
               </button>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => {
                   void navigator.clipboard.writeText(filteredLogText);
-                  onToast('已复制', '日志内容已写入剪贴板', 'ok');
+                  onToast(t('common.copied'), undefined, 'ok');
                 }}
               >
                 <Copy size={13} />
-                <span>复制</span>
+                <span>{t('common.copy')}</span>
               </button>
             </div>
           </div>
-          <pre className="log-pre scroller">{filteredLogText || '（暂无匹配日志）'}</pre>
+          <pre className="log-pre scroller">{filteredLogText || t('home.noLogs')}</pre>
         </div>
       ) : (
         <div className="scroller" style={{ flex: 1, minHeight: 0, marginTop: 14 }}>
@@ -288,9 +293,9 @@ export function DiagnosticsView({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 14 }}>
               <div className="card" style={{ padding: '14px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: 14, fontWeight: 600 }}>最近一次注入结果</div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{t('diag.tabRecords')}</div>
                   <span className={`tag ${snapshot.lastResult.ok ? 'ok' : 'err'}`}>
-                    {snapshot.lastResult.ok ? '成功' : '失败'}
+                    {snapshot.lastResult.ok ? t('diag.statusOk') : t('diag.statusErr')}
                   </span>
                 </div>
                 <div
@@ -370,7 +375,7 @@ export function DiagnosticsView({
               ) : null}
             </div>
           ) : (
-            <div className="empty-state">尚未生成 launch.result.json 启动记录</div>
+            <div className="empty-state">{t('diag.noRecords')}</div>
           )}
         </div>
       )}

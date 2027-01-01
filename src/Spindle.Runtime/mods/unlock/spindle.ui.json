@@ -360,5 +360,1527 @@
       "default": false,
       "hint": "派蒙被隐藏时自动重新召唤"
     }
-  ]
+  ],
+  "i18n": {
+    "zh-TW": {
+      "title": "解鎖 · 擴充",
+      "description": "畫面、鏡頭、HUD、自動化與樹脂選項（46 項，滾輪瀏覽）；修改後即時寫入 unlock.txt 並熱重載。",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "解幀防彈窗",
+          "hint": "將幀率查詢鉗到 60/45/30 檔；預設開啟"
+        },
+        "LowRenderScale": {
+          "label": "低渲染精度",
+          "hint": "覆蓋遊戲內部渲染縮放目標"
+        },
+        "RenderScaleValue": {
+          "label": "渲染精度",
+          "hint": "0.01–3.00 · 開啟低渲染精度後生效"
+        },
+        "TouchScreen": {
+          "label": "手機端 UI 模式",
+          "hint": "切換觸控輸入與手機 HUD；關閉後恢復 PC 滑鼠"
+        },
+        "DisableCameraSmooth": {
+          "label": "禁用視角輸入平滑",
+          "hint": "取消滑鼠視角的微小平滑"
+        },
+        "DisableCameraBlend": {
+          "label": "禁用鏡頭平滑過渡",
+          "hint": "鏡頭狀態切換瞬間完成"
+        },
+        "DisableCameraCollision": {
+          "label": "禁用鏡頭碰撞",
+          "hint": "鏡頭不再被牆體/地形擋住"
+        },
+        "EnableCameraDistance": {
+          "label": "鏡頭距離上限",
+          "hint": "放寬第三人稱鏡頭的最大距離"
+        },
+        "CameraMaxDistance": {
+          "label": "最大鏡頭距離",
+          "hint": "最小 6m · 預設 12m"
+        },
+        "EnableCameraOffset": {
+          "label": "鏡頭偏移",
+          "hint": "依相機朝向平移鏡頭位置；F7 可切換（F6 在 7.3 會開啟奇域介面）"
+        },
+        "CameraOffsetKey": {
+          "label": "鏡頭偏移開關鍵",
+          "hint": "預設 F7（F6 在 7.3 會開啟奇域介面）"
+        },
+        "CameraOffsetX": {
+          "label": "鏡頭 X 偏移",
+          "hint": "左右偏移 -5.0–5.0"
+        },
+        "CameraOffsetY": {
+          "label": "鏡頭 Y 偏移",
+          "hint": "垂直偏移 -5.0–5.0"
+        },
+        "CameraOffsetZ": {
+          "label": "鏡頭 Z 偏移",
+          "hint": "前後偏移 -5.0–5.0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "鏡頭偏移過渡速度",
+          "hint": "0.1–30 · 預設 8"
+        },
+        "DisableDamageText": {
+          "label": "禁用傷害跳字",
+          "hint": "不再顯示任何傷害數字"
+        },
+        "DisableFog": {
+          "label": "禁用霧氣",
+          "hint": "清空霧效渲染資料"
+        },
+        "DisableCharFade": {
+          "label": "反角色虛化",
+          "hint": "角色靠近鏡頭時不再透明虛化"
+        },
+        "EnableAntiCensor": {
+          "label": "反和諧（模型/立繪替換）",
+          "hint": "替換區域資源索引與劇情服裝模型，載入國際服資源；屬於模型/立繪替換"
+        },
+        "HideGrass": {
+          "label": "隱藏草地",
+          "hint": "隱藏世界草地；開關立即生效並恢復，不會隱藏草種子/互動/特效"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "無差別隱藏草",
+          "hint": "隱藏所有名稱含 Grass 的草地物件；已排除草種子/互動/特效"
+        },
+        "UseSystemCursor": {
+          "label": "始終系統指標",
+          "hint": "遊戲內滑鼠指標強制為系統箭頭"
+        },
+        "EnableCustomTitle": {
+          "label": "自訂視窗標題",
+          "hint": "標題文字由 unlock.txt 的 CustomTitleText 設定"
+        },
+        "CustomTitleText": {
+          "label": "視窗標題文字",
+          "hint": "EnableCustomTitle 開啟後寫入視窗標題 · 最多 120 位元組"
+        },
+        "HideQuestBanner": {
+          "label": "隱藏任務橫幅",
+          "hint": "隱藏地圖頁任務橫幅"
+        },
+        "HideProfileUID": {
+          "label": "隱藏資料頁 UID",
+          "hint": "隱藏 ESC 資料頁 UID"
+        },
+        "HideProfileBirthday": {
+          "label": "隱藏資料頁生日",
+          "hint": "隱藏 ESC 資料頁生日"
+        },
+        "HideMainUI": {
+          "label": "隱藏主介面 HUD",
+          "hint": "隱藏主介面 HUD 文字/圖示"
+        },
+        "EnableRainbowDamage": {
+          "label": "傷害跳字顏色修改",
+          "hint": "覆蓋傷害數字的多種顏色讀取"
+        },
+        "RainbowDamageMode": {
+          "label": "跳字顏色模式",
+          "hint": "0 動態循環 · 1 固定顏色"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "固定顏色索引",
+          "hint": "0–7 · 模式 1 生效"
+        },
+        "DisableUnderwaterMask": {
+          "label": "禁用下水遮罩",
+          "hint": "去掉水下遮罩/水面變色"
+        },
+        "RedirectCraft": {
+          "label": "合成台重定向",
+          "hint": "開啟任意入口都跳轉合成台"
+        },
+        "CraftKey": {
+          "label": "快捷合成台鍵",
+          "hint": "預設 F12"
+        },
+        "EnableDomainMap": {
+          "label": "秘境內跳轉地圖",
+          "hint": "在秘境/挑戰中允許開啟地圖跳轉"
+        },
+        "ClockSpeedup": {
+          "label": "快速調整時間",
+          "hint": "時鐘介面點擊確認後直接完成"
+        },
+        "AutoCook": {
+          "label": "自動烹飪",
+          "hint": "按快捷鍵直接開啟烹飪頁"
+        },
+        "AutoCookKey": {
+          "label": "自動烹飪鍵",
+          "hint": "預設 F10"
+        },
+        "AutoExpedition": {
+          "label": "自動探索派遣",
+          "hint": "按快捷鍵直接開啟派遣頁"
+        },
+        "AutoExpeditionKey": {
+          "label": "自動探索派遣鍵",
+          "hint": "預設 F9"
+        },
+        "ResinItem000106": {
+          "label": "使用原粹樹脂領取獎勵",
+          "hint": "合成樹脂領取選項"
+        },
+        "ResinItem000201": {
+          "label": "使用原石領取獎勵",
+          "hint": "原石補充樹脂選項"
+        },
+        "ResinItem107009": {
+          "label": "使用脆弱樹脂領取獎勵",
+          "hint": "脆弱樹脂選項"
+        },
+        "ResinItem107012": {
+          "label": "使用須臾樹脂領取獎勵",
+          "hint": "須臾樹脂選項"
+        },
+        "ResinItem220007": {
+          "label": "使用濃縮樹脂領取獎勵",
+          "hint": "濃縮樹脂選項"
+        },
+        "EnablePaimonFollow": {
+          "label": "派蒙跟隨",
+          "hint": "派蒙被隱藏時自動重新召喚"
+        }
+      }
+    },
+    "en-US": {
+      "title": "Unlock · Extended",
+      "description": "Graphics, camera, HUD, automation, and resin options (46 items, scroll); writes unlock.txt with hot reload.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "FPS Popup Guard",
+          "hint": "Clamp FPS query to 60/45/30 tiers; enabled by default"
+        },
+        "LowRenderScale": {
+          "label": "Override Render Scale",
+          "hint": "Override the game internal render scale target"
+        },
+        "RenderScaleValue": {
+          "label": "Render Scale",
+          "hint": "0.01–3.00 · active when Override Render Scale is enabled"
+        },
+        "TouchScreen": {
+          "label": "Mobile Touch UI Mode",
+          "hint": "Switch to touch input and mobile HUD; off restores PC mouse"
+        },
+        "DisableCameraSmooth": {
+          "label": "Disable Look Smoothing",
+          "hint": "Remove subtle smoothing on mouse look input"
+        },
+        "DisableCameraBlend": {
+          "label": "Disable Camera Blend",
+          "hint": "Switch camera states instantaneously"
+        },
+        "DisableCameraCollision": {
+          "label": "Disable Camera Collision",
+          "hint": "Prevent walls and terrain from pushing the camera"
+        },
+        "EnableCameraDistance": {
+          "label": "Unlock Camera Distance",
+          "hint": "Raise the maximum third-person camera distance"
+        },
+        "CameraMaxDistance": {
+          "label": "Max Camera Distance",
+          "hint": "Minimum 6m · default 12m"
+        },
+        "EnableCameraOffset": {
+          "label": "Camera Offset",
+          "hint": "Shift camera relative to view direction; F7 toggles (F6 opens Miliastra in 7.3)"
+        },
+        "CameraOffsetKey": {
+          "label": "Camera Offset Key",
+          "hint": "Default F7 (F6 opens Miliastra in 7.3)"
+        },
+        "CameraOffsetX": {
+          "label": "Camera Offset X",
+          "hint": "Horizontal shift -5.0 to 5.0"
+        },
+        "CameraOffsetY": {
+          "label": "Camera Offset Y",
+          "hint": "Vertical shift -5.0 to 5.0"
+        },
+        "CameraOffsetZ": {
+          "label": "Camera Offset Z",
+          "hint": "Forward/back shift -5.0 to 5.0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "Offset Transition Speed",
+          "hint": "0.1–30 · default 8"
+        },
+        "DisableDamageText": {
+          "label": "Hide Damage Numbers",
+          "hint": "Suppress all floating damage numbers"
+        },
+        "DisableFog": {
+          "label": "Disable Fog",
+          "hint": "Clear fog rendering data"
+        },
+        "DisableCharFade": {
+          "label": "Disable Character Fade",
+          "hint": "Keep characters opaque when close to the camera"
+        },
+        "EnableAntiCensor": {
+          "label": "Anti-Censor (Asset Swap)",
+          "hint": "Swap region resource index and story outfits to global assets"
+        },
+        "HideGrass": {
+          "label": "Hide Grass",
+          "hint": "Hide world grass immediately; keeps dendrogranum, interactables, and FX"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "Hide All Grass Objects",
+          "hint": "Hide all objects containing Grass (excludes interactables/FX)"
+        },
+        "UseSystemCursor": {
+          "label": "Force System Cursor",
+          "hint": "Always display the Windows arrow cursor in game"
+        },
+        "EnableCustomTitle": {
+          "label": "Custom Window Title",
+          "hint": "Title text is configured via CustomTitleText in unlock.txt"
+        },
+        "CustomTitleText": {
+          "label": "Window Title Text",
+          "hint": "Applied when Custom Window Title is on · max 120 bytes"
+        },
+        "HideQuestBanner": {
+          "label": "Hide Quest Banner",
+          "hint": "Hide the quest banner on the map screen"
+        },
+        "HideProfileUID": {
+          "label": "Hide Profile UID",
+          "hint": "Hide UID on the ESC profile screen"
+        },
+        "HideProfileBirthday": {
+          "label": "Hide Profile Birthday",
+          "hint": "Hide birthday on the ESC profile screen"
+        },
+        "HideMainUI": {
+          "label": "Hide Main HUD",
+          "hint": "Hide main screen HUD text and icons"
+        },
+        "EnableRainbowDamage": {
+          "label": "Custom Damage Colors",
+          "hint": "Override damage number color lookups"
+        },
+        "RainbowDamageMode": {
+          "label": "Damage Color Mode",
+          "hint": "0 dynamic cycle · 1 fixed color"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "Fixed Color Index",
+          "hint": "0–7 · used in mode 1"
+        },
+        "DisableUnderwaterMask": {
+          "label": "Disable Underwater Mask",
+          "hint": "Remove underwater overlay and surface tint"
+        },
+        "RedirectCraft": {
+          "label": "Redirect to Crafting",
+          "hint": "Redirect crafting entry points directly to alchemy bench"
+        },
+        "CraftKey": {
+          "label": "Quick Craft Key",
+          "hint": "Default F12"
+        },
+        "EnableDomainMap": {
+          "label": "Open Map in Domains",
+          "hint": "Allow opening the map to teleport inside domains"
+        },
+        "ClockSpeedup": {
+          "label": "Instant Time Change",
+          "hint": "Complete clock adjustment immediately upon confirm"
+        },
+        "AutoCook": {
+          "label": "Quick Cook",
+          "hint": "Press shortcut to open the cooking screen directly"
+        },
+        "AutoCookKey": {
+          "label": "Quick Cook Key",
+          "hint": "Default F10"
+        },
+        "AutoExpedition": {
+          "label": "Quick Expedition",
+          "hint": "Press shortcut to open the expedition screen directly"
+        },
+        "AutoExpeditionKey": {
+          "label": "Quick Expedition Key",
+          "hint": "Default F9"
+        },
+        "ResinItem000106": {
+          "label": "Claim with Original Resin",
+          "hint": "Allow Original Resin in reward claim options"
+        },
+        "ResinItem000201": {
+          "label": "Claim with Primogems",
+          "hint": "Allow Primogem refill in reward claim options"
+        },
+        "ResinItem107009": {
+          "label": "Claim with Fragile Resin",
+          "hint": "Allow Fragile Resin in reward claim options"
+        },
+        "ResinItem107012": {
+          "label": "Claim with Transient Resin",
+          "hint": "Allow Transient Resin in reward claim options"
+        },
+        "ResinItem220007": {
+          "label": "Claim with Condensed Resin",
+          "hint": "Allow Condensed Resin in reward claim options"
+        },
+        "EnablePaimonFollow": {
+          "label": "Paimon Follow",
+          "hint": "Automatically re-summon Paimon whenever she is hidden"
+        }
+      }
+    },
+    "ja-JP": {
+      "title": "アンロック · 拡張",
+      "description": "映像・カメラ・HUD・自動化・樹脂の拡張設定（46 項目、スクロール可）。unlock.txt に保存して即時反映します。",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "FPS 検知ポップアップ防止",
+          "hint": "FPS 照会値を 60/45/30 にクランプ（既定で有効）"
+        },
+        "LowRenderScale": {
+          "label": "レンダースケール上書き",
+          "hint": "ゲーム内部のレンダリング倍率を上書き"
+        },
+        "RenderScaleValue": {
+          "label": "レンダースケール",
+          "hint": "0.01–3.00 · 上書き有効時に適用"
+        },
+        "TouchScreen": {
+          "label": "モバイル UI モード",
+          "hint": "タッチ入力とモバイル HUD に切替（オフで PC マウス復帰）"
+        },
+        "DisableCameraSmooth": {
+          "label": "視点入力スムージング無効",
+          "hint": "マウス視点操作の微細な補間を解除"
+        },
+        "DisableCameraBlend": {
+          "label": "カメラ遷移補間を無効化",
+          "hint": "カメラ状態の切替を瞬間完了にします"
+        },
+        "DisableCameraCollision": {
+          "label": "カメラ衝突を無効化",
+          "hint": "壁や地形によるカメラの押し戻しを防止"
+        },
+        "EnableCameraDistance": {
+          "label": "カメラ距離上限解放",
+          "hint": "三人称カメラの最大距離を拡張"
+        },
+        "CameraMaxDistance": {
+          "label": "最大カメラ距離",
+          "hint": "最小 6m · 既定値 12m"
+        },
+        "EnableCameraOffset": {
+          "label": "カメラオフセット",
+          "hint": "視線基準でカメラを平行移動（F7 切替、7.3 では F6 が別画面）"
+        },
+        "CameraOffsetKey": {
+          "label": "カメラオフセットキー",
+          "hint": "既定値 F7（7.3 では F6 が別画面）"
+        },
+        "CameraOffsetX": {
+          "label": "カメラ X オフセット",
+          "hint": "左右移動 -5.0–5.0"
+        },
+        "CameraOffsetY": {
+          "label": "カメラ Y オフセット",
+          "hint": "上下移動 -5.0–5.0"
+        },
+        "CameraOffsetZ": {
+          "label": "カメラ Z オフセット",
+          "hint": "前後移動 -5.0–5.0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "オフセット遷移速度",
+          "hint": "0.1–30 · 既定値 8"
+        },
+        "DisableDamageText": {
+          "label": "ダメージ数字を非表示",
+          "hint": "すべてのダメージ表記を非表示にします"
+        },
+        "DisableFog": {
+          "label": "フォグを無効化",
+          "hint": "霧エフェクトの描画データを消去"
+        },
+        "DisableCharFade": {
+          "label": "キャラ透過を無効化",
+          "hint": "カメラ接近時にキャラが透明にならないようにする"
+        },
+        "EnableAntiCensor": {
+          "label": "規制解除（アセット置換）",
+          "hint": "地域インデックスと衣装モデルを海外版アセットに置換"
+        },
+        "HideGrass": {
+          "label": "草を非表示",
+          "hint": "地形の草を即時非表示（草の種/ギミック/エフェクトは維持）"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "すべての草オブジェクトを非表示",
+          "hint": "名前に Grass を含むオブジェクトを非表示（演出等は除外）"
+        },
+        "UseSystemCursor": {
+          "label": "システムカーソルを固定",
+          "hint": "ゲーム内カーソルを Windows 標準矢印に固定"
+        },
+        "EnableCustomTitle": {
+          "label": "カスタムウィンドウタイトル",
+          "hint": "unlock.txt の CustomTitleText を適用"
+        },
+        "CustomTitleText": {
+          "label": "ウィンドウタイトル",
+          "hint": "カスタムタイトル有効時に適用 · 最大 120 バイト"
+        },
+        "HideQuestBanner": {
+          "label": "任務バナーを非表示",
+          "hint": "マップ画面の任務バナーを非表示"
+        },
+        "HideProfileUID": {
+          "label": "プロフィールの UID を隠す",
+          "hint": "ESC プロフィール画面の UID を非表示"
+        },
+        "HideProfileBirthday": {
+          "label": "プロフィールの誕生日を隠す",
+          "hint": "ESC プロフィール画面の誕生日を非表示"
+        },
+        "HideMainUI": {
+          "label": "メイン HUD を非表示",
+          "hint": "メイン画面の HUD テキストとアイコンを非表示"
+        },
+        "EnableRainbowDamage": {
+          "label": "ダメージ文字カラー変更",
+          "hint": "ダメージ数字の色参照を上書き"
+        },
+        "RainbowDamageMode": {
+          "label": "ダメージ色モード",
+          "hint": "0 動的サイクル · 1 固定色"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "固定色インデックス",
+          "hint": "0–7 · モード 1 で有効"
+        },
+        "DisableUnderwaterMask": {
+          "label": "水中マスクを無効化",
+          "hint": "水中オーバーレイや水面の色味を除去"
+        },
+        "RedirectCraft": {
+          "label": "合成台リダイレクト",
+          "hint": "任意の入口から直接合成台を開く"
+        },
+        "CraftKey": {
+          "label": "合成台ショートカットキー",
+          "hint": "既定値 F12"
+        },
+        "EnableDomainMap": {
+          "label": "秘境内でマップを開く",
+          "hint": "秘境や挑戦中でもマップ移動を許可"
+        },
+        "ClockSpeedup": {
+          "label": "時間調整の高速化",
+          "hint": "時計画面で確定した瞬間に変更完了"
+        },
+        "AutoCook": {
+          "label": "クイック料理",
+          "hint": "ショートカットキーで料理画面を直接開く"
+        },
+        "AutoCookKey": {
+          "label": "クイック料理キー",
+          "hint": "既定値 F10"
+        },
+        "AutoExpedition": {
+          "label": "クイック探索派遣",
+          "hint": "ショートカットキーで派遣画面を直接開く"
+        },
+        "AutoExpeditionKey": {
+          "label": "クイック探索派遣キー",
+          "hint": "既定値 F9"
+        },
+        "ResinItem000106": {
+          "label": "天然樹脂で報酬受取",
+          "hint": "報酬受取オプションで天然樹脂を表示"
+        },
+        "ResinItem000201": {
+          "label": "原石で報酬受取",
+          "hint": "原石での樹脂補充オプションを表示"
+        },
+        "ResinItem107009": {
+          "label": "脆弱樹脂で報酬受取",
+          "hint": "脆弱樹脂オプションを表示"
+        },
+        "ResinItem107012": {
+          "label": "刹那樹脂で報酬受取",
+          "hint": "刹那樹脂オプションを表示"
+        },
+        "ResinItem220007": {
+          "label": "濃縮樹脂で報酬受取",
+          "hint": "濃縮樹脂オプションを表示"
+        },
+        "EnablePaimonFollow": {
+          "label": "パイモン追従",
+          "hint": "パイモンが非表示になった際に自動で再召喚"
+        }
+      }
+    },
+    "ko-KR": {
+      "title": "언락 · 확장",
+      "description": "화면, 카메라, HUD, 자동화 및 레진 옵션(46개, 스크롤). unlock.txt에 저장되어 즉시 반영됩니다.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "FPS 감지 팝업 방지",
+          "hint": "FPS 조회 값을 60/45/30으로 제한(기본값 켜짐)"
+        },
+        "LowRenderScale": {
+          "label": "렌더 스케일 재정의",
+          "hint": "게임 내부 렌더 스케일 목표치를 덮어씁니다"
+        },
+        "RenderScaleValue": {
+          "label": "렌더 스케일",
+          "hint": "0.01–3.00 · 재정의 활성화 시 적용"
+        },
+        "TouchScreen": {
+          "label": "모바일 UI 모드",
+          "hint": "터치 입력 및 모바일 HUD로 전환 (끄면 PC 마우스 복구)"
+        },
+        "DisableCameraSmooth": {
+          "label": "시점 입력 보정 해제",
+          "hint": "마우스 시점 입력의 미세한 부드러움 제거"
+        },
+        "DisableCameraBlend": {
+          "label": "카메라 전환 보간 해제",
+          "hint": "카메라 상태 전환을 즉시 완료"
+        },
+        "DisableCameraCollision": {
+          "label": "카메라 충돌 해제",
+          "hint": "벽이나 지형에 카메라가 막히지 않음"
+        },
+        "EnableCameraDistance": {
+          "label": "카메라 거리 제한 해제",
+          "hint": "3인칭 카메라 최대 거리를 확장"
+        },
+        "CameraMaxDistance": {
+          "label": "최대 카메라 거리",
+          "hint": "최소 6m · 기본값 12m"
+        },
+        "EnableCameraOffset": {
+          "label": "카메라 오프셋",
+          "hint": "시선 방향으로 카메라 이동 (F7 전환, 7.3에서는 F6이 다른 메뉴)"
+        },
+        "CameraOffsetKey": {
+          "label": "카메라 오프셋 키",
+          "hint": "기본값 F7 (7.3에서는 F6이 다른 메뉴)"
+        },
+        "CameraOffsetX": {
+          "label": "카메라 X 오프셋",
+          "hint": "좌우 이동 -5.0–5.0"
+        },
+        "CameraOffsetY": {
+          "label": "카메라 Y 오프셋",
+          "hint": "상하 이동 -5.0–5.0"
+        },
+        "CameraOffsetZ": {
+          "label": "카메라 Z 오프셋",
+          "hint": "앞뒤 이동 -5.0–5.0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "오프셋 전환 속도",
+          "hint": "0.1–30 · 기본값 8"
+        },
+        "DisableDamageText": {
+          "label": "피해 숫자 숨기기",
+          "hint": "모든 피해량 숫자를 표시하지 않음"
+        },
+        "DisableFog": {
+          "label": "안개 제거",
+          "hint": "안개 렌더링 데이터를 비웁니다"
+        },
+        "DisableCharFade": {
+          "label": "캐릭터 투명화 해제",
+          "hint": "카메라가 가까워도 캐릭터가 투명해지지 않음"
+        },
+        "EnableAntiCensor": {
+          "label": "검열 해제 (리소스 교체)",
+          "hint": "지역 인덱스 및 스토리 의상을 글로벌 리소스로 교체"
+        },
+        "HideGrass": {
+          "label": "풀 숨기기",
+          "hint": "월드 풀을 즉시 숨김 (풀 씨앗/상호작용/이펙트는 유지)"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "모든 풀 오브젝트 숨기기",
+          "hint": "이름에 Grass가 포함된 모든 오브젝트 숨김 (상호작용 제외)"
+        },
+        "UseSystemCursor": {
+          "label": "시스템 커서 고정",
+          "hint": "게임 내 마우스 커서를 시스템 화살표로 고정"
+        },
+        "EnableCustomTitle": {
+          "label": "창 제목 사용자 지정",
+          "hint": "unlock.txt의 CustomTitleText 값을 제목으로 사용"
+        },
+        "CustomTitleText": {
+          "label": "창 제목 텍스트",
+          "hint": "사용자 지정 활성화 시 적용 · 최대 120바이트"
+        },
+        "HideQuestBanner": {
+          "label": "임무 배너 숨기기",
+          "hint": "지도 화면의 임무 배너 숨김"
+        },
+        "HideProfileUID": {
+          "label": "프로필 UID 숨기기",
+          "hint": "ESC 프로필 화면의 UID 숨김"
+        },
+        "HideProfileBirthday": {
+          "label": "프로필 생일 숨기기",
+          "hint": "ESC 프로필 화면의 생일 숨김"
+        },
+        "HideMainUI": {
+          "label": "메인 HUD 숨기기",
+          "hint": "메인 화면 HUD 텍스트 및 아이콘 숨김"
+        },
+        "EnableRainbowDamage": {
+          "label": "피해 숫자 색상 변경",
+          "hint": "피해량 숫자의 색상 값을 재정의"
+        },
+        "RainbowDamageMode": {
+          "label": "피해 색상 모드",
+          "hint": "0 동적 순환 · 1 고정 색상"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "고정 색상 인덱스",
+          "hint": "0–7 · 모드 1에서 적용"
+        },
+        "DisableUnderwaterMask": {
+          "label": "수중 마스크 해제",
+          "hint": "수중 오버레이 및 수면 색조 제거"
+        },
+        "RedirectCraft": {
+          "label": "합성대 리다이렉트",
+          "hint": "어느 입구에서나 바로 합성대로 이동"
+        },
+        "CraftKey": {
+          "label": "빠른 합성대 키",
+          "hint": "기본값 F12"
+        },
+        "EnableDomainMap": {
+          "label": "비경 내 지도 열기",
+          "hint": "비경/도전 중 지도 열기 및 워프 허용"
+        },
+        "ClockSpeedup": {
+          "label": "시간 변경 가속",
+          "hint": "시계 화면에서 확인 즉시 시간 변경 완료"
+        },
+        "AutoCook": {
+          "label": "빠른 요리",
+          "hint": "단축키로 요리 화면을 바로 엽니다"
+        },
+        "AutoCookKey": {
+          "label": "빠른 요리 키",
+          "hint": "기본값 F10"
+        },
+        "AutoExpedition": {
+          "label": "빠른 탐사 파견",
+          "hint": "단축키로 탐사 파견 화면을 바로 엽니다"
+        },
+        "AutoExpeditionKey": {
+          "label": "빠른 탐사 파견 키",
+          "hint": "기본값 F9"
+        },
+        "ResinItem000106": {
+          "label": "퓨어 레진으로 보상 수령",
+          "hint": "보상 수령 옵션에 퓨어 레진 표시"
+        },
+        "ResinItem000201": {
+          "label": "원석으로 보상 수령",
+          "hint": "원석 레진 충전 옵션 표시"
+        },
+        "ResinItem107009": {
+          "label": "약한 레진으로 보상 수령",
+          "hint": "약한 레진 옵션 표시"
+        },
+        "ResinItem107012": {
+          "label": "단기 레진으로 보상 수령",
+          "hint": "단기 레진 옵션 표시"
+        },
+        "ResinItem220007": {
+          "label": "농축 레진으로 보상 수령",
+          "hint": "농축 레진 옵션 표시"
+        },
+        "EnablePaimonFollow": {
+          "label": "페이몬 동행",
+          "hint": "페이몬이 숨겨지면 자동으로 다시 소환"
+        }
+      }
+    },
+    "fr-FR": {
+      "title": "Déblocage · Étendu",
+      "description": "Graphismes, caméra, HUD, automatisation et résine (46 options, défilement) ; écrit unlock.txt à chaud.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "Protection alerte FPS",
+          "hint": "Limite les requêtes FPS à 60/45/30 ; activé par défaut"
+        },
+        "LowRenderScale": {
+          "label": "Forcer échelle de rendu",
+          "hint": "Remplace la cible interne d'échelle de rendu du jeu"
+        },
+        "RenderScaleValue": {
+          "label": "Échelle de rendu",
+          "hint": "0,01–3,00 · actif si le forçage est activé"
+        },
+        "TouchScreen": {
+          "label": "Mode interface tactile",
+          "hint": "Active l'entrée tactile et le HUD mobile"
+        },
+        "DisableCameraSmooth": {
+          "label": "Désactiver lissage vue",
+          "hint": "Supprime le léger lissage de la souris"
+        },
+        "DisableCameraBlend": {
+          "label": "Désactiver transition caméra",
+          "hint": "Change instantanément d'état de caméra"
+        },
+        "DisableCameraCollision": {
+          "label": "Désactiver collision caméra",
+          "hint": "Empêche les murs et le terrain de bloquer la caméra"
+        },
+        "EnableCameraDistance": {
+          "label": "Débloquer distance caméra",
+          "hint": "Augmente la distance max en troisième personne"
+        },
+        "CameraMaxDistance": {
+          "label": "Distance max caméra",
+          "hint": "Minimum 6m · 12m par défaut"
+        },
+        "EnableCameraOffset": {
+          "label": "Décalage caméra",
+          "hint": "Décale la caméra selon l'orientation ; F7 bascule"
+        },
+        "CameraOffsetKey": {
+          "label": "Touche décalage caméra",
+          "hint": "F7 par défaut (F6 utilisé en 7.3)"
+        },
+        "CameraOffsetX": {
+          "label": "Décalage caméra X",
+          "hint": "Déplacement horizontal -5,0–5,0"
+        },
+        "CameraOffsetY": {
+          "label": "Décalage caméra Y",
+          "hint": "Déplacement vertical -5,0–5,0"
+        },
+        "CameraOffsetZ": {
+          "label": "Décalage caméra Z",
+          "hint": "Déplacement avant/arrière -5,0–5,0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "Vitesse de transition",
+          "hint": "0,1–30 · 8 par défaut"
+        },
+        "DisableDamageText": {
+          "label": "Masquer chiffres de dégâts",
+          "hint": "N'affiche plus aucun nombre de dégâts"
+        },
+        "DisableFog": {
+          "label": "Désactiver le brouillard",
+          "hint": "Efface les données de rendu du brouillard"
+        },
+        "DisableCharFade": {
+          "label": "Désactiver fondu personnage",
+          "hint": "Le personnage reste opaque près de la caméra"
+        },
+        "EnableAntiCensor": {
+          "label": "Anti-censure (actifs globaux)",
+          "hint": "Utilise l'index et les tenues de la version globale"
+        },
+        "HideGrass": {
+          "label": "Masquer l'herbe",
+          "hint": "Masque l'herbe du monde ; préserve objets et effets"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "Masquer tout objet Grass",
+          "hint": "Masque tout objet nommé Grass (hors interactions/effets)"
+        },
+        "UseSystemCursor": {
+          "label": "Forcer curseur système",
+          "hint": "Affiche toujours le curseur Windows dans le jeu"
+        },
+        "EnableCustomTitle": {
+          "label": "Titre de fenêtre perso",
+          "hint": "Défini par CustomTitleText dans unlock.txt"
+        },
+        "CustomTitleText": {
+          "label": "Texte du titre",
+          "hint": "Appliqué lorsque le titre perso est actif · 120 octets max"
+        },
+        "HideQuestBanner": {
+          "label": "Masquer bannière quête",
+          "hint": "Masque la bannière de quête sur la carte"
+        },
+        "HideProfileUID": {
+          "label": "Masquer UID profil",
+          "hint": "Masque l'UID sur l'écran de profil ESC"
+        },
+        "HideProfileBirthday": {
+          "label": "Masquer anniversaire",
+          "hint": "Masque la date d'anniversaire dans le profil ESC"
+        },
+        "HideMainUI": {
+          "label": "Masquer HUD principal",
+          "hint": "Masque textes et icônes du HUD principal"
+        },
+        "EnableRainbowDamage": {
+          "label": "Couleurs dégâts perso",
+          "hint": "Remplace les couleurs des chiffres de dégâts"
+        },
+        "RainbowDamageMode": {
+          "label": "Mode couleur dégâts",
+          "hint": "0 cycle dynamique · 1 couleur fixe"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "Index couleur fixe",
+          "hint": "0–7 · actif en mode 1"
+        },
+        "DisableUnderwaterMask": {
+          "label": "Désactiver masque sous-marin",
+          "hint": "Supprime le filtre sous-marin et la teinte d'eau"
+        },
+        "RedirectCraft": {
+          "label": "Rediriger vers synthèse",
+          "hint": "Ouvre directement la table de synthèse"
+        },
+        "CraftKey": {
+          "label": "Touche synthèse rapide",
+          "hint": "F12 par défaut"
+        },
+        "EnableDomainMap": {
+          "label": "Carte dans les donjons",
+          "hint": "Autorise l'ouverture de la carte en donjon"
+        },
+        "ClockSpeedup": {
+          "label": "Changement d'heure rapide",
+          "hint": "Applique l'heure instantanément à la confirmation"
+        },
+        "AutoCook": {
+          "label": "Cuisine rapide",
+          "hint": "Ouvre directement la cuisine avec le raccourci"
+        },
+        "AutoCookKey": {
+          "label": "Touche cuisine rapide",
+          "hint": "F10 par défaut"
+        },
+        "AutoExpedition": {
+          "label": "Expédition rapide",
+          "hint": "Ouvre directement les expéditions avec le raccourci"
+        },
+        "AutoExpeditionKey": {
+          "label": "Touche expédition",
+          "hint": "F9 par défaut"
+        },
+        "ResinItem000106": {
+          "label": "Utiliser Résine originelle",
+          "hint": "Affiche la Résine originelle dans les options"
+        },
+        "ResinItem000201": {
+          "label": "Utiliser Primo-gemmes",
+          "hint": "Affiche la recharge en Primo-gemmes"
+        },
+        "ResinItem107009": {
+          "label": "Utiliser Résine fragile",
+          "hint": "Affiche la Résine fragile dans les options"
+        },
+        "ResinItem107012": {
+          "label": "Utiliser Résine éphémère",
+          "hint": "Affiche la Résine éphémère dans les options"
+        },
+        "ResinItem220007": {
+          "label": "Utiliser Résine condensée",
+          "hint": "Affiche la Résine condensée dans les options"
+        },
+        "EnablePaimonFollow": {
+          "label": "Suivi de Paimon",
+          "hint": "Réinvoque automatiquement Paimon lorsqu'elle est cachée"
+        }
+      }
+    },
+    "de-DE": {
+      "title": "Unlock · Erweitert",
+      "description": "Grafik-, Kamera-, HUD-, Automatisierungs- und Harz-Optionen (46 Einträge, scrollbar); Hot-Reload über unlock.txt.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "FPS-Warnung verhindern",
+          "hint": "Begrenzt FPS-Abfragen auf 60/45/30; standardmäßig aktiv"
+        },
+        "LowRenderScale": {
+          "label": "Render-Scale überschreiben",
+          "hint": "Überschreibt das interne Render-Skalierungsziel"
+        },
+        "RenderScaleValue": {
+          "label": "Render-Skalierung",
+          "hint": "0,01–3,00 · aktiv wenn Überschreibung an ist"
+        },
+        "TouchScreen": {
+          "label": "Mobil-Touch-UI-Modus",
+          "hint": "Wechselt zu Touch-Eingabe und Mobil-HUD"
+        },
+        "DisableCameraSmooth": {
+          "label": "Maus-Glättung deaktivieren",
+          "hint": "Entfernt leichte Glättung der Kameraeingabe"
+        },
+        "DisableCameraBlend": {
+          "label": "Kamera-Blending aus",
+          "hint": "Wechselt Kamerazustände ohne Übergang"
+        },
+        "DisableCameraCollision": {
+          "label": "Kamerakollision aus",
+          "hint": "Kamera wird nicht mehr von Wänden/Gelände blockiert"
+        },
+        "EnableCameraDistance": {
+          "label": "Kameradistanz erhöhen",
+          "hint": "Erhöht die maximale Third-Person-Kameradistanz"
+        },
+        "CameraMaxDistance": {
+          "label": "Max. Kameradistanz",
+          "hint": "Mindestens 6 m · Standard 12 m"
+        },
+        "EnableCameraOffset": {
+          "label": "Kamera-Offset",
+          "hint": "Verschiebt die Kamera relativ zur Blickrichtung; F7 schaltet um"
+        },
+        "CameraOffsetKey": {
+          "label": "Kamera-Offset-Taste",
+          "hint": "Standard F7 (F6 in 7.3 belegt)"
+        },
+        "CameraOffsetX": {
+          "label": "Kamera-Offset X",
+          "hint": "Links/Rechts -5,0–5,0"
+        },
+        "CameraOffsetY": {
+          "label": "Kamera-Offset Y",
+          "hint": "Oben/Unten -5,0–5,0"
+        },
+        "CameraOffsetZ": {
+          "label": "Kamera-Offset Z",
+          "hint": "Vor/Zurück -5,0–5,0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "Offset-Übergangstempo",
+          "hint": "0,1–30 · Standard 8"
+        },
+        "DisableDamageText": {
+          "label": "Schadenszahlen ausblenden",
+          "hint": "Blendet alle Schadenszahlen aus"
+        },
+        "DisableFog": {
+          "label": "Nebel deaktivieren",
+          "hint": "Leert Nebel-Renderdaten"
+        },
+        "DisableCharFade": {
+          "label": "Charakter-Ausblendung aus",
+          "hint": "Charakter bleibt nah an der Kamera sichtbar"
+        },
+        "EnableAntiCensor": {
+          "label": "Anti-Zensur (Asset-Tausch)",
+          "hint": "Lädt globale Ressourcenindizes und Story-Outfits"
+        },
+        "HideGrass": {
+          "label": "Gras ausblenden",
+          "hint": "Blendet Weltgras sofort aus; Interaktionen/Effekte bleiben"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "Alle Grass-Objekte aus",
+          "hint": "Blendet alle Objekte mit Grass im Namen aus (ohne Effekte)"
+        },
+        "UseSystemCursor": {
+          "label": "Systemcursor erzwingen",
+          "hint": "Zeigt im Spiel immer den Windows-Cursor"
+        },
+        "EnableCustomTitle": {
+          "label": "Eigener Fenstertitel",
+          "hint": "Titeltext über CustomTitleText in unlock.txt"
+        },
+        "CustomTitleText": {
+          "label": "Fenstertiteltext",
+          "hint": "Aktiv mit eigenem Fenstertitel · max. 120 Bytes"
+        },
+        "HideQuestBanner": {
+          "label": "Auftragsbanner aus",
+          "hint": "Blendet das Auftragsbanner auf der Karte aus"
+        },
+        "HideProfileUID": {
+          "label": "Profil-UID ausblenden",
+          "hint": "Blendet die UID im ESC-Profil aus"
+        },
+        "HideProfileBirthday": {
+          "label": "Profil-Geburtstag aus",
+          "hint": "Blendet den Geburtstag im ESC-Profil aus"
+        },
+        "HideMainUI": {
+          "label": "Haupt-HUD ausblenden",
+          "hint": "Blendet Text und Symbole des Haupt-HUDs aus"
+        },
+        "EnableRainbowDamage": {
+          "label": "Bunte Schadenszahlen",
+          "hint": "Überschreibt die Farben von Schadenszahlen"
+        },
+        "RainbowDamageMode": {
+          "label": "Farbmodus",
+          "hint": "0 dynamisch · 1 feste Farbe"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "Fester Farbindex",
+          "hint": "0–7 · aktiv in Modus 1"
+        },
+        "DisableUnderwaterMask": {
+          "label": "Unterwasser-Maske aus",
+          "hint": "Entfernt Unterwasser-Filter und Farbstich"
+        },
+        "RedirectCraft": {
+          "label": "Zur Werkbank umleiten",
+          "hint": "Leitet Eingänge direkt zur Alchemiewerkbank um"
+        },
+        "CraftKey": {
+          "label": "Schnell-Werkbank-Taste",
+          "hint": "Standard F12"
+        },
+        "EnableDomainMap": {
+          "label": "Karte in Sphären öffnen",
+          "hint": "Erlaubt die Karte und Schnellreise in Sphären"
+        },
+        "ClockSpeedup": {
+          "label": "Sofortige Zeitumstellung",
+          "hint": "Schließt Zeitänderungen sofort nach Bestätigung ab"
+        },
+        "AutoCook": {
+          "label": "Schnellkochen",
+          "hint": "Öffnet per Taste direkt das Kochmenü"
+        },
+        "AutoCookKey": {
+          "label": "Schnellkoch-Taste",
+          "hint": "Standard F10"
+        },
+        "AutoExpedition": {
+          "label": "Schnellexpedition",
+          "hint": "Öffnet per Taste direkt das Expeditionsmenü"
+        },
+        "AutoExpeditionKey": {
+          "label": "Expeditionstaste",
+          "hint": "Standard F9"
+        },
+        "ResinItem000106": {
+          "label": "Mit Ursprünglichem Harz",
+          "hint": "Ursprüngliches Harz bei Belohnungen anzeigen"
+        },
+        "ResinItem000201": {
+          "label": "Mit Urgestein abholen",
+          "hint": "Urgestein-Auffüllung bei Belohnungen anzeigen"
+        },
+        "ResinItem107009": {
+          "label": "Mit Zerbrechlichem Harz",
+          "hint": "Zerbrechliches Harz anzeigen"
+        },
+        "ResinItem107012": {
+          "label": "Mit Flüchtigem Harz",
+          "hint": "Flüchtiges Harz anzeigen"
+        },
+        "ResinItem220007": {
+          "label": "Mit Angereichertem Harz",
+          "hint": "Angereichertes Harz anzeigen"
+        },
+        "EnablePaimonFollow": {
+          "label": "Paimon folgt",
+          "hint": "Beschwört Paimon automatisch neu, wenn sie versteckt wird"
+        }
+      }
+    },
+    "es-ES": {
+      "title": "Desbloqueo · Extendido",
+      "description": "Gráficos, cámara, HUD, automatización y resina (46 opciones, desplazable); guarda unlock.txt en caliente.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "Evitar aviso de FPS",
+          "hint": "Limita la consulta de FPS a 60/45/30; activo por defecto"
+        },
+        "LowRenderScale": {
+          "label": "Forzar escala de render",
+          "hint": "Sobrescribe la escala de renderizado interna del juego"
+        },
+        "RenderScaleValue": {
+          "label": "Escala de renderizado",
+          "hint": "0,01–3,00 · activo con el forzado habilitado"
+        },
+        "TouchScreen": {
+          "label": "Modo interfaz táctil",
+          "hint": "Cambia a entrada táctil y HUD móvil"
+        },
+        "DisableCameraSmooth": {
+          "label": "Sin suavizado de entrada",
+          "hint": "Elimina el leve suavizado del ratón"
+        },
+        "DisableCameraBlend": {
+          "label": "Sin transición de cámara",
+          "hint": "Cambia el estado de cámara al instante"
+        },
+        "DisableCameraCollision": {
+          "label": "Sin colisión de cámara",
+          "hint": "Las paredes y el terreno ya no bloquean la cámara"
+        },
+        "EnableCameraDistance": {
+          "label": "Ampliar distancia cámara",
+          "hint": "Aumenta la distancia máxima de la cámara"
+        },
+        "CameraMaxDistance": {
+          "label": "Distancia máx. cámara",
+          "hint": "Mínimo 6 m · 12 m por defecto"
+        },
+        "EnableCameraOffset": {
+          "label": "Desplazamiento de cámara",
+          "hint": "Desplaza la cámara según la vista; F7 alterna"
+        },
+        "CameraOffsetKey": {
+          "label": "Tecla desplazamiento",
+          "hint": "F7 por defecto (F6 ocupado en 7.3)"
+        },
+        "CameraOffsetX": {
+          "label": "Desplazamiento X",
+          "hint": "Desplazamiento horizontal -5,0–5,0"
+        },
+        "CameraOffsetY": {
+          "label": "Desplazamiento Y",
+          "hint": "Desplazamiento vertical -5,0–5,0"
+        },
+        "CameraOffsetZ": {
+          "label": "Desplazamiento Z",
+          "hint": "Desplazamiento delante/detrás -5,0–5,0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "Velocidad de transición",
+          "hint": "0,1–30 · 8 por defecto"
+        },
+        "DisableDamageText": {
+          "label": "Ocultar números de daño",
+          "hint": "No muestra ningún número de daño"
+        },
+        "DisableFog": {
+          "label": "Desactivar niebla",
+          "hint": "Limpia los datos de renderizado de niebla"
+        },
+        "DisableCharFade": {
+          "label": "Sin desvanecimiento",
+          "hint": "El personaje no se vuelve transparente cerca de la cámara"
+        },
+        "EnableAntiCensor": {
+          "label": "Anticensura (recursos)",
+          "hint": "Sustituye índices y atuendos por los de la versión global"
+        },
+        "HideGrass": {
+          "label": "Ocultar hierba",
+          "hint": "Oculta la hierba del mundo; conserva interacciones y efectos"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "Ocultar todo objeto Grass",
+          "hint": "Oculta todos los objetos Grass salvo interacciones/efectos"
+        },
+        "UseSystemCursor": {
+          "label": "Forzar cursor del sistema",
+          "hint": "Usa siempre el cursor de Windows dentro del juego"
+        },
+        "EnableCustomTitle": {
+          "label": "Título de ventana perso.",
+          "hint": "Definido por CustomTitleText en unlock.txt"
+        },
+        "CustomTitleText": {
+          "label": "Texto del título",
+          "hint": "Se aplica al activar título personalizado · máx. 120 bytes"
+        },
+        "HideQuestBanner": {
+          "label": "Ocultar aviso de misión",
+          "hint": "Oculta el banner de misión en el mapa"
+        },
+        "HideProfileUID": {
+          "label": "Ocultar UID del perfil",
+          "hint": "Oculta el UID en el menú de perfil ESC"
+        },
+        "HideProfileBirthday": {
+          "label": "Ocultar cumpleaños",
+          "hint": "Oculta el cumpleaños en el menú de perfil ESC"
+        },
+        "HideMainUI": {
+          "label": "Ocultar HUD principal",
+          "hint": "Oculta texto e iconos del HUD principal"
+        },
+        "EnableRainbowDamage": {
+          "label": "Colores de daño perso.",
+          "hint": "Sobrescribe los colores de los números de daño"
+        },
+        "RainbowDamageMode": {
+          "label": "Modo de color",
+          "hint": "0 ciclo dinámico · 1 color fijo"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "Índice de color fijo",
+          "hint": "0–7 · activo en modo 1"
+        },
+        "DisableUnderwaterMask": {
+          "label": "Sin filtro submarino",
+          "hint": "Elimina el filtro y tinte bajo el agua"
+        },
+        "RedirectCraft": {
+          "label": "Redirigir a síntesis",
+          "hint": "Abre directamente el banco de alquimia"
+        },
+        "CraftKey": {
+          "label": "Tecla síntesis rápida",
+          "hint": "F12 por defecto"
+        },
+        "EnableDomainMap": {
+          "label": "Mapa en dominios",
+          "hint": "Permite abrir el mapa dentro de dominios"
+        },
+        "ClockSpeedup": {
+          "label": "Cambio de hora rápido",
+          "hint": "Completa el ajuste del reloj al instante"
+        },
+        "AutoCook": {
+          "label": "Cocina rápida",
+          "hint": "Abre la pantalla de cocina con el atajo"
+        },
+        "AutoCookKey": {
+          "label": "Tecla cocina rápida",
+          "hint": "F10 por defecto"
+        },
+        "AutoExpedition": {
+          "label": "Expedición rápida",
+          "hint": "Abre expediciones directamente con el atajo"
+        },
+        "AutoExpeditionKey": {
+          "label": "Tecla expedición",
+          "hint": "F9 por defecto"
+        },
+        "ResinItem000106": {
+          "label": "Usar Resina original",
+          "hint": "Mostrar Resina original en opciones de recompensa"
+        },
+        "ResinItem000201": {
+          "label": "Usar Protogemas",
+          "hint": "Mostrar recarga con Protogemas"
+        },
+        "ResinItem107009": {
+          "label": "Usar Resina débil",
+          "hint": "Mostrar Resina débil en las opciones"
+        },
+        "ResinItem107012": {
+          "label": "Usar Resina efímera",
+          "hint": "Mostrar Resina efímera en las opciones"
+        },
+        "ResinItem220007": {
+          "label": "Usar Resina concentrada",
+          "hint": "Mostrar Resina concentrada en las opciones"
+        },
+        "EnablePaimonFollow": {
+          "label": "Paimon te sigue",
+          "hint": "Vuelve a invocar a Paimon cuando se oculta"
+        }
+      }
+    },
+    "ru-RU": {
+      "title": "Разблокировка · Расшир.",
+      "description": "Графика, камера, HUD, автоматизация и смола (46 параметров, прокрутка); горячая запись в unlock.txt.",
+      "fields": {
+        "PreventDetectionPopup": {
+          "label": "Защита от окна FPS",
+          "hint": "Ограничивает запрос FPS уровнями 60/45/30; включено по умолчанию"
+        },
+        "LowRenderScale": {
+          "label": "Свой масштаб рендера",
+          "hint": "Переопределяет внутренний масштаб рендеринга игры"
+        },
+        "RenderScaleValue": {
+          "label": "Масштаб рендера",
+          "hint": "0.01–3.00 · действует при включённом переопределении"
+        },
+        "TouchScreen": {
+          "label": "Режим мобильного UI",
+          "hint": "Включает сенсорный ввод и мобильный HUD"
+        },
+        "DisableCameraSmooth": {
+          "label": "Без сглаживания ввода",
+          "hint": "Убирает сглаживание движения камеры мышью"
+        },
+        "DisableCameraBlend": {
+          "label": "Без переходов камеры",
+          "hint": "Мгновенное переключение состояний камеры"
+        },
+        "DisableCameraCollision": {
+          "label": "Без коллизии камеры",
+          "hint": "Стены и рельеф больше не приближают камеру"
+        },
+        "EnableCameraDistance": {
+          "label": "Дальность камеры",
+          "hint": "Увеличивает макс. расстояние камеры от персонажа"
+        },
+        "CameraMaxDistance": {
+          "label": "Макс. дистанция камеры",
+          "hint": "Минимум 6 м · по умолчанию 12 м"
+        },
+        "EnableCameraOffset": {
+          "label": "Смещение камеры",
+          "hint": "Сдвигает камеру относительно взгляда; переключение на F7"
+        },
+        "CameraOffsetKey": {
+          "label": "Клавиша смещения камеры",
+          "hint": "По умолчанию F7 (F6 занята в 7.3)"
+        },
+        "CameraOffsetX": {
+          "label": "Смещение камеры X",
+          "hint": "Влево/вправо -5.0–5.0"
+        },
+        "CameraOffsetY": {
+          "label": "Смещение камеры Y",
+          "hint": "Вверх/вниз -5.0–5.0"
+        },
+        "CameraOffsetZ": {
+          "label": "Смещение камеры Z",
+          "hint": "Вперёд/назад -5.0–5.0"
+        },
+        "CameraHeightTransitionSpeed": {
+          "label": "Скорость перехода смещения",
+          "hint": "0.1–30 · по умолчанию 8"
+        },
+        "DisableDamageText": {
+          "label": "Скрыть числа урона",
+          "hint": "Отключает отображение всех цифр урона"
+        },
+        "DisableFog": {
+          "label": "Отключить туман",
+          "hint": "Очищает данные рендера тумана"
+        },
+        "DisableCharFade": {
+          "label": "Без прозрачности персонажа",
+          "hint": "Персонаж не исчезает при приближении камеры"
+        },
+        "EnableAntiCensor": {
+          "label": "Антицензура (ресурсы)",
+          "hint": "Подмена индекса и моделей костюмов на глобальные"
+        },
+        "HideGrass": {
+          "label": "Скрыть траву",
+          "hint": "Скрывает траву в мире; не затрагивает взаимодействия и эффекты"
+        },
+        "HideGrassIndiscriminate": {
+          "label": "Скрыть всю траву (Grass)",
+          "hint": "Скрывает все объекты с Grass в имени (кроме эффектов)"
+        },
+        "UseSystemCursor": {
+          "label": "Системный курсор",
+          "hint": "Всегда показывать стандартный курсор Windows в игре"
+        },
+        "EnableCustomTitle": {
+          "label": "Свой заголовок окна",
+          "hint": "Текст задаётся через CustomTitleText в unlock.txt"
+        },
+        "CustomTitleText": {
+          "label": "Текст заголовка",
+          "hint": "Применяется при включённом заголовке · до 120 байт"
+        },
+        "HideQuestBanner": {
+          "label": "Скрыть баннер заданий",
+          "hint": "Скрывает баннер заданий на карте"
+        },
+        "HideProfileUID": {
+          "label": "Скрыть UID в профиле",
+          "hint": "Скрывает UID в меню профиля (ESC)"
+        },
+        "HideProfileBirthday": {
+          "label": "Скрыть дату рождения",
+          "hint": "Скрывает дату рождения в профиле (ESC)"
+        },
+        "HideMainUI": {
+          "label": "Скрыть основной HUD",
+          "hint": "Скрывает текст и иконки основного HUD"
+        },
+        "EnableRainbowDamage": {
+          "label": "Цвета цифр урона",
+          "hint": "Переопределяет цвета всплывающего урона"
+        },
+        "RainbowDamageMode": {
+          "label": "Режим цвета урона",
+          "hint": "0 динамический цикл · 1 фиксированный цвет"
+        },
+        "RainbowFixedColorIdx": {
+          "label": "Индекс фикс. цвета",
+          "hint": "0–7 · используется в режиме 1"
+        },
+        "DisableUnderwaterMask": {
+          "label": "Без подводной маски",
+          "hint": "Убирает подводный фильтр и тонирование воды"
+        },
+        "RedirectCraft": {
+          "label": "Перенаправление к алхимии",
+          "hint": "Любой вход открывает стол алхимии"
+        },
+        "CraftKey": {
+          "label": "Клавиша алхимии",
+          "hint": "По умолчанию F12"
+        },
+        "EnableDomainMap": {
+          "label": "Карта в подземельях",
+          "hint": "Разрешает открывать карту внутри подземелий"
+        },
+        "ClockSpeedup": {
+          "label": "Быстрая перемотка времени",
+          "hint": "Мгновенно завершает перевод часов после подтверждения"
+        },
+        "AutoCook": {
+          "label": "Быстрая готовка",
+          "hint": "Открывает меню готовки по горячей клавише"
+        },
+        "AutoCookKey": {
+          "label": "Клавиша готовки",
+          "hint": "По умолчанию F10"
+        },
+        "AutoExpedition": {
+          "label": "Быстрые экспедиции",
+          "hint": "Открывает экспедиции по горячей клавише"
+        },
+        "AutoExpeditionKey": {
+          "label": "Клавиша экспедиций",
+          "hint": "По умолчанию F9"
+        },
+        "ResinItem000106": {
+          "label": "Первородная смола",
+          "hint": "Разрешить первородную смолу при получении наград"
+        },
+        "ResinItem000201": {
+          "label": "Камни Истока",
+          "hint": "Разрешить пополнение смолы Камнями Истока"
+        },
+        "ResinItem107009": {
+          "label": "Слабая смола",
+          "hint": "Разрешить слабую смолу при получении наград"
+        },
+        "ResinItem107012": {
+          "label": "Переходная смола",
+          "hint": "Разрешить переходную смолу при получении наград"
+        },
+        "ResinItem220007": {
+          "label": "Густая смола",
+          "hint": "Разрешить густую смолу при получении наград"
+        },
+        "EnablePaimonFollow": {
+          "label": "Паймон следует",
+          "hint": "Автоматически призывает Паймон снова, если она скрыта"
+        }
+      }
+    }
+  }
 }

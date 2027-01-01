@@ -579,7 +579,24 @@ pub async fn send_message(
     reasoning_effort: Option<ReasoningEffort>,
 ) -> Result<StoredMessage, String> {
     let st = global_state()?;
-    let (cfg, _): (AgentConfig, _) = load_agent_config(&st.data_dir);
+    let (mut cfg, _): (AgentConfig, _) = load_agent_config(&st.data_dir);
+    let user_lang = config_io::normalize_language_setting(&prefs::load_prefs().language);
+    if let Some(directive) = match user_lang.as_str() {
+        "zh-TW" => Some("Unless the user writes in another language, reply in Traditional Chinese (繁體中文)."),
+        "en-US" => Some("Unless the user writes in another language, reply in English."),
+        "ja-JP" => Some("Unless the user writes in another language, reply in Japanese (日本語)."),
+        "ko-KR" => Some("Unless the user writes in another language, reply in Korean (한국어)."),
+        "fr-FR" => Some("Unless the user writes in another language, reply in French (Français)."),
+        "de-DE" => Some("Unless the user writes in another language, reply in German (Deutsch)."),
+        "es-ES" => Some("Unless the user writes in another language, reply in Spanish (Español)."),
+        "ru-RU" => Some("Unless the user writes in another language, reply in Russian (Русский)."),
+        _ => None,
+    } {
+        if !cfg.system_prompt.trim().is_empty() {
+            cfg.system_prompt.push_str("\n\n");
+        }
+        cfg.system_prompt.push_str(directive);
+    }
     let mut session = load_session(&st.data_dir, &session_id).unwrap_or_else(|_| {
         let mut s = AgentSession::new(None);
         s.id = session_id.clone();

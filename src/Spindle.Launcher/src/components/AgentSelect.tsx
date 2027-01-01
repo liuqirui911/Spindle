@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export type AgentSelectDot = 'ok' | 'warn' | 'off';
 
@@ -71,6 +72,7 @@ export function AgentSelect({
   variant = 'compact',
   disabled = false,
 }: AgentSelectProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [position, setPosition] = useState<MenuPosition | null>(null);
@@ -90,7 +92,7 @@ export function AgentSelect({
     ? variant === 'compact' && selected.detail
       ? `${selected.label} · ${selected.detail}`
       : selected.label
-    : '未选择';
+    : t('agent.unselected');
 
   const close = (refocus = false) => {
     setOpen(false);
@@ -372,9 +374,9 @@ export function AgentSelect({
               </div>
               {showHint ? (
                 <div className="agent-select-hint" aria-hidden="true">
-                  <span>↑↓ 选择</span>
-                  <span>Enter 确认</span>
-                  <span>Esc 关闭</span>
+                  <span>{t('agent.selectHintUpDown')}</span>
+                  <span>{t('agent.selectHintEnter')}</span>
+                  <span>{t('agent.selectHintEsc')}</span>
                 </div>
               ) : null}
             </div>,

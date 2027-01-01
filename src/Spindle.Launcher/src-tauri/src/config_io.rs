@@ -221,6 +221,38 @@ pub fn scan_mods(runtime_root: &Path) -> Vec<ModRecord> {
     records
 }
 
+pub fn normalize_language_setting(raw: &str) -> String {
+    let tag = raw.trim().replace('_', "-").to_ascii_lowercase();
+    if tag.is_empty() || tag == "auto" || tag == "system" {
+        return "auto".to_string();
+    }
+    if tag.starts_with("zh-hant")
+        || tag.starts_with("zh-tw")
+        || tag.starts_with("zh-hk")
+        || tag.starts_with("zh-mo")
+    {
+        "zh-TW".to_string()
+    } else if tag.starts_with("zh") {
+        "zh-CN".to_string()
+    } else if tag.starts_with("ja") {
+        "ja-JP".to_string()
+    } else if tag.starts_with("ko") {
+        "ko-KR".to_string()
+    } else if tag.starts_with("fr") {
+        "fr-FR".to_string()
+    } else if tag.starts_with("de") {
+        "de-DE".to_string()
+    } else if tag.starts_with("es") {
+        "es-ES".to_string()
+    } else if tag.starts_with("ru") {
+        "ru-RU".to_string()
+    } else if tag.starts_with("en") {
+        "en-US".to_string()
+    } else {
+        "auto".to_string()
+    }
+}
+
 pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
     let Some(root) = runtime_root else {
         return LoaderUiConfig {
@@ -229,6 +261,7 @@ pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
             toggle: "PAUSE".to_string(),
             scale: 85,
             hide_uid: false,
+            language: "auto".to_string(),
         };
     };
     let path = root.join("config").join("loader_ui.txt");
@@ -256,6 +289,9 @@ pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
     let hide_uid = find_value_ci(&kv, "hide_uid")
         .map(|s| matches!(s.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes"))
         .unwrap_or(false);
+    let language = find_value_ci(&kv, "language")
+        .map(|s| normalize_language_setting(&s))
+        .unwrap_or_else(|| "auto".to_string());
 
     LoaderUiConfig {
         config_path: Some(path.to_string_lossy().to_string()),
@@ -263,6 +299,7 @@ pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
         toggle,
         scale,
         hide_uid,
+        language,
     }
 }
 
@@ -374,6 +411,38 @@ mod tests {
             mods[0].config_values.get("rate").map(String::as_str),
             Some("5")
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn parses_schema_i18n_and_loader_language() {
+        let root = make_temp_dir("spindle_i18n_test");
+        let mod_dir = root.join("mods").join("sample");
+        let cfg_dir = root.join("config");
+        fs::create_dir_all(&mod_dir).unwrap();
+        fs::create_dir_all(&cfg_dir).unwrap();
+        fs::write(mod_dir.join("sample.dll"), b"mz").unwrap();
+        fs::write(
+            mod_dir.join("spindle.mod.json"),
+            r#"{"schemaVersion":1,"id":"spindle.test.i18n","version":"0.1.0","entry":"sample.dll","dependencies":{}}"#,
+        )
+        .unwrap();
+        fs::write(
+            mod_dir.join("spindle.ui.json"),
+            r#"{"schemaVersion":1,"order":10,"title":"测试","description":"desc","configFile":"sample.txt","fields":[{"key":"rate","label":"速率","type":"int","min":1,"max":10,"step":1,"default":5}],"i18n":{"fr-FR":{"title":"Test FR","description":"Desc FR","fields":{"rate":{"label":"Vitesse","hint":"Aide FR"}}}}}"#,
+        )
+        .unwrap();
+        fs::write(cfg_dir.join("loader_ui.txt"), "toggle=PAUSE\nscale=85\nhide_uid=0\nlanguage=fr_FR\n").unwrap();
+
+        let mods = scan_mods(&root);
+        let fr = mods[0].ui_schema.as_ref().unwrap().i18n.get("fr-FR").unwrap();
+        assert_eq!(fr.title.as_deref(), Some("Test FR"));
+        assert_eq!(fr.fields.get("rate").unwrap().label.as_deref(), Some("Vitesse"));
+
+        let loader = read_loader_ui_config(Some(&root));
+        assert_eq!(loader.language, "fr-FR");
+        assert_eq!(normalize_language_setting("zh_Hant_TW"), "zh-TW");
+        assert_eq!(normalize_language_setting("unknown"), "auto");
         let _ = fs::remove_dir_all(&root);
     }
 }

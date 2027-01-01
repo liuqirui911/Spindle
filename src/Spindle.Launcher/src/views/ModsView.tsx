@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FolderOpen, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  SUPPORTED_LOCALES,
+  localizeModField,
+  localizeModSchema,
+  normalizeLanguageSetting,
+  resolveLocale,
+  useI18n,
+} from '../i18n';
 import type { ModRecord, ModUiField, WorkspaceSnapshot } from '../types';
 import { captureSpindleKey } from '../utils/keybind';
 
@@ -8,7 +16,7 @@ interface ModsViewProps {
   initialTab?: string;
   onSaveModConfig: (modId: string, values: Record<string, string>) => Promise<void>;
   onResetModConfig: (modId: string) => Promise<void>;
-  onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean) => Promise<void>;
+  onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean, language?: string) => Promise<void>;
   onOpenFolder: (path: string) => void;
 }
 
@@ -31,7 +39,13 @@ interface NumericFieldControlProps {
   onCommit: (nextVal: string) => void;
 }
 
-function NumericFieldControl({ field, value, onCommit }: NumericFieldControlProps) {
+function NumericFieldControl({
+  field,
+  label,
+  value,
+  onCommit,
+}: NumericFieldControlProps & { label: string }) {
+  const { t } = useI18n();
   const min = field.min ?? 0;
   const max = field.max ?? 100;
   const step = field.step ?? (field.type === 'int' ? 1 : 0.1);
@@ -69,7 +83,7 @@ function NumericFieldControl({ field, value, onCommit }: NumericFieldControlProp
         max={max}
         step={step}
         value={clamped}
-        aria-label={field.label}
+        aria-label={label}
         aria-valuetext={`${clamped}${field.unit ?? ''}`}
         style={
           {
@@ -91,7 +105,7 @@ function NumericFieldControl({ field, value, onCommit }: NumericFieldControlProp
           className="value-edit-input"
           value={draft}
           autoFocus
-          aria-label={`${field.label}数值`}
+          aria-label={label}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commitDraft}
           onKeyDown={(e) => {
@@ -109,7 +123,7 @@ function NumericFieldControl({ field, value, onCommit }: NumericFieldControlProp
         <button
           type="button"
           className="value-readout"
-          title="点击直接输入精确值"
+          title={t('mods.exactValueTitle')}
           onClick={() => {
             setDraft(value);
             setEditing(true);
@@ -170,6 +184,9 @@ export function ModsView({
   onSaveLoaderConfig,
   onOpenFolder,
 }: ModsViewProps) {
+  const { t, locale, setting: langSetting, setSetting: setLangSetting } = useI18n();
+  const systemLocaleName =
+    SUPPORTED_LOCALES.find((l) => l.code === resolveLocale('auto'))?.nativeName ?? 'English';
   const [tab, setTab] = useState<'list' | 'config'>(initialTab === 'config' ? 'config' : 'list');
   const [modQuery, setModQuery] = useState('');
   const [fieldQuery, setFieldQuery] = useState('');
@@ -226,37 +243,41 @@ export function ModsView({
   const filteredMods = useMemo(() => {
     const q = modQuery.trim().toLowerCase();
     if (!q) return snapshot.mods;
-    return snapshot.mods.filter(
-      (m) =>
+    return snapshot.mods.filter((m) => {
+      const loc = m.uiSchema ? localizeModSchema(m.uiSchema, locale) : null;
+      return (
         m.id.toLowerCase().includes(q) ||
         m.dirName.toLowerCase().includes(q) ||
-        (m.uiSchema?.title.toLowerCase().includes(q) ?? false) ||
-        (m.uiSchema?.description.toLowerCase().includes(q) ?? false),
-    );
-  }, [snapshot.mods, modQuery]);
+        (loc?.title.toLowerCase().includes(q) ?? false) ||
+        (loc?.description.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [snapshot.mods, modQuery, locale]);
 
   const filteredFields = useMemo(() => {
     if (!activeMod) return [];
     const q = fieldQuery.trim().toLowerCase();
     if (!q) return activeMod.uiSchema.fields;
-    return activeMod.uiSchema.fields.filter(
-      (f) =>
-        f.label.toLowerCase().includes(q) ||
+    return activeMod.uiSchema.fields.filter((f) => {
+      const loc = localizeModField(activeMod.uiSchema, f, locale);
+      return (
+        loc.label.toLowerCase().includes(q) ||
         f.key.toLowerCase().includes(q) ||
-        (f.hint?.toLowerCase().includes(q) ?? false),
-    );
-  }, [activeMod, fieldQuery]);
+        (loc.hint?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [activeMod, fieldQuery, locale]);
 
   const missingCount = snapshot.mods.filter((m) => !m.dllExists).length;
 
   return (
-    <section className="curtain-page" aria-label="模组">
+    <section className="curtain-page" aria-label={t('mods.label')}>
       <div className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">模组</h1>
+          <h1 className="page-title">{t('mods.title')}</h1>
           <span className="page-count tabular">
-            {snapshot.mods.length} 个随包模组
-            {missingCount > 0 ? ` · ${missingCount} 个缺失` : ''}
+            {t('mods.count', { count: snapshot.mods.length })}
+            {missingCount > 0 ? t('mods.missing', { count: missingCount }) : ''}
           </span>
         </div>
         <div className="pivot" role="tablist">
@@ -267,7 +288,7 @@ export function ModsView({
             className={`pivot-btn${tab === 'list' ? ' active' : ''}`}
             onClick={() => setTab('list')}
           >
-            模组列表
+            {t('mods.tabList')}
           </button>
           <button
             type="button"
@@ -276,7 +297,7 @@ export function ModsView({
             className={`pivot-btn${tab === 'config' ? ' active' : ''}`}
             onClick={() => setTab('config')}
           >
-            参数配置
+            {t('mods.tabConfig')}
           </button>
         </div>
       </div>
@@ -289,7 +310,7 @@ export function ModsView({
               <input
                 type="search"
                 className="input-box"
-                placeholder="搜索模组名称或 ID…"
+                placeholder={t('mods.searchPlaceholder')}
                 value={modQuery}
                 onChange={(e) => setModQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -300,28 +321,30 @@ export function ModsView({
               />
             </div>
             <span style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
-              修改配置后由 Runtime 在游戏内自动热重载
+              {t('mods.hotReloadHint')}
             </span>
           </div>
 
           <div className="scroller" style={{ flex: 1, minHeight: 0 }}>
             <div className="mods-grid">
-              {filteredMods.map((mod) => (
+              {filteredMods.map((mod) => {
+                const loc = mod.uiSchema ? localizeModSchema(mod.uiSchema, locale) : null;
+                return (
                 <article key={mod.id} className="card mod-card">
                   <div className="mod-card-head">
                     <div style={{ minWidth: 0 }}>
                       <div className="mod-name-row">
-                        <span className="mod-title">{mod.uiSchema?.title ?? mod.dirName}</span>
+                        <span className="mod-title">{loc?.title ?? mod.dirName}</span>
                         <span className="tag mono">v{mod.version}</span>
                         <span className={`tag ${mod.dllExists ? 'ok' : 'err'}`}>
-                          {mod.dllExists ? formatBytes(mod.dllSizeBytes) : 'DLL 缺失'}
+                          {mod.dllExists ? formatBytes(mod.dllSizeBytes) : t('mods.dllMissing')}
                         </span>
                       </div>
                       <div className="mod-id">{mod.id}</div>
                     </div>
                   </div>
                   <div className="mod-desc">
-                    {mod.uiSchema?.description ?? '无界面配置项，加载后自动生效。'}
+                    {loc?.description ?? t('mods.noUiDesc')}
                   </div>
                   <div className="mod-meta-row">
                     {Object.entries(mod.dependencies).map(([dep, ver]) => (
@@ -330,7 +353,7 @@ export function ModsView({
                       </span>
                     ))}
                     {mod.uiSchema ? (
-                      <span className="tag tabular">{mod.uiSchema.fields.length} 项参数</span>
+                      <span className="tag tabular">{t('mods.fieldCount', { count: mod.uiSchema.fields.length })}</span>
                     ) : null}
                   </div>
                   <div className="mod-actions">
@@ -340,7 +363,7 @@ export function ModsView({
                       onClick={() => onOpenFolder(mod.modDir)}
                     >
                       <FolderOpen size={13} />
-                      <span>目录</span>
+                      <span>{t('mods.dirBtn')}</span>
                     </button>
                     {mod.uiSchema ? (
                       <button
@@ -353,22 +376,25 @@ export function ModsView({
                         }}
                       >
                         <SlidersHorizontal size={13} />
-                        <span>编辑配置</span>
+                        <span>{t('mods.editBtn')}</span>
                       </button>
                     ) : null}
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
             {filteredMods.length === 0 ? (
-              <div className="empty-state">未找到匹配的模组</div>
+              <div className="empty-state">{t('mods.emptySearch')}</div>
             ) : null}
           </div>
         </>
       ) : (
         <div className="config-split">
-          <nav className="config-sidebar scroller" aria-label="配置页列表">
-            {configurableMods.map((mod) => (
+          <nav className="config-sidebar scroller" aria-label={t('mods.configPagesLabel')}>
+            {configurableMods.map((mod) => {
+              const loc = localizeModSchema(mod.uiSchema, locale);
+              return (
               <button
                 key={mod.id}
                 type="button"
@@ -379,12 +405,13 @@ export function ModsView({
                   setCapturingKey(null);
                 }}
               >
-                <span className="config-nav-title">{mod.uiSchema.title}</span>
+                <span className="config-nav-title">{loc.title}</span>
                 <span className="config-nav-sub mono">
-                  {mod.uiSchema.configFile} · {mod.uiSchema.fields.length} 项
+                  {t('mods.configSub', { file: mod.uiSchema.configFile, count: mod.uiSchema.fields.length })}
                 </span>
               </button>
-            ))}
+              );
+            })}
             <div className="nav-divider" />
             <button
               type="button"
@@ -395,8 +422,8 @@ export function ModsView({
                 setCapturingKey(null);
               }}
             >
-              <span className="config-nav-title">加载器界面</span>
-              <span className="config-nav-sub mono">loader_ui.txt · 3 项</span>
+              <span className="config-nav-title">{t('mods.loaderTitle')}</span>
+              <span className="config-nav-sub mono">{t('mods.loaderSub')}</span>
             </button>
           </nav>
 
@@ -405,17 +432,15 @@ export function ModsView({
               <>
                 <div className="config-panel-header">
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>加载器界面</div>
-                    <p className="config-panel-desc">
-                      游戏内 D3D11 叠加配置界面的呼出键、缩放与 UID 隐藏设置（loader_ui.txt）。
-                    </p>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{t('mods.loaderTitle')}</div>
+                    <p className="config-panel-desc">{t('mods.loaderDesc')}</p>
                   </div>
                 </div>
                 <div className="field-list scroller">
                   <div className="field-row">
                     <div className="field-info">
-                      <div className="field-label">界面呼出键</div>
-                      <div className="field-hint">默认 PAUSE · 右键恢复默认 · Ctrl+Home 永久兜底</div>
+                      <div className="field-label">{t('mods.loaderToggle')}</div>
+                      <div className="field-hint">{t('mods.loaderToggleHint')}</div>
                     </div>
                     <div className="field-control">
                       <button
@@ -435,20 +460,21 @@ export function ModsView({
                           );
                         }}
                       >
-                        {capturingKey === '__loader_toggle__' ? '按键中…' : snapshot.loaderUi.toggle}
+                        {capturingKey === '__loader_toggle__' ? t('common.pressKey') : snapshot.loaderUi.toggle}
                       </button>
                     </div>
                   </div>
 
                   <div className="field-row">
                     <div className="field-info">
-                      <div className="field-label">界面缩放</div>
-                      <div className="field-hint">65–100%（默认 85%）</div>
+                      <div className="field-label">{t('mods.loaderScale')}</div>
+                      <div className="field-hint">{t('mods.loaderScaleHint')}</div>
                     </div>
                     <NumericFieldControl
+                      label={t('mods.loaderScale')}
                       field={{
                         key: 'scale',
-                        label: '界面缩放',
+                        label: t('mods.loaderScale'),
                         type: 'int',
                         min: 65,
                         max: 100,
@@ -470,8 +496,8 @@ export function ModsView({
 
                   <div className="field-row">
                     <div className="field-info">
-                      <div className="field-label">隐藏游戏 UID</div>
-                      <div className="field-hint">清空右下角 HUD 的 UID 文本网格，不改变布局</div>
+                      <div className="field-label">{t('mods.loaderHideUid')}</div>
+                      <div className="field-hint">{t('mods.loaderHideUidHint')}</div>
                     </div>
                     <label className="switch-wrap">
                       <input
@@ -490,14 +516,46 @@ export function ModsView({
                       <span className="switch-track" />
                     </label>
                   </div>
+
+                  <div className="field-row">
+                    <div className="field-info">
+                      <div className="field-label">{t('mods.loaderLanguage')}</div>
+                      <div className="field-hint">{t('mods.loaderLanguageHint')}</div>
+                    </div>
+                    <select
+                      className="native-select"
+                      aria-label={t('mods.loaderLanguage')}
+                      value={langSetting}
+                      onChange={(e) => {
+                        const next = normalizeLanguageSetting(e.target.value);
+                        setLangSetting(next);
+                        void onSaveLoaderConfig(
+                          snapshot.loaderUi.toggle,
+                          snapshot.loaderUi.scale,
+                          snapshot.loaderUi.hideUid,
+                          next,
+                        );
+                      }}
+                    >
+                      <option value="auto">{t('settings.languageAuto', { lang: systemLocaleName })}</option>
+                      {SUPPORTED_LOCALES.map((loc) => (
+                        <option key={loc.code} value={loc.code}>
+                          {loc.nativeName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </>
             ) : activeMod ? (
+              (() => {
+                const activeSchemaLoc = localizeModSchema(activeMod.uiSchema, locale);
+                return (
               <>
                 <div className="config-panel-header">
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{activeMod.uiSchema.title}</div>
-                    <p className="config-panel-desc">{activeMod.uiSchema.description}</p>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{activeSchemaLoc.title}</div>
+                    <p className="config-panel-desc">{activeSchemaLoc.description}</p>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {activeMod.uiSchema.fields.length > 8 ? (
@@ -506,7 +564,7 @@ export function ModsView({
                         <input
                           type="search"
                           className="input-box"
-                          placeholder="筛选参数…"
+                          placeholder={t('mods.filterFields')}
                           value={fieldQuery}
                           onChange={(e) => setFieldQuery(e.target.value)}
                         />
@@ -518,13 +576,14 @@ export function ModsView({
                       onClick={() => void onResetModConfig(activeMod.id)}
                     >
                       <RotateCcw size={13} />
-                      <span>恢复默认</span>
+                      <span>{t('common.resetDefault')}</span>
                     </button>
                   </div>
                 </div>
 
                 <div className="field-list scroller" style={{ flex: 1, minHeight: 0 }}>
                   {filteredFields.map((field) => {
+                    const fLoc = localizeModField(activeMod.uiSchema, field, locale);
                     const currentValue = activeMod.configValues[field.key] ?? '';
                     const modeKey = `${field.key}_mode`;
                     const isHold =
@@ -536,8 +595,8 @@ export function ModsView({
                     return (
                       <div key={field.key} className="field-row">
                         <div className="field-info">
-                          <div className="field-label">{field.label}</div>
-                          {field.hint ? <div className="field-hint">{field.hint}</div> : null}
+                          <div className="field-label">{fLoc.label}</div>
+                          {fLoc.hint ? <div className="field-hint">{fLoc.hint}</div> : null}
                         </div>
 
                         {field.type === 'bool' ? (
@@ -547,7 +606,7 @@ export function ModsView({
                               role="switch"
                               className="switch-input"
                               checked={isTruthyValue(currentValue)}
-                              aria-label={field.label}
+                              aria-label={fLoc.label}
                               onChange={(e) =>
                                 void onSaveModConfig(activeMod.id, {
                                   [field.key]: e.target.checked ? '1' : '0',
@@ -559,6 +618,7 @@ export function ModsView({
                         ) : field.type === 'int' || field.type === 'float' ? (
                           <NumericFieldControl
                             field={field}
+                            label={fLoc.label}
                             value={currentValue}
                             onCommit={(nextVal) =>
                               void onSaveModConfig(activeMod.id, { [field.key]: nextVal })
@@ -570,7 +630,7 @@ export function ModsView({
                               <button
                                 type="button"
                                 className={`mode-pill${isHold ? ' hold' : ''}`}
-                                title="切换 Toggle / Hold 模式"
+                                title={t('mods.modeSwitchTitle')}
                                 onClick={() =>
                                   void onSaveModConfig(activeMod.id, {
                                     [modeKey]: isHold ? 'TOGGLE' : 'HOLD',
@@ -583,7 +643,7 @@ export function ModsView({
                             <button
                               type="button"
                               className={`keycap-btn${isCapturing ? ' capturing' : ''}${isHold ? ' hold' : ''}`}
-                              title="左键重绑 · Esc 取消 · 右键恢复默认"
+                              title={t('common.rebindHint')}
                               onClick={() => setCapturingKey(isCapturing ? null : field.key)}
                               onContextMenu={(e) => {
                                 e.preventDefault();
@@ -592,12 +652,12 @@ export function ModsView({
                                 void onSaveModConfig(activeMod.id, updates);
                               }}
                             >
-                              {isCapturing ? '按键中…' : currentValue || defaultKey}
+                              {isCapturing ? t('common.pressKey') : currentValue || defaultKey}
                             </button>
                           </div>
                         ) : (
                           <StringFieldControl
-                            label={field.label}
+                            label={fLoc.label}
                             value={currentValue}
                             onCommit={(nextVal) =>
                               void onSaveModConfig(activeMod.id, { [field.key]: nextVal })
@@ -608,12 +668,14 @@ export function ModsView({
                     );
                   })}
                   {filteredFields.length === 0 ? (
-                    <div className="empty-state">没有匹配的参数项</div>
+                    <div className="empty-state">{t('mods.noFieldMatch')}</div>
                   ) : null}
                 </div>
               </>
+                );
+              })()
             ) : (
-              <div className="empty-state">未检测到带界面配置页的模组</div>
+              <div className="empty-state">{t('mods.noConfigurable')}</div>
             )}
           </div>
         </div>

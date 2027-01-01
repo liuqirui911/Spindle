@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toMediaUrl } from '../api';
 import { BUILTIN_BACKGROUND } from '../assets/builtinBackground';
+import { useI18n } from '../i18n';
 import type {
   BingBackgroundState,
   HoyoverseCatalog,
@@ -79,6 +80,7 @@ export function BackgroundPopover({
   onSlideshowTogglePause,
   onClose,
 }: BackgroundPopoverProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<PopoverTab>(() => initialTab(prefs.backgroundSource));
   const [dateInput, setDateInput] = useState('');
 
@@ -89,13 +91,13 @@ export function BackgroundPopover({
 
   return (
     <div className="bg-popover" onClick={(e) => e.stopPropagation()}>
-      <div className="bg-source-tabs" role="tablist" aria-label="背景来源">
+      <div className="bg-source-tabs" role="tablist" aria-label={t('bg.title')}>
         {(
           [
-            ['builtin', '内置'],
-            ['hoyoverse', '米哈游'],
-            ['bing', 'Bing'],
-            ['local', '本地'],
+            ['builtin', t('bg.tabBuiltin')],
+            ['hoyoverse', t('bg.tabOfficial')],
+            ['bing', t('bg.tabBing')],
+            ['local', t('bg.tabLocal')],
           ] as [PopoverTab, string][]
         ).map(([id, label]) => (
           <button
@@ -128,10 +130,10 @@ export function BackgroundPopover({
                 <img src={BUILTIN_BACKGROUND.posterSrc} alt={BUILTIN_BACKGROUND.label} />
                 <span className="media-badge" style={{ top: 6, bottom: 'auto', left: 6 }}>
                   <Film size={10} />
-                  <span>{prefs.allowVideoBackground ? '视频' : '静帧'}</span>
+                  <span>{prefs.allowVideoBackground ? t('settings.badgeVideo') : t('settings.badgeStill')}</span>
                 </span>
                 <span className="wp-option-label">
-                  <span>{BUILTIN_BACKGROUND.label}</span>
+                  <span>{t('bg.builtinLabel')}</span>
                   {selected ? <Check size={13} color="#5fd1d3" /> : null}
                 </span>
               </button>
@@ -148,7 +150,7 @@ export function BackgroundPopover({
                 style={{ height: 22, padding: '0 9px', fontSize: 11 }}
                 onClick={() => onSwitchHoyoverseRegion('cn')}
               >
-                国服
+                {t('bg.cn')}
               </button>
               <button
                 type="button"
@@ -156,18 +158,18 @@ export function BackgroundPopover({
                 style={{ height: 22, padding: '0 9px', fontSize: 11 }}
                 onClick={() => onSwitchHoyoverseRegion('global')}
               >
-                国际服
+                {t('bg.global')}
               </button>
             </div>
             <button
               type="button"
               className="btn-ghost"
               disabled={hoyoLoading}
-              title="刷新官方背景列表"
+              title={t('common.refresh')}
               onClick={onRefreshHoyoverse}
             >
               <RefreshCw size={13} className={hoyoLoading ? 'spin' : undefined} />
-              <span>刷新</span>
+              <span>{t('common.refresh')}</span>
             </button>
           </div>
 
@@ -176,7 +178,7 @@ export function BackgroundPopover({
           ) : null}
 
           {hoyoLoading && !hoyoCatalog ? (
-            <div className="bg-empty">正在读取官方背景列表…</div>
+            <div className="bg-empty">{t('bg.fetching')}</div>
           ) : hoyoCatalog && hoyoCatalog.items.length > 0 ? (
             <div className="hoyo-grid scroller">
               {hoyoCatalog.items.map((item) => {
@@ -207,10 +209,10 @@ export function BackgroundPopover({
                     {isVideo ? (
                       <span className="media-badge">
                         <Film size={10} />
-                        <span>{prefs.allowVideoBackground ? '视频' : '静帧'}</span>
+                        <span>{prefs.allowVideoBackground ? t('settings.badgeVideo') : t('settings.badgeStill')}</span>
                       </span>
                     ) : null}
-                    {busy ? <span className="hoyo-busy">缓存中…</span> : null}
+                    {busy ? <span className="hoyo-busy">{t('common.loading')}</span> : null}
                     {selected && !busy ? (
                       <span className="hoyo-check">
                         <Check size={11} />
@@ -230,8 +232,8 @@ export function BackgroundPopover({
         <div className="bg-pop-body">
           <div className="bg-row-between">
             <div>
-              <div style={{ fontSize: 12, fontWeight: 500 }}>启用 Bing 每日壁纸</div>
-              <div className="bg-note">默认关闭，开启后才会联网请求</div>
+              <div style={{ fontSize: 12, fontWeight: 500 }}>{t('bg.bingEnable')}</div>
+              <div className="bg-note">{t('settings.bingHint')}</div>
             </div>
             <label className="switch-wrap">
               <input
@@ -253,7 +255,7 @@ export function BackgroundPopover({
                 style={{ height: 22, padding: '0 9px', fontSize: 11 }}
                 onClick={() => onChangeBingMode('official')}
               >
-                当期 8 日
+                {t('settings.bingOfficial')}
               </button>
               <button
                 type="button"
@@ -261,7 +263,7 @@ export function BackgroundPopover({
                 style={{ height: 22, padding: '0 9px', fontSize: 11 }}
                 onClick={() => onChangeBingMode('random')}
               >
-                历史随机
+                {t('settings.bingRandom')}
               </button>
             </div>
             <button
@@ -271,7 +273,7 @@ export function BackgroundPopover({
               disabled={!prefs.isBingBackgroundEnabled || bingLoading}
               onClick={() => onFetchBingNext()}
             >
-              {bingLoading ? '获取中…' : '下一张'}
+              {bingLoading ? t('bg.fetching') : t('bg.bingNext')}
             </button>
           </div>
 
@@ -330,7 +332,7 @@ export function BackgroundPopover({
               onClick={onPickLocalFile}
             >
               <ImageIcon size={13} />
-              <span>图片 / 视频</span>
+              <span>{t('bg.localFile')}</span>
             </button>
             <button
               type="button"
@@ -339,7 +341,7 @@ export function BackgroundPopover({
               onClick={onPickSlideshowFolder}
             >
               <FolderOpen size={13} />
-              <span>幻灯片文件夹</span>
+              <span>{t('bg.localFolder')}</span>
             </button>
           </div>
 
@@ -364,18 +366,18 @@ export function BackgroundPopover({
                     {slideshowIndex + 1} / {slideshowItems.length}
                   </span>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <button type="button" className="btn-ghost" onClick={onSlideshowPrev} aria-label="上一张">
+                    <button type="button" className="btn-ghost" onClick={onSlideshowPrev} aria-label={t('bg.prev')}>
                       <ChevronLeft size={14} />
                     </button>
                     <button
                       type="button"
                       className="btn-ghost"
                       onClick={onSlideshowTogglePause}
-                      aria-label={slideshowPaused ? '继续轮播' : '暂停轮播'}
+                      aria-label={slideshowPaused ? t('bg.resume') : t('bg.pause')}
                     >
                       {slideshowPaused ? <Play size={13} /> : <Pause size={13} />}
                     </button>
-                    <button type="button" className="btn-ghost" onClick={onSlideshowNext} aria-label="下一张">
+                    <button type="button" className="btn-ghost" onClick={onSlideshowNext} aria-label={t('bg.next')}>
                       <ChevronRight size={14} />
                     </button>
                   </div>

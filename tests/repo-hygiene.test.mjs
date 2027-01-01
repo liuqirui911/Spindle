@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Guardrail test for repository boundaries:
-// - research/ is private/local-only and must never be tracked, staged, or packaged.
+// - research/ and AI guidance files are local-only and must never be tracked, staged, or packaged.
 // - local build/output artifacts stay out of Git.
-// - the pre-commit hook and release packager keep enforcing the same boundary.
+// - the pre-commit hook and release packagers keep enforcing the same boundary.
+// - README.md stays human-facing without AI relay instructions.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +15,17 @@ const read = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
-// 1. .gitignore must ignore the whole research tree, not a single subdirectory.
+const requiredAiIgnoreRules = [
+  'AGENTS.md',
+  'CLAUDE.md',
+  'GEMINI.md',
+  '.cursorrules',
+  '.windsurfrules',
+  '.clinerules',
+  '.github/copilot-instructions.md',
+];
+
+// 1. .gitignore must ignore the whole research tree and AI guidance files.
 const ignoreLines = read('.gitignore')
   .split(/\r?\n/)
   .map((line) => line.trim())
@@ -23,28 +34,39 @@ check(ignoreLines.includes('/research/'), '.gitignore must contain the whole-roo
 for (const rule of ['/out/', '/build/', '/dist/']) {
   check(ignoreLines.includes(rule), '.gitignore must ignore local artifact directory ' + rule);
 }
+for (const rule of requiredAiIgnoreRules) {
+  check(ignoreLines.includes(rule), '.gitignore must ignore AI guidance file ' + rule);
+}
 check(!ignoreLines.includes('/research/genshin-7.3.0/'),
   '.gitignore still has the old partial research rule; use /research/ so every private research file is covered');
 
-// 2. Hook and packager guard must exist and contain explicit research checks.
+// 2. Hook and packager guards must exist and contain explicit research + AI guidance checks.
 const hookPath = path.join(repo, '.githooks', 'pre-commit');
 check(fs.existsSync(hookPath), '.githooks/pre-commit is missing');
 const hook = fs.existsSync(hookPath) ? read('.githooks/pre-commit') : '';
-check(hook.includes('research') && hook.includes('git diff --cached'),
-  'pre-commit hook must reject staged research/ and local artifact paths');
-const packager = read('tools/package-release.ps1');
-check(packager.includes('Assert-NoPrivateResearch') && packager.includes('release staging') && packager.includes('release zip'),
-  'package-release.ps1 must guard both staging and zip against research/ leaks');
-check(!/Copy-Item[^\r\n]*research/i.test(packager), 'package-release.ps1 must never copy from research/');
-check(packager.includes("'(^|[\\\\/])research([\\\\/]|$)'"),
-  'research path guards must match both / and \\ separators (zip entries on Windows use backslashes)');
+check(hook.includes('research') && hook.includes('git diff --cached') && hook.includes('AGENTS'),
+  'pre-commit hook must reject staged research/, AI guidance files (e.g. AGENTS.md), and local artifact paths');
+for (const [label, scriptPath, stagingLabel, zipLabel] of [
+  ['package-release.ps1', 'tools/package-release.ps1', 'release staging', 'release zip'],
+  ['package-offline-bundle.ps1', 'tools/package-offline-bundle.ps1', 'offline staging', 'offline zip'],
+]) {
+  const packager = read(scriptPath);
+  check(packager.includes('Assert-NoPrivateResearch') && packager.includes(stagingLabel) && packager.includes(zipLabel),
+    label + ' must guard both staging and zip against research/ and AI guidance leaks');
+  check(!/Copy-Item[^\r\n]*research/i.test(packager), label + ' must never copy from research/');
+  check(packager.includes("'(^|[\\\\/])research([\\\\/]|$)'"),
+    label + ' research path guards must match both / and \\ separators (zip entries on Windows use backslashes)');
+  check(packager.includes('AGENTS|CLAUDE|GEMINI'),
+    label + ' must block AI guidance files from entering staging or zip');
+}
 
-// 3. Documentation must tell maintainers where the boundary is.
-const agents = read('AGENTS.md');
+// 3. Public docs: MAINTAINERS.md keeps the no-GitHub rule; README.md stays human-facing.
 const maintainers = read('docs/MAINTAINERS.md');
-for (const [name, text] of [['AGENTS.md', agents], ['docs/MAINTAINERS.md', maintainers]]) {
-  check(/research/i.test(text), name + ' must document the private research boundary');
-  check(/GitHub/i.test(text), name + ' must explicitly mention the no-GitHub rule for research');
+check(/research/i.test(maintainers), 'docs/MAINTAINERS.md must document the private research boundary');
+check(/GitHub/i.test(maintainers), 'docs/MAINTAINERS.md must explicitly mention the no-GitHub rule for research');
+const readme = read('README.md');
+for (const forbidden of ['AGENTS.md', 'Agent 接力', 'research/IMPLEMENTATION_STATUS.md']) {
+  check(!readme.includes(forbidden), 'README.md must stay human-facing and must not contain ' + forbidden);
 }
 
 // 4. Git-level checks when running inside a worktree.
@@ -54,17 +76,25 @@ function git(args) {
 const gitAvailable = git(['rev-parse', '--is-inside-work-tree']).status === 0;
 if (gitAvailable) {
   for (const sample of [
+    'research/AGENTS.md',
     'research/IMPLEMENTATION_STATUS.md',
     'research/PLAN.md',
     'research/genshin-7.3.0/targets.json',
     'research/private/new-file.bin',
+    'AGENTS.md',
+    'docs/AGENTS.md',
+    'CLAUDE.md',
+    'GEMINI.md',
+    '.cursorrules',
+    '.github/copilot-instructions.md',
   ]) {
     const r = git(['check-ignore', '-q', '--no-index', sample]);
-    check(r.status === 0, 'git check-ignore did not ignore private path: ' + sample);
+    check(r.status === 0, 'git check-ignore did not ignore private/AI path: ' + sample);
   }
   const tracked = (git(['ls-files']).stdout || '').split(/\r?\n/).filter(Boolean);
-  const badTracked = tracked.filter((p) => /^(?:research|out|build|dist)(?:\/|$)/.test(p) || /\.(?:obj|pdb|ilk)$/i.test(p));
-  check(badTracked.length === 0, 'private/local artifacts are tracked: ' + badTracked.join(', '));
+  const badPathRe = /^(?:research|out|build|dist|\.cursor|\.claude|\.agent)(?:\/|$)|\.(?:obj|pdb|ilk)$|(?:^|\/)(?:AGENTS|CLAUDE|GEMINI)\.md$|(?:^|\/)\.(?:cursorrules|windsurfrules|clinerules)$|^\.github\/copilot-instructions\.md$/i;
+  const badTracked = tracked.filter((p) => badPathRe.test(p));
+  check(badTracked.length === 0, 'private/local/AI guidance files are tracked: ' + badTracked.join(', '));
   if (fs.existsSync(path.join(repo, 'research'))) {
     const untracked = (git(['ls-files', '--others', '--exclude-standard']).stdout || '')
       .split(/\r?\n/)
@@ -75,4 +105,4 @@ if (gitAvailable) {
 }
 
 assert.deepEqual(failures, [], 'repository hygiene checks failed:\n - ' + failures.join('\n - '));
-console.log('REPO HYGIENE TEST PASS: research/ ignored and guarded (gitignore + pre-commit + package staging/zip); public docs present');
+console.log('REPO HYGIENE TEST PASS: research/ and AI guidance files ignored and guarded (gitignore + pre-commit + package staging/zip); README.md human-facing');

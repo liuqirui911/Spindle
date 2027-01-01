@@ -1,5 +1,6 @@
 #include "overlay_ui.hpp"
 
+#include "overlay_i18n.hpp"
 #include "spindle_json.hpp"
 #include "spindle_util.hpp"
 #include "uid_hide.hpp"
@@ -142,7 +143,7 @@ bool g_wndproc_installed = false;
 bool g_gdiplus_ready = false;
 ULONG_PTR g_gdiplus_token = 0;
 
-enum class FieldType { Int, Float, Bool, Key, String };
+enum class FieldType { Int, Float, Bool, Key, String, Language };
 
 struct UiField {
     std::string key;
@@ -246,6 +247,9 @@ bool g_dirty = true;
 UINT g_toggle_vk = kDefaultToggleVk;
 int g_ui_scale_percent = kDefaultUiScalePercent;
 bool g_hide_uid = false;
+std::string g_language_setting = "auto";
+i18n::Lang g_active_lang = i18n::Lang::ZhCn;
+std::wstring g_cjk_family = L"Microsoft YaHei UI";
 bool g_toggle_down = false;
 bool g_fallback_down = false;
 std::atomic<uint64_t> g_bind_indicator_until_ms{0};
@@ -419,6 +423,8 @@ void LoadLoaderConfig() {
     bool scale_found = false;
     bool hide_uid = false;
     bool hide_uid_found = false;
+    std::string language_setting = "auto";
+    bool lang_found = false;
     std::map<std::string, std::string> values;
     const std::wstring path = LoaderConfigPath();
     if (!path.empty() && ParseConfigValues(path, values)) {
@@ -448,30 +454,42 @@ void LoadLoaderConfig() {
             hide_uid = ParseBoolText(hide_it->second, false);
             hide_uid_found = true;
         }
+        auto lang_it = values.find("language");
+        if (lang_it != values.end()) {
+            language_setting = i18n::NormalizeLanguageSetting(lang_it->second);
+            lang_found = true;
+        }
     }
     g_toggle_vk = vk;
     g_ui_scale_percent = scale_percent;
     g_hide_uid = hide_uid;
+    g_language_setting = language_setting;
+    g_active_lang = i18n::ResolveLanguage(g_language_setting);
     g_toggle_down = IsKeyDown(vk);
-    Log(SPINDLE_LOG_INFO, "overlay: toggle key=%s (%s), ui scale=%d%% (%s), hide_uid=%d (%s)",
+    Log(SPINDLE_LOG_INFO, "overlay: toggle key=%s (%s), ui scale=%d%% (%s), hide_uid=%d (%s), language=%s->%s (%s)",
         KeyNameFromVk(vk).c_str(), found ? "loader_ui.txt" : "default PAUSE", g_ui_scale_percent,
         scale_found ? "loader_ui.txt" : "default 85%", g_hide_uid ? 1 : 0,
-        hide_uid_found ? "loader_ui.txt" : "default off");
+        hide_uid_found ? "loader_ui.txt" : "default off",
+        g_language_setting.c_str(), i18n::LanguageCode(g_active_lang),
+        lang_found ? "loader_ui.txt" : "default auto");
 }
 
-bool SaveLoaderConfig(UINT vk, int scale_percent, bool hide_uid) {
+bool SaveLoaderConfig(UINT vk, int scale_percent, bool hide_uid, const std::string& language_setting) {
     const std::wstring path = LoaderConfigPath();
     if (path.empty()) return false;
     scale_percent = std::max(kMinUiScalePercent, std::min(scale_percent, kMaxUiScalePercent));
+    const std::string norm_lang = i18n::NormalizeLanguageSetting(language_setting);
     const std::string content =
         "# Spindle loader overlay\n"
         "# PAUSE is the default key; it is not used by the game.\n"
         "# Allowed: F1-F12, PAUSE, SCROLLLOCK, INSERT, DELETE, HOME, END, PAGEUP, PAGEDOWN, TAB, CAPSLOCK, BACKSPACE, A-Z, 0-9, 0xVV\n"
         "# scale: interface size percentage, 65-100 (default 85)\n"
         "# hide_uid: hide the game's bottom-right UID text, 1=on 0=off (default 0)\n"
+        "# language: auto, zh-CN, zh-TW, en-US, ja-JP, ko-KR, fr-FR, de-DE, es-ES, ru-RU (default auto)\n"
         "toggle=" + KeyNameFromVk(vk) + "\n"
         "scale=" + std::to_string(scale_percent) + "\n"
-        "hide_uid=" + (hide_uid ? "1" : "0") + "\n";
+        "hide_uid=" + (hide_uid ? "1" : "0") + "\n"
+        "language=" + norm_lang + "\n";
     return util::WriteTextFileAtomic(path, content);
 }
 
@@ -499,6 +517,9 @@ void NormalizeField(UiField& field, bool snap_to_step = true) {
             break;
         case FieldType::String:
             if (field.string_value.size() > 120) field.string_value.resize(120);
+            break;
+        case FieldType::Language:
+            field.string_value = i18n::NormalizeLanguageSetting(field.string_value);
             break;
         case FieldType::Key: {
             const UINT vk = ParseKeyName(field.key_name);
@@ -538,11 +559,13 @@ std::string DisplayValue(const UiField& field) {
             return text;
         }
         case FieldType::Bool:
-            return field.bool_value ? "已开启" : "已关闭";
+            return i18n::Tr(g_active_lang, field.bool_value ? i18n::StrId::StateOn : i18n::StrId::StateOff);
         case FieldType::Key:
             return field.key_name;
         case FieldType::String:
             return field.string_value;
+        case FieldType::Language:
+            return i18n::LanguageSettingDisplay(field.string_value, g_active_lang);
     }
     return std::string();
 }
@@ -558,6 +581,8 @@ std::string ConfigValue(const UiField& field) {
             return field.key_name;
         case FieldType::String:
             return field.string_value;
+        case FieldType::Language:
+            return i18n::NormalizeLanguageSetting(field.string_value);
     }
     return std::string();
 }
@@ -582,9 +607,11 @@ bool IsValidConfigFile(const std::string& file) {
 }
 
 std::string AutoHint(const UiField& field) {
-    if (field.type == FieldType::Bool) return field.key + " · 开关";
-    if (field.type == FieldType::Key) return field.key + " · 按键";
-    if (field.type == FieldType::String) return field.key + " · 文本";
+    if (field.type == FieldType::Bool) return field.key + " · " + i18n::Tr(g_active_lang, i18n::StrId::HintBool);
+    if (field.type == FieldType::Key) return field.key + " · " + i18n::Tr(g_active_lang, i18n::StrId::HintKey);
+    if (field.type == FieldType::String || field.type == FieldType::Language) {
+        return field.key + " · " + i18n::Tr(g_active_lang, i18n::StrId::HintString);
+    }
     const std::string lo = FormatNumberValue(UiField{field.key, field.label, "", field.unit, field.type,
                                                     field.min, field.min, field.step, field.min, field.min});
     const std::string hi = FormatNumberValue(UiField{field.key, field.label, "", field.unit, field.type,
@@ -592,12 +619,38 @@ std::string AutoHint(const UiField& field) {
     return field.key + " · " + lo + "–" + hi + (field.unit.empty() ? "" : " " + field.unit);
 }
 
+const json::Value* FindLocaleOverride(const json::Value* i18n_obj, i18n::Lang lang) {
+    if (i18n_obj == nullptr || !i18n_obj->IsObject()) return nullptr;
+    const char* code = i18n::LanguageCode(lang);
+    if (const json::Value* exact = i18n_obj->Find(code)) {
+        if (exact->IsObject()) return exact;
+    }
+    const std::string_view code_sv(code);
+    const size_t dash = code_sv.find('-');
+    const std::string_view prefix = dash != std::string_view::npos ? code_sv.substr(0, dash) : code_sv;
+    for (const auto& pair : i18n_obj->AsObject()) {
+        if (!pair.second.IsObject()) continue;
+        if (_stricmp(pair.first.c_str(), code) == 0) return &pair.second;
+        const size_t pd = pair.first.find('-');
+        const std::string_view pp = pd != std::string::npos ? std::string_view(pair.first).substr(0, pd) : std::string_view(pair.first);
+        if (prefix != "zh" && pp.size() == prefix.size() && _strnicmp(pp.data(), prefix.data(), prefix.size()) == 0) {
+            return &pair.second;
+        }
+    }
+    if (lang != i18n::Lang::ZhCn && lang != i18n::Lang::ZhTw) {
+        if (const json::Value* en = i18n_obj->Find("en-US")) {
+            if (en->IsObject()) return en;
+        }
+    }
+    return nullptr;
+}
+
 bool ParseUiSchema(const ModSource& mod, UiPage& page, std::string& error) {
     const std::wstring schema_path = JoinPathW(mod.mod_dir, util::Utf8ToWide(kUiSchemaFile));
     if (!FileExistsW(schema_path)) return false;
 
     std::string text;
-    if (!util::ReadTextFile(schema_path, text, 512 * 1024)) {
+    if (!util::ReadTextFile(schema_path, text, 2 * 1024 * 1024)) {
         error = "failed to read spindle.ui.json";
         return false;
     }
@@ -612,11 +665,20 @@ bool ParseUiSchema(const ModSource& mod, UiPage& page, std::string& error) {
         return false;
     }
 
+    const json::Value* locale_override = FindLocaleOverride(root.Find("i18n"), g_active_lang);
+    const json::Value* locale_fields = (locale_override != nullptr) ? locale_override->Find("fields") : nullptr;
+
     page = UiPage{};
     page.mod_id = mod.id;
     page.config_file = root.GetString("configFile");
     page.title = root.GetString("title", mod.id);
     page.description = root.GetString("description");
+    if (locale_override != nullptr) {
+        const std::string t = locale_override->GetString("title");
+        if (!t.empty()) page.title = t;
+        const std::string d = locale_override->GetString("description");
+        if (!d.empty()) page.description = d;
+    }
     page.order = static_cast<int>(root.GetInt("order", 100));
     page.scrollable = root.GetBool("scroll", false);
     if (!IsValidConfigFile(page.config_file)) {
@@ -726,6 +788,16 @@ bool ParseUiSchema(const ModSource& mod, UiPage& page, std::string& error) {
             }
         }
         NormalizeField(field, false);
+        if (locale_fields != nullptr && locale_fields->IsObject()) {
+            if (const json::Value* fo = locale_fields->Find(field.key)) {
+                if (fo->IsObject()) {
+                    const std::string ol = fo->GetString("label");
+                    if (!ol.empty()) field.label = ol;
+                    const std::string oh = fo->GetString("hint");
+                    if (!oh.empty()) field.hint = oh;
+                }
+            }
+        }
         if (field.hint.empty()) field.hint = AutoHint(field);
         page.fields.push_back(std::move(field));
     }
@@ -739,8 +811,8 @@ bool ParseUiSchema(const ModSource& mod, UiPage& page, std::string& error) {
 UiPage MakeLoaderPage() {
     UiPage page;
     page.mod_id = "spindle.loader";
-    page.title = "加载器";
-    page.description = "界面缩放、UID 隐藏与运行时开关。默认 PAUSE 为游戏本体未占用按键。";
+    page.title = i18n::Tr(g_active_lang, i18n::StrId::LoaderTitle);
+    page.description = i18n::Tr(g_active_lang, i18n::StrId::LoaderDesc);
     page.config_file = util::WideToUtf8(kLoaderConfigFile);
     page.config_path = LoaderConfigPath();
     page.is_loader = true;
@@ -748,8 +820,8 @@ UiPage MakeLoaderPage() {
 
     UiField scale;
     scale.key = "scale";
-    scale.label = "界面缩放";
-    scale.hint = "默认 85% · 范围 65–100% · 点击数值可直输";
+    scale.label = i18n::Tr(g_active_lang, i18n::StrId::LoaderScaleLabel);
+    scale.hint = i18n::Tr(g_active_lang, i18n::StrId::LoaderScaleHint);
     scale.type = FieldType::Int;
     scale.min = kMinUiScalePercent;
     scale.max = kMaxUiScalePercent;
@@ -761,8 +833,8 @@ UiPage MakeLoaderPage() {
 
     UiField toggle;
     toggle.key = "toggle";
-    toggle.label = "界面开关按键";
-    toggle.hint = "默认 PAUSE · 游戏本体未占用 · 兜底 CTRL + HOME 固定";
+    toggle.label = i18n::Tr(g_active_lang, i18n::StrId::LoaderToggleLabel);
+    toggle.hint = i18n::Tr(g_active_lang, i18n::StrId::LoaderToggleHint);
     toggle.type = FieldType::Key;
     toggle.key_default = "PAUSE";
     toggle.key_name = KeyNameFromVk(g_toggle_vk);
@@ -770,12 +842,21 @@ UiPage MakeLoaderPage() {
 
     UiField hide_uid;
     hide_uid.key = "hide_uid";
-    hide_uid.label = "隐藏游戏 UID";
-    hide_uid.hint = "隐藏右下角 UID 文本 · 即时生效";
+    hide_uid.label = i18n::Tr(g_active_lang, i18n::StrId::LoaderHideUidLabel);
+    hide_uid.hint = i18n::Tr(g_active_lang, i18n::StrId::LoaderHideUidHint);
     hide_uid.type = FieldType::Bool;
     hide_uid.bool_default = false;
     hide_uid.bool_value = g_hide_uid;
     page.fields.push_back(std::move(hide_uid));
+
+    UiField language;
+    language.key = "language";
+    language.label = i18n::Tr(g_active_lang, i18n::StrId::LoaderLangLabel);
+    language.hint = i18n::Tr(g_active_lang, i18n::StrId::LoaderLangHint);
+    language.type = FieldType::Language;
+    language.string_default = "auto";
+    language.string_value = g_language_setting;
+    page.fields.push_back(std::move(language));
     return page;
 }
 
@@ -1094,7 +1175,7 @@ void ShowToggleToastLocked(const std::wstring& label, const std::wstring& contex
 }
 
 void ShowWriteErrorToastLocked(const std::wstring& detail) {
-    SetRightToastLocked(L"写入配置失败", detail, L"ERR", ToastSeverity::Error);
+    SetRightToastLocked(i18n::TrW(g_active_lang, i18n::StrId::ToastWriteFailTitle), detail, L"ERR", ToastSeverity::Error);
 }
 
 void EmitConfigChangedLocked(const UiPage& page, const std::string& key) {
@@ -1111,20 +1192,24 @@ void EmitConfigChangedLocked(const UiPage& page, const std::string& key) {
 
 std::string SavedToastMessage(const UiPage& page, const UiField& field) {
     if (page.is_loader) {
-        if (field.key == "scale") return "已保存界面缩放：" + FormatNumberValue(field) + "%";
-        if (field.key == "hide_uid") return field.bool_value ? "已开启 UID 隐藏" : "已关闭 UID 隐藏";
-        if (field.key == "toggle") return "已保存界面开关：" + field.key_name;
+        if (field.key == "scale") return i18n::Format(g_active_lang, i18n::StrId::ToastSavedScale, FormatNumberValue(field));
+        if (field.key == "hide_uid") return i18n::Tr(g_active_lang, field.bool_value ? i18n::StrId::ToastUidHideOn : i18n::StrId::ToastUidHideOff);
+        if (field.key == "toggle") return i18n::Format(g_active_lang, i18n::StrId::ToastSavedToggle, field.key_name);
+        if (field.key == "language") {
+            return i18n::Format(g_active_lang, i18n::StrId::ToastSavedLang,
+                                i18n::LanguageSettingDisplay(g_language_setting, g_active_lang));
+        }
     }
     if (field.type == FieldType::Int || field.type == FieldType::Float) {
-        return "已保存" + field.label + "：" + DisplayValue(field);
+        return i18n::Format(g_active_lang, i18n::StrId::ToastSavedField, field.label, DisplayValue(field));
     }
     if (field.type == FieldType::String) {
-        return "已保存" + field.label + "：" + field.string_value;
+        return i18n::Format(g_active_lang, i18n::StrId::ToastSavedField, field.label, field.string_value);
     }
     if (field.type == FieldType::Bool) {
-        return (field.bool_value ? "已开启 " : "已关闭 ") + field.label;
+        return i18n::Format(g_active_lang, field.bool_value ? i18n::StrId::ToastEnabledField : i18n::StrId::ToastDisabledField, field.label);
     }
-    return "已保存按键：" + field.key_name;
+    return i18n::Format(g_active_lang, i18n::StrId::ToastSavedKey, field.key_name);
 }
 
 void ApplyFieldLocked(int page_index, int field_index, bool snap_to_step = true) {
@@ -1137,11 +1222,11 @@ void ApplyFieldLocked(int page_index, int field_index, bool snap_to_step = true)
     if (page.is_loader) {
         if (field.key == "scale") {
             g_ui_scale_percent = static_cast<int>(std::lround(ClampDouble(field.value, kMinUiScalePercent, kMaxUiScalePercent)));
-            if (SaveLoaderConfig(g_toggle_vk, g_ui_scale_percent, g_hide_uid)) {
-                SetToastLocked("已保存界面缩放：" + std::to_string(g_ui_scale_percent) + "%");
+            if (SaveLoaderConfig(g_toggle_vk, g_ui_scale_percent, g_hide_uid, g_language_setting)) {
+                SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastSavedScale, std::to_string(g_ui_scale_percent)));
                 Log(SPINDLE_LOG_INFO, "overlay: loader ui scale saved scale=%d%%", g_ui_scale_percent);
             } else {
-                SetToastLocked("写入 loader_ui.txt 失败");
+                SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastWriteLoaderFail));
                 ShowWriteErrorToastLocked(L"loader_ui.txt");
                 Log(SPINDLE_LOG_WARN, "overlay: failed to write loader_ui.txt");
             }
@@ -1151,13 +1236,33 @@ void ApplyFieldLocked(int page_index, int field_index, bool snap_to_step = true)
         if (field.key == "hide_uid") {
             g_hide_uid = field.bool_value;
             uid_hide::SetEnabled(g_hide_uid);
-            if (SaveLoaderConfig(g_toggle_vk, g_ui_scale_percent, g_hide_uid)) {
-                SetToastLocked(g_hide_uid ? "已开启 UID 隐藏" : "已关闭 UID 隐藏");
-                ShowToggleToastLocked(field.label.empty() ? L"隐藏 UID" : Utf8W(field.label),
-                                      L"Loader · 系统", g_hide_uid);
+            if (SaveLoaderConfig(g_toggle_vk, g_ui_scale_percent, g_hide_uid, g_language_setting)) {
+                SetToastLocked(i18n::Tr(g_active_lang, g_hide_uid ? i18n::StrId::ToastUidHideOn : i18n::StrId::ToastUidHideOff));
+                ShowToggleToastLocked(field.label.empty() ? i18n::TrW(g_active_lang, i18n::StrId::LoaderHideUidLabel) : Utf8W(field.label),
+                                      i18n::TrW(g_active_lang, i18n::StrId::LoaderContext), g_hide_uid);
                 Log(SPINDLE_LOG_INFO, "overlay: uid hide saved enabled=%d", g_hide_uid ? 1 : 0);
             } else {
-                SetToastLocked("写入 loader_ui.txt 失败");
+                SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastWriteLoaderFail));
+                ShowWriteErrorToastLocked(L"loader_ui.txt");
+                Log(SPINDLE_LOG_WARN, "overlay: failed to write loader_ui.txt");
+            }
+            g_dirty = true;
+            return;
+        }
+        if (field.key == "language") {
+            g_language_setting = i18n::NormalizeLanguageSetting(field.string_value);
+            g_active_lang = i18n::ResolveLanguage(g_language_setting);
+            if (g_gdiplus_ready) {
+                g_cjk_family = i18n::ChooseUiFontFamily(g_active_lang);
+            }
+            if (SaveLoaderConfig(g_toggle_vk, g_ui_scale_percent, g_hide_uid, g_language_setting)) {
+                const std::string display = i18n::LanguageSettingDisplay(g_language_setting, g_active_lang);
+                RefreshPagesLocked();
+                SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastSavedLang, display));
+                Log(SPINDLE_LOG_INFO, "overlay: language saved setting=%s resolved=%s",
+                    g_language_setting.c_str(), i18n::LanguageCode(g_active_lang));
+            } else {
+                SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastWriteLoaderFail));
                 ShowWriteErrorToastLocked(L"loader_ui.txt");
                 Log(SPINDLE_LOG_WARN, "overlay: failed to write loader_ui.txt");
             }
@@ -1169,11 +1274,11 @@ void ApplyFieldLocked(int page_index, int field_index, bool snap_to_step = true)
         field.key_name = KeyNameFromVk(vk);
         g_toggle_vk = vk;
         g_toggle_down = IsKeyDown(vk);
-        if (SaveLoaderConfig(vk, g_ui_scale_percent, g_hide_uid)) {
-            SetToastLocked("已保存界面开关：" + field.key_name);
+        if (SaveLoaderConfig(vk, g_ui_scale_percent, g_hide_uid, g_language_setting)) {
+            SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastSavedToggle, field.key_name));
             Log(SPINDLE_LOG_INFO, "overlay: loader toggle saved key=%s, scale=%d%%", field.key_name.c_str(), g_ui_scale_percent);
         } else {
-            SetToastLocked("写入 loader_ui.txt 失败");
+            SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastWriteLoaderFail));
             ShowWriteErrorToastLocked(L"loader_ui.txt");
             Log(SPINDLE_LOG_WARN, "overlay: failed to write loader_ui.txt");
         }
@@ -1182,7 +1287,7 @@ void ApplyFieldLocked(int page_index, int field_index, bool snap_to_step = true)
     }
 
     if (!WritePageConfigLocked(page)) {
-        SetToastLocked("写入配置失败：" + page.config_file);
+        SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastWriteFailFile, page.config_file));
         ShowWriteErrorToastLocked(Utf8W(page.config_file));
         Log(SPINDLE_LOG_WARN, "overlay: failed to write %ls", page.config_path.c_str());
         return;
@@ -1205,14 +1310,14 @@ void ApplyHoldModeLocked(int page_index, int field_index) {
     if (field.type != FieldType::Key || !field.supports_hold) return;
     field.hold_mode = !field.hold_mode;
     if (!WritePageConfigLocked(page)) {
-        SetToastLocked("写入配置失败：" + page.config_file);
+        SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastWriteFailFile, page.config_file));
         ShowWriteErrorToastLocked(Utf8W(page.config_file));
         Log(SPINDLE_LOG_WARN, "overlay: failed to write %ls", page.config_path.c_str());
         return;
     }
     const std::string mode_key = field.key + "_mode";
     EmitConfigChangedLocked(page, mode_key);
-    SetToastLocked(field.hold_mode ? "触发模式：按住生效（Hold）" : "触发模式：切换开关（Toggle）");
+    SetToastLocked(i18n::Tr(g_active_lang, field.hold_mode ? i18n::StrId::ToastModeHold : i18n::StrId::ToastModeToggle));
     SetRightToastLocked(Utf8W(field.label), Utf8W(page.title), field.hold_mode ? L"HOLD" : L"TOGGLE",
                         ToastSeverity::Info);
     Log(SPINDLE_LOG_INFO, "overlay: applied %s %s=%s (%s)", page.mod_id.c_str(), mode_key.c_str(),
@@ -1264,6 +1369,7 @@ float MaxScrollForPage(const UiPage& page) {
 RectBox SliderHitBox(float row_y) { return {kSliderX0 - 10.0f, row_y + 8.0f, kSliderW + 20.0f, 46.0f}; }
 RectBox ValueBoxRect(float row_y) { return {kSliderX0 + kSliderW + kSliderGap, row_y + 16.0f, kValueW, kControlH}; }
 RectBox StringBoxRect(float row_y) { return {kRowRight - kRowPadR - 320.0f, row_y + 16.0f, 320.0f, kControlH}; }
+RectBox LanguageBoxRect(float row_y) { return {kRowRight - kRowPadR - 220.0f, row_y + 15.0f, 220.0f, 32.0f}; }
 RectBox BoolHitBox(float row_y) { return {kRowRight - kRowPadR - 120.0f, row_y + 12.0f, 120.0f, 38.0f}; }
 RectBox SwitchRect(float row_y) { return {kRowRight - kRowPadR - 44.0f, row_y + 19.0f, 44.0f, 24.0f}; }
 
@@ -1381,12 +1487,12 @@ void HandleCapturedKeyLocked(UINT vk) {
     if (vk == VK_ESCAPE) {
         g_ui.capture_page = -1;
         g_ui.capture_field = -1;
-        SetToastLocked("已取消按键绑定");
+        SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastBindCancelled));
         g_dirty = true;
         return;
     }
     if (IsModifierKey(vk)) {
-        SetToastLocked("请按一个普通按键（Esc 取消）");
+        SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastBindNormalKey));
         return;
     }
     const int page_index = g_ui.capture_page;
@@ -1472,7 +1578,7 @@ bool CommitNumericEditLocked(bool from_tab) {
     }
     const std::string raw = Trim(g_ui.edit_text);
     if (raw.empty()) {
-        if (!from_tab) SetToastLocked("请输入数值：Enter 保存 · Esc 取消");
+        if (!from_tab) SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastEditNumberHint));
         return false;
     }
     std::string normalized = raw;
@@ -1480,7 +1586,7 @@ bool CommitNumericEditLocked(bool from_tab) {
     char* parse_end = nullptr;
     const double parsed = std::strtod(normalized.c_str(), &parse_end);
     if (parse_end == normalized.c_str() || *parse_end != '\0' || !std::isfinite(parsed)) {
-        SetToastLocked("请输入有效数值 · Esc 取消");
+        SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastEditValidNumber));
         return false;
     }
     double value = parsed;
@@ -1504,11 +1610,11 @@ void FinishNumericEditOnBlurLocked() {
     if (g_ui.edit_page < 0) return;
     const std::string raw = Trim(g_ui.edit_text);
     if (raw.empty()) {
-        CancelNumericEditLocked("数值未更改");
+        CancelNumericEditLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastEditUnchanged));
         return;
     }
     if (!CommitNumericEditLocked(false)) {
-        if (g_ui.edit_page >= 0) CancelNumericEditLocked("输入无效，已恢复原值");
+        if (g_ui.edit_page >= 0) CancelNumericEditLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastEditInvalidRestored));
     }
 }
 
@@ -1564,7 +1670,7 @@ void CyclePageLocked(int direction) {
     g_ui.edit_text.clear();
     g_ui.edit_replace = false;
     g_ui.scroll_y = 0.0f;
-    SetToastLocked("TAB 循环：" + g_ui.pages[static_cast<size_t>(g_ui.active_page)].title);
+    SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastTabCycle, g_ui.pages[static_cast<size_t>(g_ui.active_page)].title));
     g_dirty = true;
 }
 
@@ -1574,7 +1680,7 @@ void HandleNumericKeyDownLocked(UINT vk, bool shift) {
         return;
     }
     if (vk == VK_ESCAPE) {
-        CancelNumericEditLocked("已取消数值编辑");
+        CancelNumericEditLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastEditCancelled));
         return;
     }
     if (vk == VK_BACK) {
@@ -1660,7 +1766,7 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                 if (g_ui.capture_page >= 0) {
                     g_ui.capture_page = -1;
                     g_ui.capture_field = -1;
-                    SetToastLocked("已取消按键绑定");
+                    SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastBindCancelled));
                 }
                 if (IsEditingActivePageLocked()) {
                     const float edit_y = RowTop(g_ui.edit_field);
@@ -1669,7 +1775,7 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                     if (eb.Contains(dx, dy)) {
                         g_ui.edit_text.clear();
                         g_ui.edit_replace = false;
-                        SetToastLocked(ef != nullptr && ef->type == FieldType::String ? "已清空文本，输入后按 Enter 保存" : "已清空数值，输入后按 Enter 保存");
+                        SetToastLocked(i18n::Tr(g_active_lang, (ef != nullptr && ef->type == FieldType::String) ? i18n::StrId::ToastEditClearedText : i18n::StrId::ToastEditClearedNumber));
                         g_dirty = true;
                         break;
                     }
@@ -1685,7 +1791,13 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                     const RectBox box = field.type == FieldType::String ? StringBoxRect(row_y) : ValueBoxRect(row_y);
                     if (box.Contains(dx, dy)) {
                         BeginNumericEditLocked(g_ui.active_page, row, true);
-                        SetToastLocked(field.type == FieldType::String ? "已清空文本，输入后按 Enter 保存" : "已清空数值，输入后按 Enter 保存");
+                        SetToastLocked(i18n::Tr(g_active_lang, field.type == FieldType::String ? i18n::StrId::ToastEditClearedText : i18n::StrId::ToastEditClearedNumber));
+                        g_dirty = true;
+                    }
+                } else if (field.type == FieldType::Language) {
+                    if (LanguageBoxRect(row_y).Contains(dx, dy)) {
+                        field.string_value = i18n::CycleLanguageSetting(field.string_value, -1);
+                        ApplyFieldLocked(g_ui.active_page, row);
                         g_dirty = true;
                     }
                 } else if (field.type == FieldType::Key) {
@@ -1694,7 +1806,7 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                         field.key_name = field.key_default;
                         if (field.supports_hold) field.hold_mode = false;
                         ApplyFieldLocked(g_ui.active_page, row);
-                        SetToastLocked("已恢复默认按键：" + field.key_name);
+                        SetToastLocked(i18n::Format(g_active_lang, i18n::StrId::ToastBindResetDefault, field.key_name));
                         g_dirty = true;
                     }
                 }
@@ -1774,6 +1886,12 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                         ApplyFieldLocked(g_ui.active_page, row);
                         g_dirty = true;
                     }
+                } else if (field.type == FieldType::Language) {
+                    if (LanguageBoxRect(row_y).Contains(dx, dy)) {
+                        field.string_value = i18n::CycleLanguageSetting(field.string_value, 1);
+                        ApplyFieldLocked(g_ui.active_page, row);
+                        g_dirty = true;
+                    }
                 } else if (field.type == FieldType::Key) {
                     const KeyControlLayout key_layout = KeyControlFor(field, row_y);
                     if (key_layout.button.Contains(dx, dy)) {
@@ -1784,11 +1902,11 @@ void ProcessEventsLocked(const FrameLayout& layout, uint64_t now_ms) {
                         } else if (g_ui.capture_page == g_ui.active_page && g_ui.capture_field == row) {
                             g_ui.capture_page = -1;
                             g_ui.capture_field = -1;
-                            SetToastLocked("已取消按键绑定");
+                            SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastBindCancelled));
                         } else {
                             g_ui.capture_page = g_ui.active_page;
                             g_ui.capture_field = row;
-                            SetToastLocked("请按下新的按键（Esc 取消）");
+                            SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastBindPressNew));
                         }
                         g_dirty = true;
                     }
@@ -2122,7 +2240,6 @@ struct PrivateFontSlot {
 };
 
 PrivateFontSlot g_poppins_slots[4];
-std::wstring g_cjk_family = L"Microsoft YaHei UI";
 bool g_fonts_initialized = false;
 bool g_font_fallback_logged = false;
 
@@ -2175,26 +2292,7 @@ void LoadPrivateFontSlot(int resource_id, PrivateFontSlot& slot) {
 }
 
 void ChooseCjkFamily() {
-    g_cjk_family = L"Microsoft YaHei UI";
-    InstalledFontCollection installed;
-    const INT count = installed.GetFamilyCount();
-    if (count <= 0) return;
-    std::unique_ptr<FontFamily[]> families(new FontFamily[static_cast<size_t>(count)]);
-    INT found = 0;
-    installed.GetFamilies(count, families.get(), &found);
-    bool harmony = false;
-    bool yahei_ui = false;
-    bool yahei = false;
-    for (INT i = 0; i < found; ++i) {
-        WCHAR name[LF_FACESIZE]{};
-        families[i].GetFamilyName(name);
-        if (wcscmp(name, L"HarmonyOS Sans SC") == 0) harmony = true;
-        else if (wcscmp(name, L"Microsoft YaHei UI") == 0) yahei_ui = true;
-        else if (wcscmp(name, L"Microsoft YaHei") == 0) yahei = true;
-    }
-    if (harmony) g_cjk_family = L"HarmonyOS Sans SC";
-    else if (yahei_ui) g_cjk_family = L"Microsoft YaHei UI";
-    else if (yahei) g_cjk_family = L"Microsoft YaHei";
+    g_cjk_family = i18n::ChooseUiFontFamily(g_active_lang);
 }
 
 void InitializeUiFonts() {
@@ -2531,10 +2629,10 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
     {
         const std::wstring toggle_text = Utf8W(KeyNameFromVk(g_toggle_vk));
         const float w_toggle = KeycapWidth(g, toggle_text, 10.0f, 22.0f);
-        const std::wstring open_text = L"打开 / 关闭";
+        const std::wstring open_text = i18n::TrW(g_active_lang, i18n::StrId::HeaderOpenClose);
         const std::wstring sep_text = L"·";
         const std::wstring plus_text = L"+";
-        const std::wstring fallback_text = L"兜底";
+        const std::wstring fallback_text = i18n::TrW(g_active_lang, i18n::StrId::HeaderFallback);
         const float w_open = MeasureTextWidth(g, open_text, 11.0f, UiFont::CjkRegular);
         const float w_sep = MeasureTextWidth(g, sep_text, 11.0f, UiFont::CjkRegular);
         const float w_ctrl = KeycapWidth(g, L"CTRL", 10.0f, 22.0f);
@@ -2603,7 +2701,7 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
         const float copy_x = 55.0f;
         DrawText(g, Utf8W(page.title), copy_x, top + 12.0f, 166.0f, 20.0f, 15.0f, UiFont::CjkBold,
                  active ? Rgb(kColText) : Rgb(kColNeutral));
-        const std::wstring sub = page.is_loader ? L"界面开关 · 运行时" : Utf8W(page.config_file);
+        const std::wstring sub = page.is_loader ? i18n::TrW(g_active_lang, i18n::StrId::LoaderSub) : Utf8W(page.config_file);
         DrawText(g, sub, copy_x, top + 33.0f, 170.0f, 16.0f, 11.0f, UiFont::CjkRegular,
                  active ? Rgb(0xFFFFFF, 184) : Rgb(kColSecondary));
         std::wstring index_text = i + 1 < 10 ? (L"0" + std::to_wstring(i + 1)) : std::to_wstring(i + 1);
@@ -2631,14 +2729,18 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
     // File chip first so the title/description width can avoid it.
     const std::wstring file_badge = Utf8W(page.is_loader ? "loader_ui.txt" : page.config_file);
     const float file_text_w = TrackedTextWidth(g, file_badge, 10.0f, UiFont::PoppinsMedium, 0.35f);
-    const float chip_w = 11.0f + 11.0f + 7.0f + file_text_w + 11.0f;
+    constexpr float kChipPadX = 11.0f;
+    constexpr float kChipIconSize = 11.0f;
+    constexpr float kChipIconGap = 7.0f;
+    const float chip_w = kChipPadX + kChipIconSize + kChipIconGap + file_text_w + kChipPadX;
     const float chip_x = kRowRight - chip_w;
     const float chip_y = 108.0f;
     FillRounded(g, chip_x, chip_y, chip_w, 28.0f, 8.0f, Rgb(kColElevated));
     StrokeRounded(g, chip_x, chip_y, chip_w, 28.0f, 8.0f, Hairline(15), 1.0f);
-    DrawFileIcon(g, chip_x + 11.0f, chip_y + 8.5f, 11.0f, Rgb(kColNeutral, 180));
-    DrawTrackedText(g, file_badge, chip_x + 11.0f + 7.0f, chip_y, file_text_w + 10.0f, 28.0f, 10.0f,
-                    UiFont::PoppinsMedium, Rgb(kColNeutral), 0.35f, 0);
+    DrawFileIcon(g, chip_x + kChipPadX, chip_y + (28.0f - kChipIconSize) * 0.5f, kChipIconSize,
+                 Rgb(kColNeutral, 180));
+    DrawTrackedText(g, file_badge, chip_x + kChipPadX + kChipIconSize + kChipIconGap, chip_y,
+                    file_text_w + 10.0f, 28.0f, 10.0f, UiFont::PoppinsMedium, Rgb(kColNeutral), 0.35f, 0);
 
     const std::wstring eyebrow = PageEyebrow(page);
     DrawDiamond(g, kContentX + 3.0f, 111.5f, 5.0f, Rgb(kColGlow));
@@ -2684,6 +2786,7 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
         float controls_x = kRowRight - kRowPadR - 100.0f;
         if (IsNumericField(field)) controls_x = kSliderX0;
         else if (field.type == FieldType::String) controls_x = StringBoxRect(row_y).x;
+        else if (field.type == FieldType::Language) controls_x = LanguageBoxRect(row_y).x;
         else if (field.type == FieldType::Bool) controls_x = kRowRight - kRowPadR - 120.0f;
         else if (field.type == FieldType::Key) {
             const KeyControlLayout key_layout = KeyControlFor(field, row_y);
@@ -2765,10 +2868,21 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
                 DrawText(g, Utf8W(DisplayValue(field)), box.x + 8.0f, box.y, box.w - 16.0f, box.h, 12.0f,
                          UiFont::CjkRegular, Rgb(kColText), 2, true);
             }
+        } else if (field.type == FieldType::Language) {
+            const RectBox box = LanguageBoxRect(row_y);
+            const bool box_hover = layout.mouse_inside && box.Contains(mx, my);
+            FillRounded(g, box.x, box.y, box.w, box.h, 8.0f, box_hover ? Rgb(kColHover) : Rgb(kColCanvas));
+            StrokeRounded(g, box.x, box.y, box.w, box.h, 8.0f,
+                          box_hover ? Rgb(kColGlow, 140) : Hairline(26), 1.0f);
+            DrawText(g, Utf8W(DisplayValue(field)), box.x + 12.0f, box.y, box.w - 36.0f, box.h, 12.0f,
+                     UiFont::CjkBold, box_hover ? Rgb(kColText) : Rgb(0x9FE9EA), 1, true);
+            DrawText(g, L"‹ ›", box.x + box.w - 28.0f, box.y, 20.0f, box.h, 12.5f,
+                     UiFont::CjkRegular, Rgb(kColSecondary), 1, false);
         } else if (field.type == FieldType::Bool) {
             const RectBox sw = SwitchRect(row_y);
             const bool hover = layout.mouse_inside && BoolHitBox(row_y).Contains(mx, my);
-            DrawText(g, field.bool_value ? L"已开启" : L"已关闭", sw.x - 10.0f - 92.0f, sw.y, 92.0f, sw.h, 11.5f,
+            DrawText(g, i18n::TrW(g_active_lang, field.bool_value ? i18n::StrId::StateOn : i18n::StrId::StateOff),
+                     sw.x - 10.0f - 92.0f, sw.y, 92.0f, sw.h, 11.5f,
                      UiFont::CjkRegular, field.bool_value ? Rgb(0x9FE9EA) : Rgb(kColSecondary), 2);
             FillRounded(g, sw.x, sw.y, sw.w, sw.h, sw.h * 0.5f, field.bool_value ? Rgb(kColAccent) : Rgb(kColDivider));
             StrokeRounded(g, sw.x, sw.y, sw.w, sw.h, sw.h * 0.5f,
@@ -2810,7 +2924,8 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
                 FillRounded(g, button.x, button.y, button.w, button.h, 8.0f, Rgb(kColElevated));
                 StrokeRounded(g, button.x, button.y, button.w, button.h, 8.0f, Hairline(15), 1.0f);
             }
-            DrawText(g, capturing ? L"按新键…" : L"重新绑定", button.x, button.y, button.w, button.h, 11.5f,
+            DrawText(g, i18n::TrW(g_active_lang, capturing ? i18n::StrId::KeyPressNew : i18n::StrId::KeyRebind),
+                     button.x, button.y, button.w, button.h, 11.5f,
                      UiFont::CjkBold, capturing ? Rgb(0xA8F5F2) : (button_hover ? Rgb(kColText) : Rgb(kColNeutral)), 1);
         }
     }
@@ -2838,35 +2953,36 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
         const float card_gap = 10.0f;
         const float card_w = fov_field != nullptr ? (kRowW - card_gap * 2.0f) / 3.0f : (kRowW - card_gap) * 0.5f;
         const std::wstring target_value = g_game_target_fps >= 0 ? std::to_wstring(g_game_target_fps) : L"—";
-        DrawStatCard(g, kContentX, stats_y, card_w, 88.0f, L"游戏实际目标帧率", target_value,
+        DrawStatCard(g, kContentX, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatTargetFps), target_value,
                      g_game_target_fps >= 0 ? L"FPS" : L"", L"Application.targetFrameRate", Rgb(kColGlow));
-        DrawStatCard(g, kContentX + card_w + card_gap, stats_y, card_w, 88.0f, L"界面呈现帧率",
-                     std::to_wstring(g_present_fps), L"FPS", L"D3D11 Present 计数", Rgb(kColLavender));
+        DrawStatCard(g, kContentX + card_w + card_gap, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatPresentFps),
+                     std::to_wstring(g_present_fps), L"FPS", i18n::TrW(g_active_lang, i18n::StrId::StatD3dPresent), Rgb(kColLavender));
         if (fov_field != nullptr) {
-            DrawStatCard(g, kContentX + (card_w + card_gap) * 2.0f, stats_y, card_w, 88.0f, L"视野角度",
+            DrawStatCard(g, kContentX + (card_w + card_gap) * 2.0f, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatFov),
                          Utf8W(FormatNumberValue(*fov_field)), Utf8W(fov_field->unit),
-                         L"CameraStateData.fov · 垂直 FOV", Rgb(kColGlow));
+                         i18n::TrW(g_active_lang, i18n::StrId::StatFovSub), Rgb(kColGlow));
         }
         notes_y = stats_y + 88.0f + 12.0f;
-        notes.push_back(L"**松手或直输后立即生效**：写入 fps_unlock.txt，下一帧由 Mod 热重载并调整帧率与 FOV。");
-        notes.push_back(L"点击右侧数值读数可直输（帧率 30–360，视野 20–120°）；Enter 保存、Esc 取消、右键清空。");
-        notes.push_back(L"**取消五星大招霸屏动画**：拦截 EventCamera 特写镜头；也会跳过部分剧情/首领强制镜头。");
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteFps1));
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteFps2));
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteFps3));
     } else if (page.is_loader) {
         const float stats_y = fields_bottom + 14.0f;
         const float card_w = (kRowW - 20.0f) / 3.0f;
-        DrawStatCard(g, kContentX, stats_y, card_w, 88.0f, L"已加载 Mod", std::to_wstring(g_loaded_mod_count),
+        DrawStatCard(g, kContentX, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatLoadedMods), std::to_wstring(g_loaded_mod_count),
                      L"MODS", L"spindle.mod.json", Rgb(kColGlow));
-        DrawStatCard(g, kContentX + card_w + 10.0f, stats_y, card_w, 88.0f, L"界面分辨率",
+        DrawStatCard(g, kContentX + card_w + 10.0f, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatResolution),
                      std::to_wstring(layout.fb_w) + L" × " + std::to_wstring(layout.fb_h), L"",
-                     L"D3D11 交换链后台缓冲", Rgb(kColLavender), true);
-        DrawStatCard(g, kContentX + (card_w + 10.0f) * 2.0f, stats_y, card_w, 88.0f, L"呈现帧率",
-                     std::to_wstring(g_present_fps), L"FPS", L"Open / Mod UI 共用", Rgb(kColMagenta));
+                     i18n::TrW(g_active_lang, i18n::StrId::StatBackbuffer), Rgb(kColLavender), true);
+        DrawStatCard(g, kContentX + (card_w + 10.0f) * 2.0f, stats_y, card_w, 88.0f, i18n::TrW(g_active_lang, i18n::StrId::StatPresentFps),
+                     std::to_wstring(g_present_fps), L"FPS", i18n::TrW(g_active_lang, i18n::StrId::StatSharedUi), Rgb(kColMagenta));
         notes_y = stats_y + 88.0f + 12.0f;
-        notes.push_back(L"**更改即时生效**：写入 loader_ui.txt 并重排界面；默认界面缩放 85%。");
-        notes.push_back(L"**开关与兜底**：PAUSE 为默认开关，游戏本体未占用；CTRL + HOME 为不可覆盖的兜底组合键。");
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteLoader1));
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteLoader2));
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteLoader3));
     } else if (page.mod_id == "spindle.sample.freecam") {
-        notes.push_back(L"激活后拦截游戏键鼠输入，角色保持原地；再次按下开关按键返回角色视角。");
-        notes.push_back(L"**按键触发模式**：Shift + 点击「重新绑定」在 Toggle / Hold 间切换；Hold 模式的键帽底部带下划线。");
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteFreecam1));
+        notes.push_back(i18n::TrW(g_active_lang, i18n::StrId::NoteFreecam2));
     }
 
     if (!notes.empty()) {
@@ -2885,15 +3001,15 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
     {
         const float center_y = kFooterY + kFooterH * 0.5f;
         Color dot_color = Rgb(kColSuccess);
-        std::wstring left_text = L"更改即时写入配置并热重载";
+        std::wstring left_text = i18n::TrW(g_active_lang, i18n::StrId::FooterDefault);
         Color left_color = Rgb(kColSecondary);
         if (g_ui.edit_page >= 0) {
             dot_color = Rgb(kColGlow);
-            left_text = L"编辑数值：Enter 保存 · Esc 取消 · 右键清空";
+            left_text = i18n::TrW(g_active_lang, i18n::StrId::FooterEditing);
             left_color = Rgb(kColNeutral);
         } else if (capture_active) {
             dot_color = Rgb(kColGlow);
-            left_text = L"正在绑定按键：请按下新按键，Esc 取消";
+            left_text = i18n::TrW(g_active_lang, i18n::StrId::FooterBinding);
             left_color = Rgb(kColGlow);
         } else if (toast_active && !g_ui.toast.empty()) {
             dot_color = Rgb(kColGlow);
@@ -2906,8 +3022,8 @@ void DrawUiGraphics(Graphics& g, const FrameLayout& layout, uint64_t now_ms, boo
         g.FillEllipse(&dot, 24.0f, center_y - 3.0f, 6.0f, 6.0f);
         DrawText(g, left_text, 38.0f, kFooterY, kSidebarW + 400.0f, kFooterH, 11.0f, UiFont::CjkRegular, left_color);
 
-        const std::wstring tab_label = L"切换页面";
-        const std::wstring esc_label = L"关闭";
+        const std::wstring tab_label = i18n::TrW(g_active_lang, i18n::StrId::FooterTabSwitch);
+        const std::wstring esc_label = i18n::TrW(g_active_lang, i18n::StrId::FooterClose);
         const float w_tab_key = KeycapWidth(g, L"TAB", 10.0f, 22.0f);
         const float w_tab_label = MeasureTextWidth(g, tab_label, 11.0f, UiFont::CjkRegular);
         const float w_sep = MeasureTextWidth(g, L"·", 11.0f, UiFont::CjkRegular);
@@ -3534,17 +3650,17 @@ std::vector<IndicatorItem> BuildBindIndicatorItems(Graphics& g) {
     const std::wstring title = L"SPINDLE READY";
     items.push_back({IndicatorItem::Kind::Title, title, TrackedTextWidth(g, title, 13.0f, UiFont::PoppinsSemiBold, 1.15f)});
     items.push_back({IndicatorItem::Kind::Divider, L"", 1.0f});
-    const std::wstring lead = L"已注入 · 按";
+    const std::wstring lead = i18n::TrW(g_active_lang, i18n::StrId::IndicatorLead);
     items.push_back({IndicatorItem::Kind::Text, lead, MeasureTextWidth(g, lead, 16.0f, UiFont::CjkRegular)});
     const std::wstring toggle = Utf8W(KeyNameFromVk(g_toggle_vk));
     items.push_back({IndicatorItem::Kind::Keycap, toggle, KeycapWidth(g, toggle, 11.0f, 28.0f)});
-    const std::wstring open_text = L"打开菜单";
+    const std::wstring open_text = i18n::TrW(g_active_lang, i18n::StrId::IndicatorOpenMenu);
     items.push_back({IndicatorItem::Kind::Text, open_text, MeasureTextWidth(g, open_text, 16.0f, UiFont::CjkRegular)});
     items.push_back({IndicatorItem::Kind::Dot, L"·", MeasureTextWidth(g, L"·", 16.0f, UiFont::CjkRegular)});
     items.push_back({IndicatorItem::Kind::Keycap, L"CTRL", KeycapWidth(g, L"CTRL", 11.0f, 28.0f)});
     items.push_back({IndicatorItem::Kind::Plus, L"+", MeasureTextWidth(g, L"+", 16.0f, UiFont::CjkRegular)});
     items.push_back({IndicatorItem::Kind::Keycap, L"HOME", KeycapWidth(g, L"HOME", 11.0f, 28.0f)});
-    const std::wstring fallback = L"兜底";
+    const std::wstring fallback = i18n::TrW(g_active_lang, i18n::StrId::IndicatorFallback);
     items.push_back({IndicatorItem::Kind::Text, fallback, MeasureTextWidth(g, fallback, 16.0f, UiFont::CjkRegular)});
     return items;
 }
@@ -4031,7 +4147,7 @@ void PollToggleFromPresent() {
             if (!g_visible_flag.load(std::memory_order_relaxed)) {
                 SetUiVisibleLocked(true);
             }
-            SetToastLocked("兜底热键 CTRL + HOME 生效");
+            SetToastLocked(i18n::Tr(g_active_lang, i18n::StrId::ToastFallbackActive));
         }
         Log(SPINDLE_LOG_INFO, "overlay: fallback hotkey CTRL+HOME activated");
     }

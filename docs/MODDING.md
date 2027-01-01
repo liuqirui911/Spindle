@@ -183,13 +183,27 @@ src\Spindle.Runtime\mod-api\include
 
 ## 6. Loader UI 配置页与热重载
 
-Runtime Core 内置的 Loader 界面（默认 **PAUSE** 开关、**85%** 缩放，`Esc` 关闭；可在「加载器」页调 65–100%）由 `overlay_ui.cpp` 实现：它在第一帧 `GameManager.Update` 之后安装 `IDXGISwapChain::Present/Present1` 钩子并子类化游戏窗口，用 D3D11 在后台缓冲上叠加 GDI+ 绘制的配置面板，同时绘制自己的软件光标。光标按 22 设计像素、与面板共用同一个 `layout.scale`，所以调整界面缩放时指针同步缩放，热点保持在箭头尖端。面板位图缓冲每次重绘前整体清零，缩放尺寸变化后圆角外透明区域不会残留旧尺寸的像素。叠加层不跨帧持有 swapchain/后台缓冲：每帧在 Present 内获取 `GetBuffer(0)` 并创建临时 RTV，绘制完在调用原始 Present 前释放；关闭界面时释放全部 D3D 缓存；Present 钩子单入口串行，NVIDIA Smooth Motion（`NvPresent64.dll`）的额外/跨线程 Present 直接透传。这样窗口/全屏切换（`ResizeBuffers`）不会被叠加层的 RTV 引用卡住，也不会与 NvPresent64 的后台缓冲轮换冲突。界面本身不依赖游戏 UI 与 IL2CPP；「加载器」页额外内置「隐藏游戏 UID」开关（`loader_ui.txt` 的 `hide_uid=`，默认 `0`），通过 `core/uid_hide.cpp` hook `UnityEngine.UI.Text::OnPopulateMesh` / `OnDisable` 清除右下角 HUD UID 文本网格，不改 UID 数值与布局，日志中的 UID 数字会脱敏为 `*`。
+Runtime Core 内置的 Loader 界面（默认 **PAUSE** 开关、**85%** 缩放，`Esc` 关闭；可在「加载器」页调 65–100%）由 `overlay_ui.cpp` 实现：它在第一帧 `GameManager.Update` 之后安装 `IDXGISwapChain::Present/Present1` 钩子并子类化游戏窗口，用 D3D11 在后台缓冲上叠加 GDI+ 绘制的配置面板，同时绘制自己的软件光标。光标按 22 设计像素、与面板共用同一个 `layout.scale`，所以调整界面缩放时指针同步缩放，热点保持在箭头尖端。面板位图缓冲每次重绘前整体清零，缩放尺寸变化后圆角外透明区域不会残留旧尺寸的像素。叠加层不跨帧持有 swapchain/后台缓冲：每帧在 Present 内获取 `GetBuffer(0)` 并创建临时 RTV，绘制完在调用原始 Present 前释放；关闭界面时释放全部 D3D 缓存；Present 钩子单入口串行，NVIDIA Smooth Motion（`NvPresent64.dll`）的额外/跨线程 Present 直接透传。这样窗口/全屏切换（`ResizeBuffers`）不会被叠加层的 RTV 引用卡住，也不会与 NvPresent64 的后台缓冲轮换冲突。界面本身不依赖游戏 UI 与 IL2CPP；「加载器」页额外内置「隐藏游戏 UID」开关（`loader_ui.txt` 的 `hide_uid=`，默认 `0`），通过 `core/uid_hide.cpp` hook `UnityEngine.UI.Text::OnPopulateMesh` / `OnDisable` 清除右下角 HUD UID 文本网格，不改 UID 数值与布局，日志中的 UID 数字会脱敏为 `*`；同时提供「界面语言」循环切换项（`loader_ui.txt` 的 `language=`，支持 `auto`、`zh-CN`、`zh-TW`、`en-US`、`ja-JP`、`ko-KR`、`fr-FR`、`de-DE`、`es-ES`、`ru-RU`，默认 `auto` 跟随系统，切换后即时重排并同步桌面启动器偏好）。
 
-2026-12-27 起界面采用暗黑低侵入视觉：主面板 `#0E0C0E`、字段/卡片 `#141114`、深青 `#006466` 激活态与滑杆填充、1px 发丝描边、16px 面板圆角、45° 菱形识别点；Poppins Regular/Medium/SemiBold/Bold 以 RCDATA 内嵌进 Runtime（`assets/fonts/fonts.rc`，OFL 见 `assets/fonts/OFL.txt`），中文优先 HarmonyOS Sans SC、回退 Microsoft YaHei UI；Spindle 图标/字标按 Brand Kit SVG 坐标矢量绘制。面板纹理在 sRGB 交换链（原神实测 `DXGI_FORMAT_R8G8B8A8_UNORM_SRGB`）下改用 `B8G8R8A8_UNORM_SRGB`，保证颜色 token 不被二次编码。交互侧：`genshin:game_ready` 后顶部显示 5.2 秒 Bind Indicator；Ctrl + Home 强制兜底呼出；数值读数/文本框支持点击直输（Enter 保存 / Esc 取消 / Tab 提交并翻页 / 右键清空，数值提交不强制吸附滑杆 step）；`scroll: true` 的长页可用鼠标滚轮浏览；Tab / Shift + Tab 正反向切页；按键字段右键恢复默认，`holdMode` 字段 Shift + 点击切换 Toggle/Hold。
+2026-12-27 起界面采用暗黑低侵入视觉：主面板 `#0E0C0E`、字段/卡片 `#141114`、深青 `#006466` 激活态与滑杆填充、1px 发丝描边、16px 面板圆角、45° 菱形识别点；Poppins Regular/Medium/SemiBold/Bold 以 RCDATA 内嵌进 Runtime（`assets/fonts/fonts.rc`，OFL 见 `assets/fonts/OFL.txt`），中文/日文/韩文及西里尔/拉丁字符按当前界面语言自动选择系统字体（`overlay_i18n.cpp` 的 `ChooseUiFontFamily`，简体中文优先 HarmonyOS Sans SC、回退 Microsoft YaHei UI）；Spindle 图标/字标按 Brand Kit SVG 坐标矢量绘制。面板纹理在 sRGB 交换链（原神实测 `DXGI_FORMAT_R8G8B8A8_UNORM_SRGB`）下改用 `B8G8R8A8_UNORM_SRGB`，保证颜色 token 不被二次编码。交互侧：`genshin:game_ready` 后顶部显示 5.2 秒 Bind Indicator；Ctrl + Home 强制兜底呼出；数值读数/文本框支持点击直输（Enter 保存 / Esc 取消 / Tab 提交并翻页 / 右键清空，数值提交不强制吸附滑杆 step）；`scroll: true` 的长页可用鼠标滚轮浏览；Tab / Shift + Tab 正反向切页；按键字段右键恢复默认，`holdMode` 字段 Shift + 点击切换 Toggle/Hold。
 
 ### 6.1 `spindle.ui.json`
 
 Mod 可在 `spindle.mod.json` 同目录放一个可选的 `spindle.ui.json`；构建时它会被复制到 `dist\mods\<目录>\`。没有该文件的 Mod 不会出现在界面中。
+
+`schemaVersion: 1` 支持可选的顶层 `"i18n"` 对象（完全向后兼容，未提供时仍直接显示顶层 `title`、`description` 与 `fields[].label` / `fields[].hint` 作为基准文案）。查找顺序为：精确语言码（如 `fr-FR`）→ 语言前缀（非中文，如 `fr`）→ `en-US`（非中文回退）→ 基准 `zh-CN` 文案：
+
+~~~json
+"i18n": {
+  "en-US": {
+    "title": "FPS · FOV · Burst",
+    "description": "Adjust target frame rate, FOV, and burst camera.",
+    "fields": {
+      "target": { "label": "Target FPS", "hint": "Game frame rate limit · 30–360 FPS" }
+    }
+  }
+}
+~~~
 
 ~~~json
 {

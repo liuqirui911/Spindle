@@ -64,7 +64,7 @@ M1–M4 已实现：
 ## 约束
 
 - Injector 和 Runtime 只通过导出的 `SpindleRuntimeInitialize` / `SpindleRuntimeShutdown` 交互。
-- Runtime Core 不编译游戏专用常量；运行时映射只保存特征 pattern，不写死目标 RVA，所有地址由 Runtime 扫描主模块可执行节解析（分析用 RVA 仅留在 `research/`）。Adapter 只引用映射中的符号 ID。
+- Runtime Core 不编译游戏专用常量；运行时映射只保存特征 pattern，不写死目标 RVA，所有地址由 Runtime 扫描主模块可执行节解析。Adapter 只引用映射中的符号 ID。
 - 跨 DLL 只使用 C ABI，结构体只追加字段；不抛出 C++ 异常跨边界。Loader UI 新增的 `SpindleConfigChangedEvent` / `SpindleOverlayVisibilityEvent` 与事件 ID 为纯追加。
 - Mod 通过 `SpindleModContext::api` 使用能力，不链接 `SpindleRuntime.lib`；需要配置页的 Mod 可选提供 `spindle.ui.json`，热重载通过订阅 `spindle:config_changed` 实现。
 - 随包默认配置在构建期以 RCDATA 200 内嵌进 `SpindleRuntime.dll` / `fps_unlock.dll` / `freecam.dll` / `unlock.dll`；启动时仅当 `config\` 或对应文件缺失才创建并写入模板，已有配置逐字节保留（详见 [common/default_config.hpp](common/default_config.hpp) 与 [docs/MODDING.md](../../docs/MODDING.md) §6.3）。

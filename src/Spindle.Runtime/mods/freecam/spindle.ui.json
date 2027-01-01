@@ -63,5 +63,103 @@
       "default": true,
       "hint": "激活时拦截游戏键鼠输入，角色不会移动"
     }
-  ]
+  ],
+  "i18n": {
+    "zh-TW": {
+      "title": "自由相機",
+      "description": "類 Minecraft 的脫離角色相機；設定修改後立即熱重載。",
+      "fields": {
+        "toggle": { "label": "Freecam 開關按鍵", "hint": "預設 END · Shift + 點擊「重新綁定」切換 Toggle / Hold" },
+        "speed": { "label": "移動速度", "hint": "WASD 水平移動速度" },
+        "boost": { "label": "加速倍率", "hint": "按住 Ctrl 時的速度倍率" },
+        "sensitivity": { "label": "滑鼠靈敏度", "hint": "度 / 滑鼠計數（預設 0.12）" },
+        "key_look_speed": { "label": "方向鍵轉向速度", "hint": "方向鍵每秒轉動角度" },
+        "capture_input": { "label": "隔離遊戲輸入", "hint": "啟用時攔截遊戲鍵鼠輸入，角色不會移動" }
+      }
+    },
+    "en-US": {
+      "title": "Freecam",
+      "description": "Minecraft-style detached camera; changes hot-reload immediately.",
+      "fields": {
+        "toggle": { "label": "Freecam Toggle Key", "hint": "Default END · Shift + click Rebind to switch Toggle / Hold" },
+        "speed": { "label": "Move Speed", "hint": "Horizontal WASD movement speed" },
+        "boost": { "label": "Boost Multiplier", "hint": "Speed multiplier while holding Ctrl" },
+        "sensitivity": { "label": "Mouse Sensitivity", "hint": "Degrees per mouse count (default 0.12)" },
+        "key_look_speed": { "label": "Arrow Look Speed", "hint": "Degrees turned per second with arrow keys" },
+        "capture_input": { "label": "Capture Game Input", "hint": "Block game keyboard/mouse while active so your character stays still" }
+      }
+    },
+    "ja-JP": {
+      "title": "フリーカメラ",
+      "description": "Minecraft 風の自由視点カメラ。設定変更は即座に反映されます。",
+      "fields": {
+        "toggle": { "label": "Freecam 切替キー", "hint": "既定値 END · Shift + クリックで Toggle / Hold 切替" },
+        "speed": { "label": "移動速度", "hint": "WASD の水平移動速度" },
+        "boost": { "label": "加速倍率", "hint": "Ctrl 押下中の速度倍率" },
+        "sensitivity": { "label": "マウス感度", "hint": "度 / マウスカウント（既定値 0.12）" },
+        "key_look_speed": { "label": "矢印キー回転速度", "hint": "矢印キーの 1 秒あたり回転角度" },
+        "capture_input": { "label": "ゲーム入力を遮断", "hint": "有効時はゲームの入力を遮断し、キャラが動きません" }
+      }
+    },
+    "ko-KR": {
+      "title": "자유 카메라",
+      "description": "Minecraft 스타일의 자유 시점 카메라입니다. 변경 사항이 즉시 반영됩니다.",
+      "fields": {
+        "toggle": { "label": "Freecam 전환 키", "hint": "기본값 END · Shift + 클릭으로 Toggle / Hold 전환" },
+        "speed": { "label": "이동 속도", "hint": "WASD 수평 이동 속도" },
+        "boost": { "label": "가속 배율", "hint": "Ctrl을 누른 상태의 속도 배율" },
+        "sensitivity": { "label": "마우스 감도", "hint": "도 / 마우스 카운트 (기본값 0.12)" },
+        "key_look_speed": { "label": "방향키 회전 속도", "hint": "방향키 초당 회전 각도" },
+        "capture_input": { "label": "게임 입력 차단", "hint": "활성화 시 게임 키보드/마우스 입력을 차단해 캐릭터가 움직이지 않습니다" }
+      }
+    },
+    "fr-FR": {
+      "title": "Caméra libre",
+      "description": "Caméra détachée de style Minecraft ; les modifications s'appliquent immédiatement.",
+      "fields": {
+        "toggle": { "label": "Touche Freecam", "hint": "END par défaut · Maj + clic sur Réassigner pour Toggle / Hold" },
+        "speed": { "label": "Vitesse de déplacement", "hint": "Vitesse horizontale WASD" },
+        "boost": { "label": "Multiplicateur de sprint", "hint": "Multiplicateur de vitesse en maintenant Ctrl" },
+        "sensitivity": { "label": "Sensibilité souris", "hint": "Degrés par incrément souris (0,12 par défaut)" },
+        "key_look_speed": { "label": "Vitesse rotation flèches", "hint": "Degrés par seconde avec les touches fléchées" },
+        "capture_input": { "label": "Capturer les entrées du jeu", "hint": "Bloque clavier/souris du jeu pour immobiliser le personnage" }
+      }
+    },
+    "de-DE": {
+      "title": "Freie Kamera",
+      "description": "Gelöste Kamera im Minecraft-Stil; Änderungen werden sofort übernommen.",
+      "fields": {
+        "toggle": { "label": "Freecam-Taste", "hint": "Standard END · Umschalt + Klick für Toggle / Hold" },
+        "speed": { "label": "Bewegungsgeschwindigkeit", "hint": "Horizontale WASD-Geschwindigkeit" },
+        "boost": { "label": "Boost-Faktor", "hint": "Geschwindigkeitsfaktor bei gedrückter Strg-Taste" },
+        "sensitivity": { "label": "Mausempfindlichkeit", "hint": "Grad pro Maus-Tick (Standard 0,12)" },
+        "key_look_speed": { "label": "Pfeiltasten-Drehgeschwindigkeit", "hint": "Grad pro Sekunde mit Pfeiltasten" },
+        "capture_input": { "label": "Spieleingaben abfangen", "hint": "Blockiert Maus/Tastatur im Spiel, damit der Charakter stehen bleibt" }
+      }
+    },
+    "es-ES": {
+      "title": "Cámara libre",
+      "description": "Cámara libre al estilo Minecraft; los cambios se recargan al instante.",
+      "fields": {
+        "toggle": { "label": "Tecla Freecam", "hint": "END por defecto · Mayús + clic para alternar Toggle / Hold" },
+        "speed": { "label": "Velocidad de movimiento", "hint": "Velocidad horizontal WASD" },
+        "boost": { "label": "Multiplicador de aceleración", "hint": "Multiplicador al mantener Ctrl" },
+        "sensitivity": { "label": "Sensibilidad del ratón", "hint": "Grados por pulso del ratón (0,12 por defecto)" },
+        "key_look_speed": { "label": "Velocidad de giro (flechas)", "hint": "Grados por segundo con las flechas" },
+        "capture_input": { "label": "Capturar entrada del juego", "hint": "Bloquea teclado/ratón del juego para no mover al personaje" }
+      }
+    },
+    "ru-RU": {
+      "title": "Свободная камера",
+      "description": "Свободная камера в стиле Minecraft; изменения применяются мгновенно.",
+      "fields": {
+        "toggle": { "label": "Клавиша Freecam", "hint": "По умолчанию END · Shift + клик для смены Toggle / Hold" },
+        "speed": { "label": "Скорость движения", "hint": "Горизонтальная скорость WASD" },
+        "boost": { "label": "Множитель ускорения", "hint": "Множитель скорости при удержании Ctrl" },
+        "sensitivity": { "label": "Чувствительность мыши", "hint": "Градусов на отсчёт мыши (по умолчанию 0.12)" },
+        "key_look_speed": { "label": "Скорость поворота стрелками", "hint": "Градусов в секунду при повороте стрелками" },
+        "capture_input": { "label": "Перехват ввода игры", "hint": "Блокирует клавиатуру/мышь игры, чтобы персонаж оставался на месте" }
+      }
+    }
+  }
 }

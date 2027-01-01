@@ -66,6 +66,7 @@ import { MysQrLoginDialog } from './components/MysQrLoginDialog';
 import { NavRail } from './components/NavRail';
 import { TitleBar } from './components/TitleBar';
 import { ToastStack } from './components/ToastStack';
+import { normalizeLanguageSetting, useI18n } from './i18n';
 import type {
   AgentConfigView,
   BackgroundCacheStats,
@@ -101,6 +102,7 @@ import { SettingsView } from './views/SettingsView';
 const VIDEO_EXT_RE = /\.(mp4|webm|mov)$/i;
 
 export function App() {
+  const { t, setSetting: setLangSetting } = useI18n();
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
   const [activePage, setActivePage] = useState<PageId>('home');
   const [subtab, setSubtab] = useState<string | undefined>(undefined);
@@ -206,6 +208,9 @@ export function App() {
     try {
       const data = await loadWorkspace();
       setSnapshot(data);
+      if (data.prefs.language) {
+        setLangSetting(normalizeLanguageSetting(data.prefs.language));
+      }
       const logs = await listLogFiles();
       setLogFiles(logs);
       const bingCached = await getBingState();
@@ -957,15 +962,18 @@ export function App() {
   );
 
   const handleSaveLoaderConfig = useCallback(
-    async (toggle: string, scale: number, hideUid: boolean) => {
+    async (toggle: string, scale: number, hideUid: boolean, language?: string) => {
       try {
-        const next = await saveLoaderConfig(toggle, scale, hideUid);
+        const next = await saveLoaderConfig(toggle, scale, hideUid, language);
         setSnapshot(next);
+        if (language !== undefined) {
+          setLangSetting(normalizeLanguageSetting(language));
+        }
       } catch (err) {
-        pushToast('保存加载器配置失败', String(err), 'error');
+        pushToast(t('common.error'), String(err), 'error');
       }
     },
-    [pushToast],
+    [pushToast, setLangSetting, t],
   );
 
   const handleLaunch = useCallback(
@@ -1207,12 +1215,17 @@ export function App() {
       ? 'warn'
       : 'ok';
   const statusText = hasError
-    ? '环境待完善 · 点击左侧诊断查看详情'
+    ? t('status.missingRuntime')
     : gameRunning
-      ? `YuanShen.exe 运行中 (PID ${snapshot.gameRunningPids.join(', ')})`
+      ? t('status.running', { pid: snapshot.gameRunningPids.join(', ') })
       : snapshot.prefs.injectEnabled
-        ? `就绪 · ${snapshot.mods.length} 个模组 · 映射 ${snapshot.activeMappingVersion ?? '未就绪'}`
-        : `未启用注入 · 映射 ${snapshot.activeMappingVersion ?? '无'}`;
+        ? snapshot.activeMappingVersion
+          ? t('status.ready', {
+              mods: snapshot.mods.length,
+              version: snapshot.activeMappingVersion,
+            })
+          : t('status.readyNoMap', { mods: snapshot.mods.length })
+        : t('status.noInject', { version: snapshot.activeMappingVersion ?? t('common.none') });
 
   return (
     <div className="app-shell" data-curtain={curtainAttr}>

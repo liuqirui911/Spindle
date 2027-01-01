@@ -2,7 +2,7 @@
 
 > 最后更新：2026-12-27（默认配置内嵌 DLL、启动自动初始化、真机验证与重新打包）  
 > 适用基线：Spindle 0.1.0 / Genshin Impact 7.3.0 x64 / 四个随包 Mod  
-> 面向读者：后续维护者、接力开发 Agent、发布打包人员
+> 面向读者：后续维护者、贡献者、发布打包人员
 
 本文是仓库的公共维护入口：记录**当前进度、具体实现方法、验证方法、版本更新流程、协作边界**。  
 私有研究资料（游戏拆解、dump、分析脚本、特征推导过程）只放在本地 `research/`，**绝不上传 GitHub**；规则与执行方式见第 2 节。更细的模块文档见 [ARCHITECTURE.md](ARCHITECTURE.md)、[RUNBOOK.md](RUNBOOK.md)、[MODDING.md](MODDING.md)、[SPINDLE_MAP.md](SPINDLE_MAP.md)、[UNLOCK_PORT.md](UNLOCK_PORT.md)。
@@ -73,9 +73,9 @@
 
 | 路径 | 是否进 Git/GitHub | 说明 |
 |---|---|---|
-| `src/`、`mappings/`、`docs/`、`tests/`、`tools/`、`third_party/`、`README.md`、`AGENTS.md` | 是 | 可公开的源码、映射、文档、测试、工具和第三方许可 |
+| `src/`、`mappings/`、`docs/`、`tests/`、`tools/`、`third_party/`、`README.md` | 是 | 可公开的源码、映射、文档、测试、工具和第三方许可 |
 | `build/`、`out/`、`dist/` | 否（已忽略） | 可重建产物、运行日志、截图、临时验证文件 |
-| `research/` | **绝对否** | **私有研究资料**：游戏拆解、dump、分析脚本、特征推导、`targets.json` 源表、`IMPLEMENTATION_STATUS.md` 等。只允许本地保存或**私下分发**，绝不上传 GitHub（包括公开/私有仓库、Gist、Issue、PR、Release 附件） |
+| `research/` 及 AI 指导文件 | **绝对否** | **私有研究资料与本地 AI 指导文件**：游戏拆解、dump、分析脚本、特征推导、`targets.json` 源表，以及 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 等 AI 指导文件。只允许本地保存或**私下分发**，绝不上传 GitHub（包括公开/私有仓库、Gist、Issue、PR、Release 附件） |
 | `*.obj`、`*.pdb`、`*.ilk`、`_report_inspect/` | 否（已忽略） | 本地中间文件/诊断报告 |
 | `D:\Spindle-Mods`（仓库外） | 否 | 只保存可部署 Mod 二进制包（`mods\<id>\`）与第三方 Mod 转换脚本（`scripts\*.ps1`）；源码与构建系统留在主仓库 |
 
@@ -98,7 +98,7 @@ git config core.hooksPath .githooks
 - 不要用 `git add -f research`；不要把 `research/` 的任何文件复制进 `docs/`、`tools/release-template/`、`dist/` 或 issue/PR 文本。
 - 私下分发研究资料时，单独打包 `research/`（或其中子集）走可信私密渠道，不要通过 GitHub 的任何功能分发。
 - 公开维护所需的信息写进 `docs/` 与源码注释；私有 `research/` 仅作为本地辅助，GitHub 上的维护者不应依赖它才能构建/测试/发布。
-- 本文档与 [AGENTS.md](../AGENTS.md) 是公开协作入口；`research/IMPLEMENTATION_STATUS.md` 仅是本地 Agent 记录，可能随后续本地实验更新，不作为公开交付物。
+- 本文档是公开协作入口；面向 AI 的指导文件统一放在本地 `research/` 下并由 `.gitignore` 与提交前钩子隔离，不作为公开交付物。
 
 ## 3. 常用命令
 
@@ -237,7 +237,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\launch-genshin.ps1
    - 对照验证配置开关与热重载；恢复默认配置、关闭 UI/Freecam/游戏。
 8. **文档与发版**：更新本文档第 1 节、`README.md` 状态/表、`RUNBOOK.md`、`UNLOCK_PORT.md` 相关迁移说明、`VERSION.txt` 生成源（[package-release.ps1](../tools/package-release.ps1)）；重新打 zip 并记录大小/SHA-256。**任何情况下不要把 `research/` 或本地 `out/build/dist` 加进提交。**
 
-## 6. 多人 / 多 Agent 协作约定
+## 6. 维护与协作约定
 
 - **写作用域隔离**：Runtime、Adapter、四个 Mod、UI、映射、发布脚本分属不同目录；并行任务尽量不重叠文件。必须修改共享文件（如 `CMakeLists.txt`、`spindle.h`、`README.md`）时先说明预期写入范围，完成后复跑相关回归。
 - **构建/打包独占**：同一时刻只允许一个任务运行 cmake 构建/打包/启动游戏；`dist/` 与 `build/share/` 属于共享输出，改完二进制后再跑 UI schema / 打包。
@@ -258,4 +258,3 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\launch-genshin.ps1
 - [MODDING.md](MODDING.md)：`spindle.mod.json`、生命周期、Mod API、Hook 规则、`spindle.ui.json`
 - [SPINDLE_MAP.md](SPINDLE_MAP.md)：`spindle.map` 格式、生成、查询、校验
 - [UNLOCK_PORT.md](UNLOCK_PORT.md)：unlock 38 个 Hook 的迁移方案、API 审计、汇编/补丁清理记录
-- [AGENTS.md](../AGENTS.md)：交接给 AI Agent 的硬约束与快捷命令

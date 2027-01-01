@@ -47,6 +47,29 @@ function configBool(raw, fallback) {
   return fallback;
 }
 
+const requiredLocales = ['zh-TW', 'en-US', 'ja-JP', 'ko-KR', 'fr-FR', 'de-DE', 'es-ES', 'ru-RU'];
+
+function assertSchemaI18n(schema, label) {
+  assert.ok(schema.i18n && typeof schema.i18n === 'object' && !Array.isArray(schema.i18n), label + ' missing i18n map');
+  const keys = new Set(schema.fields.map((f) => f.key));
+  for (const loc of requiredLocales) {
+    const entry = schema.i18n[loc];
+    assert.ok(entry && typeof entry === 'object', label + ' missing i18n locale ' + loc);
+    assert.ok(typeof entry.title === 'string' && entry.title.trim().length > 0, label + ' ' + loc + ' title');
+    assert.ok(typeof entry.description === 'string' && entry.description.trim().length > 0, label + ' ' + loc + ' description');
+    assert.ok(entry.fields && typeof entry.fields === 'object', label + ' ' + loc + ' fields');
+    for (const key of keys) {
+      const f = entry.fields[key];
+      assert.ok(f && typeof f === 'object', label + ' ' + loc + ' missing field ' + key);
+      assert.ok(typeof f.label === 'string' && f.label.trim().length > 0, label + ' ' + loc + ' label ' + key);
+      assert.ok(typeof f.hint === 'string' && f.hint.trim().length > 0, label + ' ' + loc + ' hint ' + key);
+    }
+    for (const extra of Object.keys(entry.fields)) {
+      assert.ok(keys.has(extra), label + ' ' + loc + ' unknown field ' + extra);
+    }
+  }
+}
+
 for (const mod of mods) {
   const modDir = path.join(modsRoot, mod.dir);
   const manifest = readJson(path.join(modDir, 'spindle.mod.json'));
@@ -54,6 +77,7 @@ for (const mod of mods) {
 
   const schemaPath = path.join(modDir, 'spindle.ui.json');
   const schema = readJson(schemaPath);
+  assertSchemaI18n(schema, mod.id);
   assert.equal(schema.schemaVersion, 1, mod.id + ' schemaVersion');
   assert.equal(schema.configFile, mod.configFile, mod.id + ' configFile');
   assert.ok(typeof schema.title === 'string' && schema.title.length > 0, mod.id + ' title');
@@ -135,6 +159,7 @@ for (const mod of mods) {
 // FSR Bridge host schema (source lives in tools/fsr-bridge-host; config is created at runtime).
 const fsrHostDir = path.join(repo, 'tools', 'fsr-bridge-host');
 const fsrSchema = readJson(path.join(fsrHostDir, 'spindle.ui.json'));
+assertSchemaI18n(fsrSchema, 'fsr_bridge');
 const fsrManifest = readJson(path.join(fsrHostDir, 'spindle.mod.json'));
 assert.equal(fsrManifest.id, 'fsr_bridge', 'fsr_bridge manifest id');
 assert.equal(fsrSchema.schemaVersion, 1, 'fsr_bridge schemaVersion');

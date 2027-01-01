@@ -24,6 +24,7 @@ import {
   pickDirectoryDialog,
 } from '../api';
 import { AgentSelect, type AgentSelectOption } from './AgentSelect';
+import { useI18n } from '../i18n';
 import type {
   AgentApprovalPolicy,
   AgentAutomationLogEntry,
@@ -169,6 +170,7 @@ export function AgentSettingsDialog({
   onConfigSaved,
   onToast,
 }: AgentSettingsDialogProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const tabRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const baselineRef = useRef<string>('');
@@ -452,11 +454,11 @@ export function AgentSettingsDialog({
       <div className="mys-dialog-head">
         <div className="mys-dialog-title-group">
           <SlidersHorizontal size={16} />
-          <h1 id="agent-settings-title">Agent 设置</h1>
+          <h1 id="agent-settings-title">{t('agent.settings')}</h1>
         </div>
         <form method="dialog">
-          <button type="submit" className="btn-ghost" aria-label="关闭弹窗">
-            关闭
+          <button type="submit" className="btn-ghost" aria-label={t('common.close')}>
+            {t('common.close')}
           </button>
         </form>
       </div>

@@ -31,11 +31,11 @@ function Assert-NoPrivateResearch {
     param([string]$Root, [string]$Label)
     $leaks = @(Get-ChildItem -LiteralPath $Root -Recurse -Force | Where-Object {
         $relative = $_.FullName.Substring($Root.Length + 1)
-        $relative -match '(^|[\\/])research([\\/]|$)'
+        ($relative -match '(^|[\\/])research([\\/]|$)') -or ($relative -match '(^|[\\/])(AGENTS|CLAUDE|GEMINI)\.md$|(^|[\\/])\.(cursorrules|windsurfrules|clinerules)$|(^|[\\/])copilot-instructions\.md$')
     })
     if ($leaks.Count -gt 0) {
         $list = ($leaks | ForEach-Object { $_.FullName.Substring($Root.Length + 1) }) -join ', '
-        throw ('private research material must never enter ' + $Label + ': ' + $list)
+        throw ('private research or AI guidance material must never enter ' + $Label + ': ' + $list)
     }
 }
 
@@ -161,11 +161,11 @@ if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force 
 [IO.Compression.ZipFile]::CreateFromDirectory($StageDir, $ZipPath, [IO.Compression.CompressionLevel]::Optimal, $true)
 $zipInspect = [IO.Compression.ZipFile]::OpenRead($ZipPath)
 try {
-    $zipLeaks = @($zipInspect.Entries | Where-Object { $_.FullName -match '(^|[\\/])research([\\/]|$)' })
+    $zipLeaks = @($zipInspect.Entries | Where-Object { ($_.FullName -match '(^|[\\/])research([\\/]|$)') -or ($_.FullName -match '(^|[\\/])(AGENTS|CLAUDE|GEMINI)\.md$|(^|[\\/])\.(cursorrules|windsurfrules|clinerules)$|(^|[\\/])copilot-instructions\.md$') })
     if ($zipLeaks.Count -gt 0) {
         $list = ($zipLeaks | ForEach-Object { $_.FullName }) -join ', '
         Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
-        throw ('private research material must never enter release zip: ' + $list)
+        throw ('private research or AI guidance material must never enter release zip: ' + $list)
     }
 } finally {
     $zipInspect.Dispose()

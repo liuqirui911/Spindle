@@ -9,11 +9,11 @@ tracked=$(git ls-files)
 check_blocked() {
     label="$1"
     names="$2"
-    blocked=$(printf '%s\n' "$names" | grep -E '^(research|out|build|dist)(/|$)|\.(obj|pdb|ilk)$' || true)
+    blocked=$(printf '%s\n' "$names" | grep -E '^(research|out|build|dist|\.cursor|\.claude|\.agent)(/|$)|\.(obj|pdb|ilk)$|(^|/)(AGENTS|CLAUDE|GEMINI)\.md$|(^|/)\.(cursorrules|windsurfrules|clinerules)$|^\.github/copilot-instructions\.md$' || true)
     if [ -n "$blocked" ]; then
-        echo "pre-commit: refusing to commit private/local artifacts ($label):" >&2
+        echo "pre-commit: refusing to commit private/local artifacts or AI guidance files ($label):" >&2
         printf '%s\n' "$blocked" | sed 's/^/  /' >&2
-        echo "research/ may be distributed privately, but must never be committed or uploaded to GitHub." >&2
+        echo "research/ and AI guidance files (e.g. AGENTS.md, CLAUDE.md) must never be committed or uploaded to GitHub." >&2
         echo "Unstage them with: git reset HEAD -- <path>" >&2
         exit 1
     fi

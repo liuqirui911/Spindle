@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { tGlobal, useI18n, type TranslationKey } from '../i18n';
 import type { AgentReasoningEffort } from '../types';
 
 export const REASONING_EFFORT_LEVELS: AgentReasoningEffort[] = [
@@ -20,15 +21,15 @@ export const REASONING_EFFORT_LEVELS: AgentReasoningEffort[] = [
   'xhigh',
 ];
 
-const REASONING_EFFORT_LABELS: Record<AgentReasoningEffort, string> = {
-  low: '低',
-  medium: '中',
-  high: '高',
-  xhigh: '极高',
+const REASONING_EFFORT_KEYS: Record<AgentReasoningEffort, TranslationKey> = {
+  low: 'agent.effortLow',
+  medium: 'agent.effortMedium',
+  high: 'agent.effortHigh',
+  xhigh: 'agent.effortXHigh',
 };
 
 export function reasoningEffortLabel(value: AgentReasoningEffort): string {
-  return REASONING_EFFORT_LABELS[value] ?? REASONING_EFFORT_LABELS.medium;
+  return tGlobal(REASONING_EFFORT_KEYS[value] ?? REASONING_EFFORT_KEYS.medium);
 }
 
 export interface ModelEffortOption {
@@ -76,6 +77,7 @@ export function ModelEffortControl({
   onProviderChange,
   disabled = false,
 }: ModelEffortControlProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<PanelView>('effort');
   const [position, setPosition] = useState<MenuPosition | null>(null);
@@ -89,14 +91,14 @@ export function ModelEffortControl({
 
   const index = Math.max(0, REASONING_EFFORT_LEVELS.indexOf(effort));
   const ratio = index / (REASONING_EFFORT_LEVELS.length - 1);
-  const effortLabel = reasoningEffortLabel(effort);
+  const effortLabel = t(REASONING_EFFORT_KEYS[effort] ?? REASONING_EFFORT_KEYS.medium);
   const selectedModel = options.find((option) => option.value === providerId) ?? null;
-  const modelName = selectedModel?.detail || selectedModel?.label || '未配置模型';
+  const modelName = selectedModel?.detail || selectedModel?.label || t('agent.effortUnconfigured');
   const modelLine = selectedModel
     ? selectedModel.detail
       ? `${selectedModel.label} · ${selectedModel.detail}`
       : selectedModel.label
-    : '未配置模型';
+    : t('agent.effortUnconfigured');
 
   const close = useCallback((refocus = false) => {
     setOpen(false);
@@ -264,11 +266,11 @@ export function ModelEffortControl({
         type="button"
         className={`agent-um-trigger${open ? ' is-open' : ''}`}
         disabled={disabled}
-        aria-label={`模型 ${modelName}，思考强度 ${effortLabel}`}
+        aria-label={`${modelName} · ${effortLabel}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        title="切换模型与思考强度"
+        title={t('agent.effortMenuTitle')}
         onClick={() => {
           if (disabled) return;
           if (open) {
@@ -294,7 +296,7 @@ export function ModelEffortControl({
               ref={menuRef}
               id={menuId}
               role="dialog"
-              aria-label="模型与思考强度"
+              aria-label={t('agent.effortMenuTitle')}
               className={`agent-um-menu is-${position.mode}`}
               style={menuStyle}
               onKeyDown={handleMenuKeyDown}
@@ -307,8 +309,8 @@ export function ModelEffortControl({
                       <button
                         type="button"
                         className="agent-um-reset"
-                        title="重置思考强度为 中"
-                        aria-label="重置思考强度为 中"
+                        title={t('common.resetDefault')}
+                        aria-label={t('common.resetDefault')}
                         onClick={() => {
                           commit(1);
                           rangeRef.current?.focus();
@@ -322,7 +324,7 @@ export function ModelEffortControl({
                     ref={modelRowRef}
                     type="button"
                     className="agent-um-model"
-                    title="切换模型"
+                    title={t('agent.effortSwitchModel')}
                     onClick={() => {
                       focusTargetRef.current = 'range';
                       setView('models');
@@ -341,8 +343,8 @@ export function ModelEffortControl({
                       step={1}
                       value={index}
                       style={rangeStyle}
-                      aria-label="思考强度"
-                      aria-valuetext={`${effortLabel}，第 ${index + 1} 档，共 4 档`}
+                      aria-label={t('agent.effortMenuTitle')}
+                      aria-valuetext={`${effortLabel} (${index + 1}/4)`}
                       onChange={(event) => commit(Number(event.target.value))}
                     />
                   </div>
@@ -355,7 +357,7 @@ export function ModelEffortControl({
                           left: `${(levelIndex / (REASONING_EFFORT_LEVELS.length - 1)) * 100}%`,
                         }}
                       >
-                        {REASONING_EFFORT_LABELS[level]}
+                        {t(REASONING_EFFORT_KEYS[level])}
                       </span>
                     ))}
                   </div>
@@ -366,18 +368,18 @@ export function ModelEffortControl({
                     <button
                       type="button"
                       className="agent-um-back"
-                      title="返回思考强度"
-                      aria-label="返回思考强度"
+                      title={t('agent.effortBack')}
+                      aria-label={t('agent.effortBack')}
                       onClick={() => {
                         focusTargetRef.current = 'model';
                         setView('effort');
                       }}
                     >
                       <ChevronLeft size={12} aria-hidden="true" />
-                      <span>模型</span>
+                      <span>{t('agent.effortBack')}</span>
                     </button>
                   </div>
-                  <div className="agent-um-options" role="listbox" aria-label="选择模型">
+                  <div className="agent-um-options" role="listbox" aria-label={t('agent.effortSwitchModel')}>
                     {options.map((option) => {
                       const active = option.value === providerId;
                       return (

@@ -33,6 +33,7 @@ export interface LauncherPrefs {
   downloadDir: string | null;
   downloadLang: 'zh-cn' | 'en-us' | 'ja-jp' | 'ko-kr' | string;
   downloadConcurrency: number;
+  language: string;
 }
 
 export interface BingMeta {
@@ -96,6 +97,17 @@ export interface ModUiField {
   holdMode?: boolean | null;
 }
 
+export interface ModUiFieldLocaleOverride {
+  label?: string | null;
+  hint?: string | null;
+}
+
+export interface ModUiLocaleOverride {
+  title?: string | null;
+  description?: string | null;
+  fields?: Record<string, ModUiFieldLocaleOverride>;
+}
+
 export interface ModUiSchema {
   schemaVersion: number;
   order: number;
@@ -104,6 +116,7 @@ export interface ModUiSchema {
   configFile: string;
   scroll?: boolean | null;
   fields: ModUiField[];
+  i18n?: Record<string, ModUiLocaleOverride>;
 }
 
 export interface ModRecord {
@@ -128,6 +141,7 @@ export interface LoaderUiConfig {
   toggle: string;
   scale: number;
   hideUid: boolean;
+  language: string;
 }
 
 export interface MappingVersionInfo {

@@ -82,8 +82,18 @@ fn load_workspace() -> WorkspaceSnapshot {
 }
 
 #[tauri::command]
-fn update_prefs(new_prefs: LauncherPrefs) -> Result<WorkspaceSnapshot, String> {
+fn update_prefs(mut new_prefs: LauncherPrefs) -> Result<WorkspaceSnapshot, String> {
+    let prev = prefs::load_prefs();
+    new_prefs.language = config_io::normalize_language_setting(&new_prefs.language);
     prefs::save_prefs(&new_prefs)?;
+    if new_prefs.language != prev.language {
+        if let (Some(root), _) = discovery::resolve_runtime_root(&new_prefs) {
+            let cfg_path = root.join("config").join("loader_ui.txt");
+            let mut updates = BTreeMap::new();
+            updates.insert("language".to_string(), new_prefs.language.clone());
+            let _ = config_io::write_kv_file_atomic(&cfg_path, &updates);
+        }
+    }
     Ok(build_snapshot(new_prefs))
 }
 
@@ -148,8 +158,9 @@ fn save_loader_config(
     toggle: String,
     scale: i32,
     hide_uid: bool,
+    language: Option<String>,
 ) -> Result<WorkspaceSnapshot, String> {
-    let p = prefs::load_prefs();
+    let mut p = prefs::load_prefs();
     let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
         return Err("未找到 Runtime 根目录".to_string());
     };
@@ -161,6 +172,12 @@ fn save_loader_config(
         "hide_uid".to_string(),
         if hide_uid { "1" } else { "0" }.to_string(),
     );
+    if let Some(lang) = language {
+        let norm = config_io::normalize_language_setting(&lang);
+        updates.insert("language".to_string(), norm.clone());
+        p.language = norm;
+        let _ = prefs::save_prefs(&p);
+    }
     config_io::write_kv_file_atomic(&cfg_path, &updates)?;
     Ok(build_snapshot(p))
 }

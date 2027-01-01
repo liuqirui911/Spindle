@@ -198,6 +198,7 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
     toggle: 'PAUSE',
     scale: 85,
     hideUid: false,
+    language: 'auto',
   },
   preflight: [
     { id: 'runtime_root', label: 'Runtime 根目录', status: 'ok', detail: '已定位可执行组件目录', path: 'D:\\Spindle\\dist' },
@@ -269,6 +270,7 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
     downloadDir: 'D:\\Genshin Impact',
     downloadLang: 'zh-cn',
     downloadConcurrency: 64,
+    language: 'auto',
   },
 };
 
@@ -312,15 +314,28 @@ export async function saveLoaderConfig(
   toggle: string,
   scale: number,
   hideUid: boolean,
+  language?: string,
 ): Promise<WorkspaceSnapshot> {
   if (!isTauriEnv()) {
     previewState = {
       ...previewState,
-      loaderUi: { ...previewState.loaderUi, toggle, scale, hideUid },
+      loaderUi: {
+        ...previewState.loaderUi,
+        toggle,
+        scale,
+        hideUid,
+        ...(language !== undefined ? { language } : {}),
+      },
+      prefs: language !== undefined ? { ...previewState.prefs, language } : previewState.prefs,
     };
     return structuredClone(previewState);
   }
-  return invoke<WorkspaceSnapshot>('save_loader_config', { toggle, scale, hideUid });
+  return invoke<WorkspaceSnapshot>('save_loader_config', {
+    toggle,
+    scale,
+    hideUid,
+    language: language ?? null,
+  });
 }
 
 export async function launchGame(injectOverride?: boolean): Promise<void> {

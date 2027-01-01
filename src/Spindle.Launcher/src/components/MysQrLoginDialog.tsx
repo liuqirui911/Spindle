@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QrCode, RefreshCw, ShieldCheck } from 'lucide-react';
 import { mysCreateQrLogin, mysPollQrLogin } from '../api';
+import { useI18n } from '../i18n';
 import type { MysQrStartResponse, MysWorkspaceState } from '../types';
 
 interface MysQrLoginDialogProps {
@@ -16,6 +17,7 @@ export function MysQrLoginDialog({
   onClose,
   onConfirmed,
 }: MysQrLoginDialogProps) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const [qr, setQr] = useState<MysQrStartResponse | null>(null);
   const [qrStatus, setQrStatus] = useState<
@@ -132,15 +134,15 @@ export function MysQrLoginDialog({
 
   const statusText =
     qrStatus === 'loading'
-      ? '正在生成二维码…'
+      ? t('mys.qrLoading')
       : qrStatus === 'created'
-        ? '请使用手机米游社 App 扫码'
+        ? t('mys.qrCreated')
         : qrStatus === 'scanned'
-          ? '已扫码，请在手机端确认登录'
+          ? t('mys.qrScanned')
           : qrStatus === 'expired'
-            ? '二维码已过期，请点击刷新'
+            ? t('mys.qrExpired')
             : qrStatus === 'error'
-              ? qrError || '扫码状态获取失败'
+              ? qrError || t('mys.qrError')
               : '';
 
   return (
@@ -162,8 +164,8 @@ export function MysQrLoginDialog({
           <h1 id="mys-qr-dialog-title">{title}</h1>
         </div>
         <form method="dialog">
-          <button type="submit" className="btn-ghost" aria-label="关闭弹窗">
-            关闭
+          <button type="submit" className="btn-ghost" aria-label={t('launch.closeLabel')}>
+            {t('common.close')}
           </button>
         </form>
       </div>
@@ -173,13 +175,13 @@ export function MysQrLoginDialog({
           {qr?.qrSvgDataUrl ? (
             <img
               src={qr.qrSvgDataUrl}
-              alt="米游社扫码登录二维码"
+              alt={t('mys.qrAlt')}
               width={200}
               height={200}
             />
           ) : (
             <div className="mys-qr-placeholder">
-              {qrStatus === 'loading' ? '生成中…' : '暂无二维码'}
+              {qrStatus === 'loading' ? t('common.loading') : t('mys.qrPlaceholder')}
             </div>
           )}
         </div>
@@ -196,7 +198,7 @@ export function MysQrLoginDialog({
         </div>
         <div className="mys-qr-hint">
           <ShieldCheck size={13} />
-          <span>若扫入已有账号会自动更新凭证，全部经 Windows DPAPI 加密保存</span>
+          <span>{t('mys.qrHint')}</span>
         </div>
         <div className="mys-dialog-actions center">
           <button
@@ -206,7 +208,7 @@ export function MysQrLoginDialog({
             onClick={() => void startQrSession()}
           >
             <RefreshCw size={13} />
-            <span>刷新二维码</span>
+            <span>{t('mys.qrRefresh')}</span>
           </button>
         </div>
       </div>

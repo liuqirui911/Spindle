@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
+import { tGlobal } from '../i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -28,11 +29,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="fatal-card">
             <div className="fatal-title">
               <AlertTriangle size={16} />
-              <span>界面渲染出错</span>
+              <span>{tGlobal('error.boundaryTitle')}</span>
             </div>
-            <p className="fatal-hint">
-              页面没有退出，错误信息留在下面。重新加载界面即可使用最新模块恢复。
-            </p>
+            <p className="fatal-hint">{tGlobal('error.boundaryHint')}</p>
             <pre className="fatal-detail">{message}</pre>
             <div className="fatal-actions">
               <button
@@ -41,14 +40,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 onClick={() => window.location.reload()}
               >
                 <RotateCw size={13} />
-                <span>重新加载界面</span>
+                <span>{tGlobal('error.reload')}</span>
               </button>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => this.setState({ error: null })}
               >
-                重试渲染
+                {tGlobal('error.retryRender')}
               </button>
             </div>
           </div>

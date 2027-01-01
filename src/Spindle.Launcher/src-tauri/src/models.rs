@@ -49,6 +49,10 @@ fn default_download_concurrency() -> usize {
     64
 }
 
+fn default_language() -> String {
+    "auto".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherPrefs {
@@ -102,6 +106,8 @@ pub struct LauncherPrefs {
     pub download_lang: String,
     #[serde(default = "default_download_concurrency")]
     pub download_concurrency: usize,
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 impl Default for LauncherPrefs {
@@ -132,6 +138,7 @@ impl Default for LauncherPrefs {
             download_dir: None,
             download_lang: default_download_lang(),
             download_concurrency: default_download_concurrency(),
+            language: default_language(),
         }
     }
 }
@@ -158,6 +165,26 @@ pub struct ModUiField {
     pub hold_mode: Option<bool>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUiFieldLocaleOverride {
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default)]
+    pub hint: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModUiLocaleOverride {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub fields: BTreeMap<String, ModUiFieldLocaleOverride>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModUiSchema {
@@ -172,6 +199,8 @@ pub struct ModUiSchema {
     pub scroll: Option<bool>,
     #[serde(default)]
     pub fields: Vec<ModUiField>,
+    #[serde(default)]
+    pub i18n: BTreeMap<String, ModUiLocaleOverride>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -200,6 +229,8 @@ pub struct LoaderUiConfig {
     pub toggle: String,
     pub scale: i32,
     pub hide_uid: bool,
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

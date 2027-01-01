@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { gachaQueryRecords } from '../api';
+import { useI18n } from '../i18n';
 import type {
   GachaPoolStats,
   GachaRecordsPage,
@@ -86,6 +87,7 @@ export function GachaView({
   onImportUigf,
   onExportUigf,
 }: GachaViewProps) {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<string>('301');
   const [rankFilter, setRankFilter] = useState<string>('all');
   const [searchInput, setSearchInput] = useState<string>('');
@@ -188,10 +190,10 @@ export function GachaView({
   const totalPages = records ? Math.max(1, Math.ceil(records.total / records.pageSize)) : 1;
 
   return (
-    <section className="curtain-page" aria-label="祈愿记录">
+    <section className="curtain-page" aria-label={t('gacha.label')}>
       <div className="page-header gacha-header">
         <div className="page-title-group">
-          <h1 className="page-title">祈愿记录</h1>
+          <h1 className="page-title">{t('gacha.title')}</h1>
           {profiles.length > 0 ? (
             <select
               className="gacha-uid-select mono"
@@ -219,7 +221,7 @@ export function GachaView({
             onClick={() => onSync('miyoushe', undefined, fullRefresh)}
           >
             <RefreshCw size={13} />
-            <span>米游社同步</span>
+            <span>{t('gacha.sync')}</span>
           </button>
           <button
             type="button"
@@ -285,7 +287,7 @@ export function GachaView({
             <div className="gacha-io-btns">
               <button type="button" className="btn-secondary" disabled={syncing} onClick={onImportUigf}>
                 <Upload size={13} />
-                <span>导入 UIGF</span>
+                <span>{t('gacha.import')}</span>
               </button>
               <button
                 type="button"
@@ -294,7 +296,7 @@ export function GachaView({
                 onClick={onExportUigf}
               >
                 <Download size={13} />
-                <span>导出 UIGF v4.0</span>
+                <span>{t('gacha.export')}</span>
               </button>
               {activeUid ? (
                 confirmDelete ? (
@@ -354,10 +356,8 @@ export function GachaView({
         <div className="mys-empty-wrap">
           <div className="card mys-empty-card gacha-empty-card">
             <Sparkles size={32} className="mys-empty-icon" />
-            <h2>尚未保存祈愿记录</h2>
-            <p>
-              支持三种方式获取近 6 个月祈愿历史，并可导入/导出标准 UIGF JSON 长期归档。所有记录仅保存在本机，不保存 authkey。
-            </p>
+            <h2>{t('gacha.title')}</h2>
+            <p>{t('gacha.noData')}</p>
             <div className="gacha-empty-actions">
               <button
                 type="button"
@@ -397,7 +397,7 @@ export function GachaView({
           {/* 4-card KPI strip */}
           <div className="gacha-kpi-grid">
             <div className="card gacha-kpi-card">
-              <div className="mys-stat-label">总抽数 · 折合原石</div>
+              <div className="mys-stat-label">{t('gacha.totalPulls')} · {t('gacha.primogems')}</div>
               <div className="mys-stat-value tabular">
                 {state?.overall.totalPulls.toLocaleString()} 抽
               </div>

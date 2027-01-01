@@ -41,5 +41,87 @@
       "default": false,
       "hint": "跳过五星角色霸屏动画的 EventCamera 特写镜头 · 也会跳过部分剧情/首领强制镜头"
     }
-  ]
+  ],
+  "i18n": {
+    "zh-TW": {
+      "title": "幀率 · 視野 · 大招",
+      "description": "調整目標幀率、視野角度（FOV）與大招動畫鏡頭，寫入 fps_unlock.txt 並熱重載。",
+      "fields": {
+        "target": { "label": "目標幀率", "hint": "遊戲幀率上限 · 30–360 FPS" },
+        "fov": { "label": "視野角度", "hint": "垂直視野角度（FOV）· 20–120° · 預設 45°" },
+        "fov_limit_check": { "label": "廣角特殊視角修復", "hint": "瞄準/特殊鏡頭 FOV ≤ 30° 時不套用自訂 FOV" },
+        "disable_burst_anim": { "label": "取消大招動畫", "hint": "略過五星角色大招的 EventCamera 特寫鏡頭 · 也會略過部分劇情/首領強制鏡頭" }
+      }
+    },
+    "en-US": {
+      "title": "FPS · FOV · Burst",
+      "description": "Adjust target frame rate, field of view (FOV), and burst camera; writes fps_unlock.txt with hot reload.",
+      "fields": {
+        "target": { "label": "Target FPS", "hint": "Game frame rate limit · 30–360 FPS" },
+        "fov": { "label": "Field of View", "hint": "Vertical FOV · 20–120° · default 45°" },
+        "fov_limit_check": { "label": "Special View FOV Guard", "hint": "Skip custom FOV when aiming/special camera FOV ≤ 30°" },
+        "disable_burst_anim": { "label": "Skip Burst Camera", "hint": "Skip 5-star burst EventCamera close-ups · also skips some story/boss cameras" }
+      }
+    },
+    "ja-JP": {
+      "title": "FPS · 視野角 · 爆発演出",
+      "description": "目標フレームレート、視野角（FOV）、元素爆発カメラを調整し、fps_unlock.txt に保存して即時反映します。",
+      "fields": {
+        "target": { "label": "目標フレームレート", "hint": "ゲーム内 FPS 上限 · 30–360 FPS" },
+        "fov": { "label": "視野角 (FOV)", "hint": "垂直視野角 · 20–120° · 既定値 45°" },
+        "fov_limit_check": { "label": "特殊視点 FOV 保護", "hint": "照準や特殊カメラの FOV ≤ 30° ではカスタム値を適用しない" },
+        "disable_burst_anim": { "label": "元素爆発カメラをスキップ", "hint": "星5爆発の EventCamera 演出をスキップ · 一部のストーリー/ボス演出も対象" }
+      }
+    },
+    "ko-KR": {
+      "title": "FPS · 시야각 · 궁극기",
+      "description": "목표 프레임레이트, 시야각(FOV), 원소폭발 카메라를 조절해 fps_unlock.txt에 저장하고 즉시 반영합니다.",
+      "fields": {
+        "target": { "label": "목표 프레임레이트", "hint": "게임 FPS 상한 · 30–360 FPS" },
+        "fov": { "label": "시야각 (FOV)", "hint": "수직 시야각 · 20–120° · 기본값 45°" },
+        "fov_limit_check": { "label": "특수 시점 FOV 보호", "hint": "조준/특수 카메라 FOV ≤ 30°일 때 사용자 정의 FOV 미적용" },
+        "disable_burst_anim": { "label": "원소폭발 연출 건너뛰기", "hint": "5성 폭발 EventCamera 클로즈업 생략 · 일부 스토리/보스 연출도 생략됨" }
+      }
+    },
+    "fr-FR": {
+      "title": "FPS · FOV · Déchaînement",
+      "description": "Réglez la fréquence d'images, le champ de vision (FOV) et la caméra d'éclat dans fps_unlock.txt avec rechargement à chaud.",
+      "fields": {
+        "target": { "label": "FPS cible", "hint": "Limite de fréquence d'images · 30–360 FPS" },
+        "fov": { "label": "Champ de vision", "hint": "FOV vertical · 20–120° · 45° par défaut" },
+        "fov_limit_check": { "label": "Protection FOV spécial", "hint": "Ignore le FOV personnalisé lorsque la visée/caméra spéciale ≤ 30°" },
+        "disable_burst_anim": { "label": "Ignorer caméra de déchaînement", "hint": "Passe les gros plans EventCamera 5 étoiles · affecte aussi certaines cinématiques" }
+      }
+    },
+    "de-DE": {
+      "title": "FPS · FOV · Spezialfähigkeit",
+      "description": "Ziel-FPS, Sichtfeld (FOV) und Burst-Kamera anpassen; wird in fps_unlock.txt mit Hot-Reload gespeichert.",
+      "fields": {
+        "target": { "label": "Ziel-FPS", "hint": "Bildratenbegrenzung · 30–360 FPS" },
+        "fov": { "label": "Sichtfeld (FOV)", "hint": "Vertikales FOV · 20–120° · Standard 45°" },
+        "fov_limit_check": { "label": "Spezialansicht-FOV-Schutz", "hint": "Kein benutzerdefiniertes FOV bei Ziel-/Spezialkameras ≤ 30°" },
+        "disable_burst_anim": { "label": "Burst-Kamera überspringen", "hint": "Überspringt 5-Sterne-EventCamera-Nahaufnahmen · betrifft auch manche Boss-/Story-Kameras" }
+      }
+    },
+    "es-ES": {
+      "title": "FPS · FOV · Definitiva",
+      "description": "Ajusta los FPS objetivo, el campo de visión (FOV) y la cámara de definitiva en fps_unlock.txt con recarga en caliente.",
+      "fields": {
+        "target": { "label": "FPS objetivo", "hint": "Límite de fotogramas · 30–360 FPS" },
+        "fov": { "label": "Campo de visión", "hint": "FOV vertical · 20–120° · 45° por defecto" },
+        "fov_limit_check": { "label": "Protección de FOV especial", "hint": "No aplicar FOV personalizado al apuntar o en cámaras ≤ 30°" },
+        "disable_burst_anim": { "label": "Omitir cámara de definitiva", "hint": "Omite primeros planos EventCamera de 5 estrellas · afecta a algunas escenas" }
+      }
+    },
+    "ru-RU": {
+      "title": "FPS · FOV · Взрыв стихии",
+      "description": "Настройка целевого FPS, поля зрения (FOV) и камеры взрыва стихии; сохраняется в fps_unlock.txt с горячей перезагрузкой.",
+      "fields": {
+        "target": { "label": "Целевой FPS", "hint": "Ограничение кадров · 30–360 FPS" },
+        "fov": { "label": "Поле зрения (FOV)", "hint": "Вертикальный FOV · 20–120° · по умолчанию 45°" },
+        "fov_limit_check": { "label": "Защита особого FOV", "hint": "Не применять свой FOV при прицеливании/особых камерах ≤ 30°" },
+        "disable_burst_anim": { "label": "Пропуск камеры ульты", "hint": "Пропускает крупные планы EventCamera 5★ · также затрагивает часть сюжетных сцен" }
+      }
+    }
+  }
 }

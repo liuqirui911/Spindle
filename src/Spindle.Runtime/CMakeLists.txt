@@ -62,6 +62,7 @@ endif()
 
 add_library(SpindleRuntime SHARED
   core/dllmain.cpp
+  core/overlay_i18n.cpp
   core/overlay_ui.cpp
   core/runtime.cpp
   core/symbol_map.cpp

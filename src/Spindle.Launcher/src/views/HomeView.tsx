@@ -12,6 +12,7 @@ import {
   Syringe,
 } from 'lucide-react';
 import { BackgroundPopover } from '../components/BackgroundPopover';
+import { useI18n } from '../i18n';
 import type {
   BingBackgroundState,
   DownloadProgressEvent,
@@ -106,6 +107,7 @@ export function HomeView({
   onLaunch,
   onNavigate,
 }: HomeViewProps) {
+  const { t } = useI18n();
   const [infoTab, setInfoTab] = useState<'overview' | 'logs'>('overview');
   const [newsTab, setNewsTab] = useState<MiyousheNewsCategory>('activity');
   const [wpOpen, setWpOpen] = useState(false);
@@ -149,14 +151,14 @@ export function HomeView({
   };
 
   return (
-    <section className="home-view" aria-label="主页">
+    <section className="home-view" aria-label={t('home.label')}>
       <div className="home-rail-wrap" ref={wpWrapRef}>
         <div className="home-vertical-rail">
           <button
             type="button"
             className="rail-tool-btn"
-            title="切换壁纸"
-            aria-label="切换壁纸"
+            title={t('home.switchWallpaper')}
+            aria-label={t('home.switchWallpaper')}
             onClick={(e) => {
               e.stopPropagation();
               setWpOpen((v) => !v);
@@ -167,8 +169,8 @@ export function HomeView({
           <button
             type="button"
             className={`rail-tool-btn${injectEnabled ? ' active-accent' : ''}`}
-            title={injectEnabled ? '当前：启动并注入（点击切换启动游戏）' : '当前：启动游戏（点击启用注入）'}
-            aria-label="切换注入模式"
+            title={injectEnabled ? t('home.toggleInjectTitleOn') : t('home.toggleInjectTitleOff')}
+            aria-label={t('home.toggleInjectLabel')}
             onClick={onToggleInject}
           >
             <Syringe size={16} />
@@ -176,8 +178,8 @@ export function HomeView({
           <button
             type="button"
             className="rail-tool-btn"
-            title="刷新本地状态"
-            aria-label="刷新本地状态"
+            title={t('home.refreshState')}
+            aria-label={t('home.refreshState')}
             onClick={onRefresh}
           >
             <RefreshCw size={15} />
@@ -185,8 +187,8 @@ export function HomeView({
           <button
             type="button"
             className="rail-tool-btn"
-            title="打开日志目录"
-            aria-label="打开日志目录"
+            title={t('home.openLogsDir')}
+            aria-label={t('home.openLogsDir')}
             onClick={onOpenLogsDir}
           >
             <FolderOpen size={15} />
@@ -225,7 +227,7 @@ export function HomeView({
       <div className="home-bottom-row">
         <div className="home-left-stack">
           <div className="home-info-card">
-            <div className="card-tabs" role="tablist" aria-label="信息概览">
+            <div className="card-tabs" role="tablist" aria-label={t('home.infoLabel')}>
               <div className="card-tabs-left">
                 <button
                   type="button"
@@ -234,7 +236,7 @@ export function HomeView({
                   className={`card-tab${infoTab === 'overview' ? ' active' : ''}`}
                   onClick={() => setInfoTab('overview')}
                 >
-                  概览
+                  {t('home.tabOverview')}
                 </button>
                 <button
                   type="button"
@@ -243,7 +245,7 @@ export function HomeView({
                   className={`card-tab${infoTab === 'logs' ? ' active' : ''}`}
                   onClick={() => setInfoTab('logs')}
                 >
-                  最近日志
+                  {t('home.tabLogs')}
                 </button>
               </div>
             </div>
@@ -251,41 +253,51 @@ export function HomeView({
               {infoTab === 'overview' ? (
                 <div className="overview-grid">
                   <div className="overview-row">
-                    <span className="overview-key">目标游戏</span>
+                    <span className="overview-key">{t('home.targetGame')}</span>
                     <button
                       type="button"
                       className="overview-val link-btn"
-                      title={snapshot.gameExe ?? '点击选择 YuanShen.exe'}
+                      title={snapshot.gameExe ?? t('home.menuPickGame')}
                       onClick={onPickGameExe}
                     >
                       {snapshot.gameExe
-                        ? `原神 PC · ${snapshot.activeMappingVersion ?? '未知版本'}`
-                        : '未定位 · 点击选择'}
+                        ? `PC · ${snapshot.activeMappingVersion ?? t('common.unknown')}`
+                        : t('common.notDetected')}
                     </button>
                   </div>
                   <div className="overview-row">
-                    <span className="overview-key">核心映射</span>
+                    <span className="overview-key">{t('home.coreMapping')}</span>
                     <span className="overview-val mono">
                       {activeMapping
-                        ? `${activeMapping.targetCount} 目标 / ${activeMapping.prologueCount} 校验`
-                        : '缺失 core.json'}
+                        ? t('home.mappingMeta', {
+                            targets: activeMapping.targetCount,
+                            prologues: activeMapping.prologueCount,
+                          })
+                        : t('common.none')}
                     </span>
                   </div>
                   <div className="overview-row">
-                    <span className="overview-key">当前配置</span>
+                    <span className="overview-key">{t('home.currentConfig')}</span>
                     <span className="overview-val mono">
                       {fpsTarget} FPS · FOV {fovValue}° · {snapshot.loaderUi.toggle}
-                      {snapshot.loaderUi.hideUid ? ' · 隐藏UID' : ''}
+                      {snapshot.loaderUi.hideUid ? ` · ${t('home.hideUidTag')}` : ''}
                     </span>
                   </div>
                   <div className="overview-row">
-                    <span className="overview-key">上次注入</span>
+                    <span className="overview-key">{t('home.lastInject')}</span>
                     <span className="overview-val">
                       {snapshot.lastResult
                         ? snapshot.lastResult.ok
-                          ? `成功 · PID ${snapshot.lastResult.pid} · ${snapshot.lastResult.loadedMods} 模组`
-                          : `失败 · 错误码 ${snapshot.lastResult.runtimeStatusCode ?? snapshot.lastResult.statusCode}`
-                        : '暂无记录'}
+                          ? t('home.lastInjectOk', {
+                              pid: snapshot.lastResult.pid,
+                              mods: snapshot.lastResult.loadedMods,
+                            })
+                          : t('home.lastInjectFail', {
+                              code:
+                                snapshot.lastResult.runtimeStatusCode ??
+                                snapshot.lastResult.statusCode,
+                            })
+                        : t('diag.noRecords')}
                     </span>
                   </div>
                 </div>
@@ -307,7 +319,7 @@ export function HomeView({
                         );
                       })
                     ) : (
-                      <div className="log-mini-line">暂无运行日志</div>
+                      <div className="log-mini-line">{t('home.noLogs')}</div>
                     )}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
@@ -316,7 +328,7 @@ export function HomeView({
                       className="btn-ghost"
                       onClick={() => onNavigate('diagnostics', 'logs')}
                     >
-                      查看完整日志
+                      {t('launch.viewLogs')}
                     </button>
                   </div>
                 </div>
@@ -325,7 +337,7 @@ export function HomeView({
           </div>
 
           <div className="home-info-card home-news-card">
-            <div className="card-tabs" role="tablist" aria-label="米游社官方资讯">
+            <div className="card-tabs" role="tablist" aria-label={t('home.newsInfo')}>
               <div className="card-tabs-left">
                 <button
                   type="button"
@@ -334,7 +346,7 @@ export function HomeView({
                   className={`card-tab${newsTab === 'activity' ? ' active' : ''}`}
                   onClick={() => setNewsTab('activity')}
                 >
-                  活动
+                  {t('home.newsActivity')}
                 </button>
                 <button
                   type="button"
@@ -343,7 +355,7 @@ export function HomeView({
                   className={`card-tab${newsTab === 'announce' ? ' active' : ''}`}
                   onClick={() => setNewsTab('announce')}
                 >
-                  公告
+                  {t('home.newsAnnounce')}
                 </button>
                 <button
                   type="button"
@@ -352,15 +364,15 @@ export function HomeView({
                   className={`card-tab${newsTab === 'info' ? ' active' : ''}`}
                   onClick={() => setNewsTab('info')}
                 >
-                  资讯
+                  {t('home.newsInfo')}
                 </button>
               </div>
               <div className="card-tabs-actions">
                 <button
                   type="button"
                   className="card-tab-icon"
-                  title="刷新米游社资讯"
-                  aria-label="刷新米游社资讯"
+                  title={t('common.refresh')}
+                  aria-label={t('common.refresh')}
                   disabled={newsLoading}
                   onClick={onRefreshNews}
                 >
@@ -369,8 +381,8 @@ export function HomeView({
                 <button
                   type="button"
                   className="card-tab-icon"
-                  title="打开米游社原神官方主页"
-                  aria-label="打开米游社原神官方主页"
+                  title={t('common.open')}
+                  aria-label={t('common.open')}
                   onClick={() =>
                     onOpenExternalUrl(newsFeed?.sourceUrl ?? 'https://www.miyoushe.com/ys/home/28')
                   }
@@ -395,10 +407,10 @@ export function HomeView({
                   return (
                     <div className="news-empty">
                       <span className="news-empty-text" title={newsError}>
-                        暂时无法拉取米游社资讯
+                        {t('home.newsEmpty')}
                       </span>
                       <button type="button" className="btn-ghost" onClick={onRefreshNews}>
-                        重试
+                        {t('common.retry')}
                       </button>
                     </div>
                   );
@@ -406,7 +418,7 @@ export function HomeView({
                 if (items.length === 0) {
                   return (
                     <div className="news-empty">
-                      <span className="news-empty-text">暂无条目</span>
+                      <span className="news-empty-text">{t('home.newsEmpty')}</span>
                     </div>
                   );
                 }
@@ -436,9 +448,12 @@ export function HomeView({
             <div className="summary-strip-left">
               <SlidersHorizontal size={15} color="#9893a2" />
               <div>
-                <div className="summary-strip-title">随包模组</div>
+                <div className="summary-strip-title">{t('home.bundledMods')}</div>
                 <div className="summary-strip-value tabular">
-                  {snapshot.mods.length} 个已就绪 · {configurableCount} 个可配置
+                  {t('home.bundledSummary', {
+                    total: snapshot.mods.length,
+                    configurable: configurableCount,
+                  })}
                 </div>
               </div>
             </div>
@@ -447,7 +462,7 @@ export function HomeView({
               className="btn-secondary"
               onClick={() => onNavigate('mods', 'config')}
             >
-              配置
+              {t('home.configure')}
             </button>
           </div>
 
@@ -455,8 +470,8 @@ export function HomeView({
             <button
               type="button"
               className={`icon-action-btn${downloadProgress?.active ? ' downloading' : ''}`}
-              title={downloadProgress?.active ? '查看下载进度' : '下载与校验游戏'}
-              aria-label={downloadProgress?.active ? '查看下载进度' : '下载与校验游戏'}
+              title={t('home.menuDownload')}
+              aria-label={t('home.menuDownload')}
               onClick={onOpenDownload}
             >
               <Download size={17} />
@@ -487,13 +502,13 @@ export function HomeView({
                 onClick={() => onLaunch(injectEnabled)}
               >
                 <Play size={13} fill="currentColor" />
-                <span>{injectEnabled ? '启动并注入' : '启动游戏'}</span>
+                <span>{injectEnabled ? t('home.launchInject') : t('home.launchGame')}</span>
               </button>
               <div className="launch-divider" />
               <button
                 type="button"
                 className="launch-chevron"
-                aria-label="更多启动选项"
+                aria-label={t('home.moreActions')}
                 onClick={openLaunchMenu}
               >
                 <ChevronDown size={14} />
@@ -509,7 +524,7 @@ export function HomeView({
           style={{ left: menuPos.x, top: menuPos.y }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="context-menu-header">启动选项</div>
+          <div className="context-menu-header">{t('home.moreActions')}</div>
           <button
             type="button"
             className={`context-menu-item${injectEnabled ? ' selected' : ''}`}
@@ -519,7 +534,7 @@ export function HomeView({
               onLaunch(true);
             }}
           >
-            <span>启动并注入</span>
+            <span>{t('home.launchInject')}</span>
             {injectEnabled ? <Check size={13} /> : null}
           </button>
           <button
@@ -531,7 +546,7 @@ export function HomeView({
               onLaunch(false);
             }}
           >
-            <span>启动游戏</span>
+            <span>{t('home.launchGame')}</span>
             {!injectEnabled ? <Check size={13} /> : null}
           </button>
           <div className="nav-divider" />
@@ -543,7 +558,7 @@ export function HomeView({
               onPickGameExe();
             }}
           >
-            <span>选择 YuanShen.exe…</span>
+            <span>{t('home.menuPickGame')}</span>
           </button>
           <button
             type="button"
@@ -554,7 +569,7 @@ export function HomeView({
               onScanGameExe();
             }}
           >
-            <span>{gameScanning ? '正在查找 YuanShen.exe…' : '全盘查找 YuanShen.exe'}</span>
+            <span>{gameScanning ? t('home.menuScanning') : t('home.menuScanGame')}</span>
           </button>
           <button
             type="button"
@@ -565,7 +580,7 @@ export function HomeView({
               onOpenGameDir();
             }}
           >
-            <span>打开游戏目录</span>
+            <span>{t('home.menuOpenGameDir')}</span>
           </button>
         </div>
       ) : null}
