@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "order": 25,
+  "title": "FSR Bridge",
+  "description": "Genshin FSR Bridge 超分/帧生成宿主；修改 fsr_bridge.txt 后重启游戏生效。",
+  "configFile": "fsr_bridge.txt",
+  "fields": [
+    {
+      "key": "Enabled",
+      "label": "启用 FSR Bridge",
+      "type": "bool",
+      "default": true,
+      "hint": "关闭后不加载 Dx11FsrBridge.dll · 重启游戏生效"
+    },
+    {
+      "key": "RenderScaleOwner",
+      "label": "渲染精度归属",
+      "type": "string",
+      "default": "spindle",
+      "hint": "spindle 或 bridge · bridge 由 Bridge 接管 9 档渲染精度菜单 · 重启游戏生效"
+    },
+    {
+      "key": "UpscaleBackend",
+      "label": "超分后端",
+      "type": "string",
+      "default": "native",
+      "hint": "native=FSR / ngx=DLSS / auto · 重启游戏生效"
+    },
+    {
+      "key": "BridgeOsd",
+      "label": "Bridge 内置 OSD",
+      "type": "bool",
+      "default": false,
+      "hint": "上游性能叠加层，游戏内 Insert 开关 · 重启游戏生效"
+    },
+    {
+      "key": "FrameGen",
+      "label": "帧生成",
+      "type": "bool",
+      "default": false,
+      "hint": "启用 D3D12 代理交换链帧生成 · 重启游戏生效"
+    },
+    {
+      "key": "LowLatency",
+      "label": "低延迟模式",
+      "type": "string",
+      "default": "off",
+      "hint": "off / on / boost · 重启游戏生效"
+    }
+  ]
+}

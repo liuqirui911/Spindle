@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "fsr_bridge",
+  "version": "0.1.0",
+  "entry": "fsr_bridge.dll",
+  "dependencies": {
+    "spindle": ">=0.1.0",
+    "genshin": "7.3.*"
+  }
+}

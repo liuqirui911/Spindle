@@ -329,3 +329,27 @@ Loader 界面打开期间会吞掉游戏的键鼠消息（`WM_INPUT`、`WM_KEY*`
 - 随包第一方 Mod 新增/修改配置页时，要同步：`spindle.ui.json` 默认值、`tools/release-template/config/**` 模板、CMake 的 `spindle_embed_default_config` 调用、`spindle_main` 中的 `EnsureDefaultConfig` 调用、[tests/ui-schema.test.mjs](../tests/ui-schema.test.mjs) 的模板/默认值一致性检查和 `tests/smoke.ps1` 内嵌配置初始化回归。
 - Launcher 与 `Start-Spindle.ps1 -CheckOnly` 不再把 `config\**` 列为必需文件，这样删除整个 `config\` 后仍可启动，并由 Runtime/Mod 立即生成完整默认配置。
 - 2026-12-27 17:59–18:02 真机验证：删除 `dist\config` 后经 `launch-genshin.ps1` 与 `SpindleLauncher.exe` 两次注入均自动生成 4 份配置且与模板逐字节一致；已有配置附加哨兵注释后重启，4 份文件字节、mtime 与哨兵均保持不变，且无 `created default config` 日志；三次会话日志均 0 WARN / 0 ERROR / 0 FAILED，详见 [RUNBOOK.md](RUNBOOK.md) 的 Loader UI 真机记录。
+
+## 7. 本地模组二进制目录（D:\Spindle-Mods）
+
+`D:\Spindle-Mods` 是仓库外的本地存放区，**只保存可直接部署的 Mod 二进制包和第三方 Mod 转换脚本**，不承担源码开发或构建：
+
+```text
+D:\Spindle-Mods\
+├─ mods\<mod_id>\         # 可部署二进制包：DLL、spindle.mod.json、可选 UI/资源/许可证
+├─ scripts\*.ps1          # 第三方 Mod 转换脚本（如 fetch-fsr-bridge.ps1）
+└─ README.md              # 目录规则与当前二进制清单
+```
+
+- 第一方 Mod 源码只放在主仓库 `src\Spindle.Runtime\mods\`，由主仓库 CMake 构建到 `D:\Spindle\dist\mods\`，再复制到 `D:\Spindle-Mods\mods\` 作为可部署副本。不要在 `D:\Spindle-Mods` 中保存 `.c/.cpp/.h`、`CMakeLists.txt`、SDK 头、`build/` 或 `dist/`。
+- 第三方 Mod 的宿主源码放在主仓库对应工具目录；例如 FSR Bridge 宿主源码在 `tools\fsr-bridge-host`，构建产物为 `dist\mods\fsr_bridge\fsr_bridge.dll`。`D:\Spindle-Mods\scripts\fetch-fsr-bridge.ps1` 负责拉取上游 Release、校验哈希、提取 Bridge/AMD FFX，并与宿主 DLL、`spindle.ui.json` 拼装到 `D:\Spindle-Mods\mods\fsr_bridge`。
+- 转换脚本默认从同级主仓库 `..\Spindle` 构建宿主；可用 `-SpindleRoot` 指定主仓库，或用 `-HostDll` 直接提供已构建的宿主 DLL。下载缓存写到主仓库已忽略的 `build\fsr-bridge-cache`，不写进 `D:\Spindle-Mods`。传 `-InstallDist` 时脚本会把完整包复制到 `<SpindleRoot>\dist\mods\fsr_bridge`，供本机注入测试直接使用。
+- FSR Bridge 的 `spindle.ui.json` 位于 `tools\fsr-bridge-host\spindle.ui.json`，定义 Loader UI「FSR Bridge」页；宿主构建与转换脚本都会复制该文件。该页写入 `fsr_bridge.txt`，更改在下次游戏启动时应用。
+- 运行时配置（如 `config\mods\fsr_bridge\fsr_bridge.txt` 与 `Dx11FsrBridge.ini`）由 Mod/宿主在首次启动时创建，不随二进制目录预置。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle\tools\fsr-bridge-host\build.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle-Mods\scripts\fetch-fsr-bridge.ps1
+```
+
+修改主仓库 Mod 源码后，同步 `dist\mods\` 中对应二进制到 `D:\Spindle-Mods\mods\`；新增模组时按同样的 `mods\<id>\` 结构追加。仓库卫生检查不覆盖仓库外目录，按此规则人工核对。

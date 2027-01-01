@@ -77,6 +77,7 @@
 | `build/`、`out/`、`dist/` | 否（已忽略） | 可重建产物、运行日志、截图、临时验证文件 |
 | `research/` | **绝对否** | **私有研究资料**：游戏拆解、dump、分析脚本、特征推导、`targets.json` 源表、`IMPLEMENTATION_STATUS.md` 等。只允许本地保存或**私下分发**，绝不上传 GitHub（包括公开/私有仓库、Gist、Issue、PR、Release 附件） |
 | `*.obj`、`*.pdb`、`*.ilk`、`_report_inspect/` | 否（已忽略） | 本地中间文件/诊断报告 |
+| `D:\Spindle-Mods`（仓库外） | 否 | 只保存可部署 Mod 二进制包（`mods\<id>\`）与第三方 Mod 转换脚本（`scripts\*.ps1`）；源码与构建系统留在主仓库 |
 
 ### 2.1 research 隔离的强制手段
 

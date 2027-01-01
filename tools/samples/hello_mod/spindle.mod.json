@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "spindle.sample.hello",
+  "version": "0.1.0",
+  "entry": "hello_mod.dll",
+  "dependencies": {
+    "spindle": ">=0.1.0"
+  }
+}

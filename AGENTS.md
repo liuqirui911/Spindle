@@ -11,6 +11,7 @@
 
 - **research/ 绝对不上传 GitHub**：只能本地保存或私下分发，不提交、不推送、不放进 Release/Issue/PR/Gist。不要执行 `git add -f research`；提交前启用 `git config core.hooksPath .githooks`。公开维护所需内容写进 `docs/` 和源码。
 - `build/`、`out/`、`dist/`、`*.obj/*.pdb/*.ilk` 是本地产物，已忽略；不要提交。发布包只由 `tools/package-release.ps1` 从 `dist/` + `tools/release-template/` 组装，脚本会阻断 `research/` 泄漏。
+- **`D:\Spindle-Mods` 是仓库外的二进制/转换脚本目录**：只放可直接部署的 Mod 二进制包（目录形如 `mods\<id>\`，含 DLL、manifest、必要运行时资源和许可证）和第三方 Mod 转换脚本（`scripts\*.ps1`）。`.c/.cpp/.h`、`CMakeLists.txt`、SDK 头、`build/`、`dist/` 等源码或构建产物放主仓库；第一方 Mod 源码在 `src/Spindle.Runtime/mods`，FSR Bridge 宿主源码在 `tools/fsr-bridge-host`。不要从该目录构建或把它当源码仓库。
 - **MinHook 边界**：`SpindleRuntime` 内部允许并继续使用 MinHook（唯一物理 Hook 引擎）；四个随包第一方 Mod 只链接 `spindle_mod_api`，必须经 `hook_attach` / `hook_attach_instruction` / `hook_attach_api` 安装 Hook，不直接 include/调用 MinHook。第三方 Mod 不受此限。
 - **映射边界**：`core.json`（schemaVersion 2）只保存 `scan.pattern` / prologue / 语义信息，不写死 RVA；`spindle.map` 只用于 `resolve_symbol`，不参与 `hook_attach`。游戏更新后同步更新映射、prologue、测试与文档，不把私有 `targets.json`/dump 搬进公开目录。
 - **不自动提交/推送**：除非用户明确要求，不执行 `git commit` / `git push`。提交前确认 `git status --short` 无 `research/`、`out/`、`build/`、`dist/`、`*.obj`。

@@ -132,4 +132,49 @@ for (const mod of mods) {
   assert.deepEqual(readJson(distSchemaPath), schema, mod.id + ' staged schema differs from source');
 }
 
-console.log('UI SCHEMA TEST PASS: 3 mod schemas, ' + mods.reduce((n, m) => n + m.keys.length, 0) + ' fields (fps_unlock + freecam + unlock), defaults, release-template configs and staged dist copies verified');
+// FSR Bridge host schema (source lives in tools/fsr-bridge-host; config is created at runtime).
+const fsrHostDir = path.join(repo, 'tools', 'fsr-bridge-host');
+const fsrSchema = readJson(path.join(fsrHostDir, 'spindle.ui.json'));
+const fsrManifest = readJson(path.join(fsrHostDir, 'spindle.mod.json'));
+assert.equal(fsrManifest.id, 'fsr_bridge', 'fsr_bridge manifest id');
+assert.equal(fsrSchema.schemaVersion, 1, 'fsr_bridge schemaVersion');
+assert.equal(fsrSchema.configFile, 'fsr_bridge.txt', 'fsr_bridge configFile');
+assert.ok(Array.isArray(fsrSchema.fields) && fsrSchema.fields.length <= 6, 'fsr_bridge fields');
+assert.deepEqual(
+  fsrSchema.fields.map((f) => f.key),
+  ['Enabled', 'RenderScaleOwner', 'UpscaleBackend', 'BridgeOsd', 'FrameGen', 'LowLatency'],
+  'fsr_bridge field keys',
+);
+const fsrSource = fs.readFileSync(path.join(fsrHostDir, 'src', 'fsr_bridge.cpp'), 'utf8');
+const fsrDefaultMatch = fsrSource.match(/const char kDefaultHostConfig\[\]\s*=\s*((?:"(?:[^"\\]|\\.)*"\s*)+);/s);
+assert.ok(fsrDefaultMatch, 'fsr_bridge default host config literal');
+let fsrDefaultText = '';
+for (const token of fsrDefaultMatch[1].match(/"(?:[^"\\]|\\.)*"/g) || []) {
+  fsrDefaultText += JSON.parse(token);
+}
+const fsrDefaults = new Map();
+for (const raw of fsrDefaultText.split(/\r?\n/)) {
+  const line = raw.trim();
+  if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+  const eq = line.indexOf('=');
+  if (eq > 0) fsrDefaults.set(line.slice(0, eq).trim(), line.slice(eq + 1).trim());
+}
+for (const field of fsrSchema.fields) {
+  const raw = fsrDefaults.get(field.key);
+  assert.ok(raw !== undefined, 'fsr_bridge host default missing key ' + field.key);
+  if (field.type === 'bool') {
+    assert.equal(configBool(raw, !field.default), field.default, 'fsr_bridge host bool default ' + field.key);
+  } else {
+    assert.equal(raw, field.default, 'fsr_bridge host default ' + field.key);
+  }
+}
+for (const candidate of [
+  path.join(repo, 'dist', 'mods', 'fsr_bridge', 'spindle.ui.json'),
+  path.join(repo, '..', 'Spindle-Mods', 'mods', 'fsr_bridge', 'spindle.ui.json'),
+]) {
+  if (fs.existsSync(candidate)) {
+    assert.deepEqual(readJson(candidate), fsrSchema, 'staged fsr_bridge schema differs from source: ' + candidate);
+  }
+}
+
+console.log('UI SCHEMA TEST PASS: 4 mod schemas, ' + mods.reduce((n, m) => n + m.keys.length, 0) + ' + ' + fsrSchema.fields.length + ' fields (fps_unlock + freecam + unlock + fsr_bridge), defaults, release-template configs and staged copies verified');
