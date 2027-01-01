@@ -81,6 +81,7 @@ fn spawn_game_exit_watcher(app: AppHandle, expected_pid: Option<u32>, restore_wh
         }
 
         let _ = app.emit("spindle://game-exited", ());
+        crate::agent::notify_game_exited(app.clone());
 
         if restore_when_minimized && crate::prefs::load_prefs().minimize_on_launch {
             if let Some(window) = app.get_webview_window("main") {

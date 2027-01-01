@@ -1,4 +1,4 @@
-import { Activity, Blocks, Compass, Home, Menu, Settings, Sparkles } from 'lucide-react';
+import { Activity, Blocks, Compass, Home, Menu, Settings, Sparkles, SquareTerminal } from 'lucide-react';
 import type { PageId } from '../types';
 
 interface NavRailProps {
@@ -13,6 +13,7 @@ const PRIMARY_ITEMS: { id: PageId; label: string; icon: typeof Home }[] = [
   { id: 'mods', label: '模组', icon: Blocks },
   { id: 'miyoushe', label: '米游社', icon: Compass },
   { id: 'gacha', label: '祈愿', icon: Sparkles },
+  { id: 'agent', label: 'Agent', icon: SquareTerminal },
   { id: 'diagnostics', label: '诊断', icon: Activity },
 ];
 

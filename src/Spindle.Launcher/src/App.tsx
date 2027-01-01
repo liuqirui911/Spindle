@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
+  agentGetConfig,
   cancelGameDownload,
   clearBgCache,
   fetchBingNext,
@@ -31,6 +32,7 @@ import {
   mysStartAutoGameQrLogin,
   mysSwitchAccount,
   mysUnbindGameLogin,
+  onAgentEvent,
   onDownloadProgress,
   onGachaProgress,
   onGameExited,
@@ -56,6 +58,7 @@ import {
   updatePrefs,
   verifyMapHash,
 } from './api';
+import { AgentSettingsDialog } from './components/AgentSettingsDialog';
 import { BackgroundStage, type ActiveMedia } from './components/BackgroundStage';
 import { DownloadDialog } from './components/DownloadDialog';
 import { LaunchDialog } from './components/LaunchDialog';
@@ -64,6 +67,7 @@ import { NavRail } from './components/NavRail';
 import { TitleBar } from './components/TitleBar';
 import { ToastStack } from './components/ToastStack';
 import type {
+  AgentConfigView,
   BackgroundCacheStats,
   BingBackgroundState,
   DownloadMode,
@@ -86,6 +90,7 @@ import type {
   ToastMessage,
   WorkspaceSnapshot,
 } from './types';
+import { AgentView } from './views/AgentView';
 import { DiagnosticsView } from './views/DiagnosticsView';
 import { GachaView } from './views/GachaView';
 import { HomeView } from './views/HomeView';
@@ -152,6 +157,10 @@ export function App() {
   const [gachaState, setGachaState] = useState<GachaWorkspaceState | null>(null);
   const [gachaSyncing, setGachaSyncing] = useState(false);
   const [gachaSyncProgress, setGachaSyncProgress] = useState<GachaSyncProgressEvent | null>(null);
+
+  const [agentConfig, setAgentConfig] = useState<AgentConfigView | null>(null);
+  const [agentSettingsOpen, setAgentSettingsOpen] = useState(false);
+  const [agentSettingsTab, setAgentSettingsTab] = useState<'providers' | 'automations' | 'knowledge'>('providers');
 
   useEffect(() => {
     minimizeOnLaunchRef.current = Boolean(snapshot?.prefs.minimizeOnLaunch);
@@ -282,6 +291,36 @@ export function App() {
         .catch((err) => pushToast('读取祈愿记录失败', String(err), 'error'));
     }
   }, [activePage, gachaState, pushToast]);
+
+  useEffect(() => {
+    void agentGetConfig()
+      .then((cfg) => setAgentConfig(cfg))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onAgentEvent((event) => {
+      const tone =
+        event.tone === 'ok' || event.tone === 'warn' || event.tone === 'error'
+          ? event.tone
+          : 'info';
+      pushToast(event.title, event.message, tone);
+      if (event.ruleId === 'post_game_exit_gacha_sync') {
+        void gachaGetState().then((res) => setGachaState(res)).catch(() => {});
+      } else if (event.ruleId === 'daily_mys_signin') {
+        void handleRefreshMysState(false);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [pushToast, handleRefreshMysState]);
 
   useEffect(() => {
     let disposed = false;
@@ -1315,6 +1354,16 @@ export function App() {
               onImportUigf={() => void handleGachaImportUigf()}
               onExportUigf={() => void handleGachaExportUigf()}
             />
+          ) : activePage === 'agent' ? (
+            <AgentView
+              config={agentConfig}
+              onOpenSettings={(tab) => {
+                setAgentSettingsTab(tab ?? 'providers');
+                setAgentSettingsOpen(true);
+              }}
+              onOpenExternalUrl={handleOpenExternalUrl}
+              onToast={pushToast}
+            />
           ) : activePage === 'diagnostics' ? (
             <DiagnosticsView
               snapshot={snapshot}
@@ -1399,6 +1448,15 @@ export function App() {
             'ok',
           );
         }}
+      />
+
+      <AgentSettingsDialog
+        open={agentSettingsOpen}
+        initialTab={agentSettingsTab}
+        config={agentConfig}
+        onClose={() => setAgentSettingsOpen(false)}
+        onConfigSaved={(next) => setAgentConfig(next)}
+        onToast={pushToast}
       />
 
       <ToastStack toasts={toasts} />

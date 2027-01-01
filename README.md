@@ -75,6 +75,7 @@ D:\Spindle
 ├─ third_party\minhook\        # 内联 hook 实现（BSD 2-Clause）
 ├─ research\                   # 私有研究资料：仅本地/私下分发，绝不上传 GitHub（已忽略）
 └─ src\
+   ├─ Spindle.Agent\            # AI Agent 与后台自动化 crate（MIT，纯 Rust）
    ├─ Spindle.Bridge.Mys\       # 米游社协议桥接 crate（MIT，纯 Rust）
    ├─ Spindle.Launcher\         # 顶层桌面启动器初版（MIT，Tauri v2 + React + TypeScript）
    └─ Spindle.Runtime\
@@ -201,7 +202,7 @@ Freecam 激活时按 PAUSE 会先自动退出 Freecam 并恢复游戏相机，�
 
 | 范围 | 许可证 | 许可文件 |
 |---|---|---|
-| **Spindle Launcher / Bridge / 仓库整体**（`src/Spindle.Launcher/`、`src/Spindle.Bridge.Mys/` 及非 Runtime 部分） | **MIT License** | [LICENSE](LICENSE) |
+| **Spindle Launcher / Agent / Bridge / 仓库整体**（`src/Spindle.Launcher/`、`src/Spindle.Agent/`、`src/Spindle.Bridge.Mys/` 及非 Runtime 部分） | **MIT License** | [LICENSE](LICENSE) |
 | **Spindle Runtime**（`src/Spindle.Runtime/`，含 `launcher/` 注入小窗） | **GNU AGPL v3.0** | [src/Spindle.Runtime/LICENSE](src/Spindle.Runtime/LICENSE) |
 | **映射数据**（`mappings/`，含 `core.json`、`spindle.map`） | **GNU AGPL v3.0** | [mappings/LICENSE](mappings/LICENSE) |
 | **第三方：MinHook / HDE32 / HDE64**（`third_party/minhook/`） | **BSD 2-Clause** | [third_party/minhook/LICENSE.txt](third_party/minhook/LICENSE.txt) |

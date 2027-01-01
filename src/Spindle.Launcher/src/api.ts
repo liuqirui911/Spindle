@@ -2,6 +2,18 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type {
+  AgentAutomationLogEntry,
+  AgentAutomationNotification,
+  AgentAutomationRule,
+  AgentConfigSaveInput,
+  AgentConfigView,
+  AgentProviderSaveInput,
+  AgentProviderTestResult,
+  AgentReasoningEffort,
+  AgentSession,
+  AgentSessionSummary,
+  AgentStoredMessage,
+  AgentStreamEvent,
   BackgroundCacheStats,
   BingBackgroundState,
   DownloadProgressEvent,
@@ -1230,4 +1242,348 @@ export async function onGachaProgress(
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<GachaSyncProgressEvent>('spindle://gacha-progress', (e) => handler(e.payload));
+}
+
+let previewAgentConfig: AgentConfigView = {
+  activeProviderId: 'openai-compat',
+  providers: [
+    {
+      id: 'openai-compat',
+      name: 'OpenAI 兼容 / DeepSeek',
+      kind: 'openai_compat',
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'deepseek-chat',
+      hasApiKey: false,
+      apiKeyMasked: '',
+      temperature: 0.7,
+      maxTokens: 2048,
+      enabled: true,
+    },
+    {
+      id: 'anthropic',
+      name: 'Anthropic Claude',
+      kind: 'anthropic',
+      baseUrl: 'https://api.anthropic.com',
+      model: 'claude-sonnet-4-20250514',
+      hasApiKey: false,
+      apiKeyMasked: '',
+      temperature: 0.7,
+      maxTokens: 2048,
+      enabled: true,
+    },
+    {
+      id: 'gemini',
+      name: 'Google Gemini',
+      kind: 'gemini',
+      baseUrl: 'https://generativelanguage.googleapis.com',
+      model: 'gemini-2.5-flash',
+      hasApiKey: false,
+      apiKeyMasked: '',
+      temperature: 0.7,
+      maxTokens: 2048,
+      enabled: true,
+    },
+    {
+      id: 'ollama',
+      name: '本地 Ollama',
+      kind: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen2.5:7b',
+      hasApiKey: false,
+      apiKeyMasked: '',
+      temperature: 0.7,
+      maxTokens: 2048,
+      enabled: true,
+    },
+  ],
+  systemPrompt: '你是 Spindle Launcher 内置的原神桌面助手。',
+  knowledgeDirs: [],
+  allowWebKnowledge: true,
+  approvalPolicy: 'ask_mutating',
+  maxToolSteps: 8,
+  storageWarning: null,
+};
+
+let previewAutomations: AgentAutomationRule[] = [
+  {
+    id: 'daily_mys_signin',
+    name: '每日米游社自动签到',
+    kind: 'daily_mys_sign_in',
+    enabled: false,
+    scheduleHhmm: '09:00',
+    intervalMins: 60,
+    resinThreshold: 180,
+    cooldownMins: 120,
+    accountId: null,
+    prompt: '',
+    lastRunMs: 0,
+    lastTriggeredDate: null,
+    lastAlertMs: 0,
+    lastStatus: null,
+  },
+  {
+    id: 'resin_threshold_alert',
+    name: '原粹树脂溢出提醒',
+    kind: 'resin_threshold_alert',
+    enabled: false,
+    scheduleHhmm: '09:00',
+    intervalMins: 30,
+    resinThreshold: 180,
+    cooldownMins: 120,
+    accountId: null,
+    prompt: '',
+    lastRunMs: 0,
+    lastTriggeredDate: null,
+    lastAlertMs: 0,
+    lastStatus: null,
+  },
+  {
+    id: 'post_game_exit_gacha_sync',
+    name: '退出游戏后自动同步抽卡',
+    kind: 'post_game_exit_gacha_sync',
+    enabled: false,
+    scheduleHhmm: '09:00',
+    intervalMins: 30,
+    resinThreshold: 180,
+    cooldownMins: 120,
+    accountId: null,
+    prompt: '',
+    lastRunMs: 0,
+    lastTriggeredDate: null,
+    lastAlertMs: 0,
+    lastStatus: null,
+  },
+  {
+    id: 'scheduled_agent_brief',
+    name: '定时 AI 每日简报',
+    kind: 'scheduled_agent_brief',
+    enabled: false,
+    scheduleHhmm: '12:00',
+    intervalMins: 60,
+    resinThreshold: 180,
+    cooldownMins: 120,
+    accountId: null,
+    prompt: '请用 3-4 条要点总结今天的原粹树脂、委托状态与建议。',
+    lastRunMs: 0,
+    lastTriggeredDate: null,
+    lastAlertMs: 0,
+    lastStatus: null,
+  },
+];
+
+export async function agentGetConfig(): Promise<AgentConfigView> {
+  if (!isTauriEnv()) return structuredClone(previewAgentConfig);
+  return invoke<AgentConfigView>('agent_get_config');
+}
+
+export async function agentSaveConfig(input: AgentConfigSaveInput): Promise<AgentConfigView> {
+  if (!isTauriEnv()) {
+    previewAgentConfig = {
+      ...previewAgentConfig,
+      activeProviderId: input.activeProviderId,
+      systemPrompt: input.systemPrompt ?? previewAgentConfig.systemPrompt,
+      knowledgeDirs: input.knowledgeDirs,
+      allowWebKnowledge: input.allowWebKnowledge,
+      approvalPolicy: input.approvalPolicy,
+      maxToolSteps: input.maxToolSteps,
+      providers: input.providers.map((p) => {
+        const old = previewAgentConfig.providers.find((x) => x.id === p.id);
+        const hasKey = p.clearApiKey
+          ? false
+          : Boolean((p.apiKey && p.apiKey.trim()) || old?.hasApiKey);
+        return {
+          id: p.id,
+          name: p.name,
+          kind: p.kind,
+          baseUrl: p.baseUrl,
+          model: p.model,
+          hasApiKey: hasKey,
+          apiKeyMasked: hasKey ? 'sk-***demo' : '',
+          temperature: p.temperature,
+          maxTokens: p.maxTokens,
+          enabled: p.enabled,
+        };
+      }),
+    };
+    return structuredClone(previewAgentConfig);
+  }
+  return invoke<AgentConfigView>('agent_save_config', { input });
+}
+
+export async function agentTestProvider(
+  input: AgentProviderSaveInput,
+): Promise<AgentProviderTestResult> {
+  if (!isTauriEnv()) {
+    return {
+      ok: true,
+      message: '预览模式：已模拟模型连通性检查通过',
+      latencyMs: 88,
+      availableModels: input.kind === 'ollama' ? ['qwen2.5:7b', 'deepseek-r1:8b'] : [],
+    };
+  }
+  return invoke<AgentProviderTestResult>('agent_test_provider', { input });
+}
+
+export async function agentListSessions(): Promise<AgentSessionSummary[]> {
+  if (!isTauriEnv()) return [];
+  return invoke<AgentSessionSummary[]>('agent_list_sessions');
+}
+
+export async function agentGetSession(sessionId: string): Promise<AgentSession> {
+  if (!isTauriEnv()) {
+    return {
+      id: sessionId,
+      title: '预览对话',
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+      messages: [],
+      reasoningEffort: 'medium',
+    };
+  }
+  return invoke<AgentSession>('agent_get_session', { sessionId });
+}
+
+export async function agentCreateSession(
+  title?: string | null,
+  reasoningEffort: AgentReasoningEffort = 'medium',
+): Promise<AgentSession> {
+  if (!isTauriEnv()) {
+    return {
+      id: `s_preview_${Date.now()}`,
+      title: title || '新会话',
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+      messages: [],
+      reasoningEffort,
+    };
+  }
+  return invoke<AgentSession>('agent_create_session', {
+    title: title ?? null,
+    reasoningEffort,
+  });
+}
+
+export async function agentRenameSession(
+  sessionId: string,
+  title: string,
+): Promise<AgentSession> {
+  if (!isTauriEnv()) {
+    const now = Date.now();
+    return {
+      id: sessionId,
+      title,
+      createdAtMs: now,
+      updatedAtMs: now,
+      messages: [],
+      reasoningEffort: 'medium',
+    };
+  }
+  return invoke<AgentSession>('agent_rename_session', { sessionId, title });
+}
+
+export async function agentSetReasoningEffort(
+  sessionId: string,
+  effort: AgentReasoningEffort,
+): Promise<AgentSession> {
+  if (!isTauriEnv()) {
+    const now = Date.now();
+    return {
+      id: sessionId,
+      title: '预览对话',
+      createdAtMs: now,
+      updatedAtMs: now,
+      messages: [],
+      reasoningEffort: effort,
+    };
+  }
+  return invoke<AgentSession>('agent_set_reasoning_effort', { sessionId, effort });
+}
+
+export async function agentDeleteSession(sessionId: string): Promise<boolean> {
+  if (!isTauriEnv()) return true;
+  return invoke<boolean>('agent_delete_session', { sessionId });
+}
+
+export async function agentSendMessage(params: {
+  sessionId: string;
+  runId: string;
+  message: string;
+  providerId?: string | null;
+  reasoningEffort?: AgentReasoningEffort | null;
+}): Promise<AgentStoredMessage> {
+  if (!isTauriEnv()) {
+    throw new Error('浏览器预览模式下不调用外部大模型 API，请在 Tauri 桌面端使用。');
+  }
+  return invoke<AgentStoredMessage>('agent_send_message', {
+    sessionId: params.sessionId,
+    runId: params.runId,
+    message: params.message,
+    providerId: params.providerId ?? null,
+    reasoningEffort: params.reasoningEffort ?? null,
+  });
+}
+
+export async function agentCancelRun(runId: string): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('agent_cancel_run', { runId });
+}
+
+export async function agentRespondApproval(
+  approvalId: string,
+  approved: boolean,
+  rememberForSession: boolean,
+): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('agent_respond_approval', {
+    approvalId,
+    approved,
+    rememberForSession,
+  });
+}
+
+export async function agentListAutomations(): Promise<AgentAutomationRule[]> {
+  if (!isTauriEnv()) return structuredClone(previewAutomations);
+  return invoke<AgentAutomationRule[]>('agent_list_automations');
+}
+
+export async function agentSaveAutomation(
+  rule: AgentAutomationRule,
+): Promise<AgentAutomationRule> {
+  if (!isTauriEnv()) {
+    previewAutomations = previewAutomations.map((r) => (r.id === rule.id ? rule : r));
+    return structuredClone(rule);
+  }
+  return invoke<AgentAutomationRule>('agent_save_automation', { rule });
+}
+
+export async function agentRunAutomationNow(ruleId: string): Promise<AgentAutomationLogEntry> {
+  if (!isTauriEnv()) {
+    return {
+      timestampMs: Date.now(),
+      ruleId,
+      ruleName: previewAutomations.find((r) => r.id === ruleId)?.name ?? ruleId,
+      ok: true,
+      summary: '预览模式：已模拟执行自动化任务',
+    };
+  }
+  return invoke<AgentAutomationLogEntry>('agent_run_automation_now', { ruleId });
+}
+
+export async function agentGetAutomationLogs(): Promise<AgentAutomationLogEntry[]> {
+  if (!isTauriEnv()) return [];
+  return invoke<AgentAutomationLogEntry[]>('agent_get_automation_logs');
+}
+
+export async function onAgentStream(
+  handler: (event: AgentStreamEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<AgentStreamEvent>('spindle://agent-stream', (e) => handler(e.payload));
+}
+
+export async function onAgentEvent(
+  handler: (event: AgentAutomationNotification) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<AgentAutomationNotification>('spindle://agent-event', (e) => handler(e.payload));
 }

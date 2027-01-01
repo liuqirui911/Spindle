@@ -1,0 +1,21 @@
+[package]
+name = "spindle-agent"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Spindle Contributors"]
+description = "MIT-licensed AI Agent runtime, multi-provider LLM adapters, knowledge retrieval, and automation engine for Spindle Launcher"
+
+[dependencies]
+spindle-bridge-mys = { path = "../Spindle.Bridge.Mys" }
+chrono = "0.4"
+futures-util = "0.3"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time", "rt-multi-thread", "macros"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }

@@ -19,3 +19,4 @@ node_modules/
 /src/Spindle.Launcher/dist/
 /src/Spindle.Launcher/src-tauri/target/
 /src/Spindle.Bridge.Mys/target/
+/src/Spindle.Agent/target/

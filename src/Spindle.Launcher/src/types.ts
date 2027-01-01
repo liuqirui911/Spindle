@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'mods' | 'miyoushe' | 'gacha' | 'diagnostics' | 'settings';
+export type PageId = 'home' | 'mods' | 'miyoushe' | 'gacha' | 'agent' | 'diagnostics' | 'settings';
 
 export type BackgroundSource =
   | 'builtin'
@@ -506,4 +506,163 @@ export interface GachaImportResult {
   addedCount: number;
   totalCount: number;
   workspace: GachaWorkspaceState;
+}
+
+export type AgentProviderKind = 'openai_compat' | 'anthropic' | 'gemini' | 'ollama';
+
+export type AgentApprovalPolicy = 'ask_mutating' | 'auto_mutating' | 'ask_all_writes';
+
+export type AgentToolRisk = 'read_only' | 'mutating' | 'action';
+
+export interface AgentProviderSummary {
+  id: string;
+  name: string;
+  kind: AgentProviderKind;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+  temperature: number;
+  maxTokens: number;
+  enabled: boolean;
+}
+
+export interface AgentProviderSaveInput {
+  id: string;
+  name: string;
+  kind: AgentProviderKind;
+  baseUrl: string;
+  model: string;
+  apiKey?: string | null;
+  clearApiKey?: boolean;
+  temperature: number;
+  maxTokens: number;
+  enabled: boolean;
+}
+
+export interface AgentConfigView {
+  activeProviderId: string;
+  providers: AgentProviderSummary[];
+  systemPrompt: string;
+  knowledgeDirs: string[];
+  allowWebKnowledge: boolean;
+  approvalPolicy: AgentApprovalPolicy;
+  maxToolSteps: number;
+  storageWarning: string | null;
+}
+
+export interface AgentConfigSaveInput {
+  activeProviderId: string;
+  providers: AgentProviderSaveInput[];
+  systemPrompt?: string | null;
+  knowledgeDirs: string[];
+  allowWebKnowledge: boolean;
+  approvalPolicy: AgentApprovalPolicy;
+  maxToolSteps: number;
+}
+
+export interface AgentProviderTestResult {
+  ok: boolean;
+  message: string;
+  latencyMs: number;
+  availableModels: string[];
+}
+
+export interface AgentToolTraceItem {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  summary?: string | null;
+  result?: unknown;
+  ok?: boolean | null;
+}
+
+export interface AgentStoredMessage {
+  id: string;
+  role: 'system' | 'user' | 'assistant' | 'tool' | string;
+  content: string;
+  reasoning: string;
+  toolTraces: AgentToolTraceItem[];
+  createdAtMs: number;
+}
+
+export interface AgentSessionSummary {
+  id: string;
+  title: string;
+  messageCount: number;
+  updatedAtMs: number;
+}
+
+export type AgentReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
+
+export interface AgentSession {
+  id: string;
+  title: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+  messages: AgentStoredMessage[];
+  reasoningEffort: AgentReasoningEffort;
+}
+
+export interface AgentStreamEvent {
+  runId: string;
+  sessionId: string;
+  kind:
+    | 'delta'
+    | 'reasoning'
+    | 'tool_call'
+    | 'tool_approval_required'
+    | 'tool_result'
+    | 'done'
+    | 'cancelled'
+    | 'error'
+    | string;
+  text?: string | null;
+  toolCallId?: string | null;
+  toolName?: string | null;
+  toolArgs?: Record<string, unknown> | null;
+  toolResult?: unknown;
+  toolOk?: boolean | null;
+  approvalId?: string | null;
+  risk?: AgentToolRisk | null;
+  summary?: string | null;
+  error?: string | null;
+}
+
+export type AgentAutomationKind =
+  | 'daily_mys_sign_in'
+  | 'resin_threshold_alert'
+  | 'post_game_exit_gacha_sync'
+  | 'scheduled_agent_brief';
+
+export interface AgentAutomationRule {
+  id: string;
+  name: string;
+  kind: AgentAutomationKind;
+  enabled: boolean;
+  scheduleHhmm: string;
+  intervalMins: number;
+  resinThreshold: number;
+  cooldownMins: number;
+  accountId?: string | null;
+  prompt: string;
+  lastRunMs: number;
+  lastTriggeredDate?: string | null;
+  lastAlertMs: number;
+  lastStatus?: string | null;
+}
+
+export interface AgentAutomationLogEntry {
+  timestampMs: number;
+  ruleId: string;
+  ruleName: string;
+  ok: boolean;
+  summary: string;
+}
+
+export interface AgentAutomationNotification {
+  ruleId: string;
+  title: string;
+  message: string;
+  tone: 'info' | 'ok' | 'warn' | 'error' | string;
 }

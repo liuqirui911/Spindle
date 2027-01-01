@@ -1,3 +1,4 @@
+mod agent;
 mod background;
 mod config_io;
 mod discovery;
@@ -493,6 +494,115 @@ fn gacha_export_uigf(uid: Option<String>, path: String) -> Result<String, String
 }
 
 #[tauri::command]
+fn agent_get_config() -> Result<spindle_agent::AgentConfigView, String> {
+    agent::get_config()
+}
+
+#[tauri::command]
+fn agent_save_config(
+    input: spindle_agent::AgentConfigSaveInput,
+) -> Result<spindle_agent::AgentConfigView, String> {
+    agent::save_config(input)
+}
+
+#[tauri::command]
+async fn agent_test_provider(
+    input: spindle_agent::ProviderSaveInput,
+) -> Result<spindle_agent::ProviderTestResult, String> {
+    agent::test_provider_connection(input).await
+}
+
+#[tauri::command]
+fn agent_list_sessions() -> Result<Vec<spindle_agent::SessionSummary>, String> {
+    agent::list_agent_sessions()
+}
+
+#[tauri::command]
+fn agent_get_session(session_id: String) -> Result<spindle_agent::AgentSession, String> {
+    agent::get_agent_session(&session_id)
+}
+
+#[tauri::command]
+fn agent_create_session(
+    title: Option<String>,
+    reasoning_effort: Option<spindle_agent::ReasoningEffort>,
+) -> Result<spindle_agent::AgentSession, String> {
+    agent::create_agent_session(title.as_deref(), reasoning_effort)
+}
+
+#[tauri::command]
+fn agent_rename_session(
+    session_id: String,
+    title: String,
+) -> Result<spindle_agent::AgentSession, String> {
+    agent::rename_agent_session(&session_id, &title)
+}
+
+#[tauri::command]
+fn agent_set_reasoning_effort(
+    session_id: String,
+    effort: spindle_agent::ReasoningEffort,
+) -> Result<spindle_agent::AgentSession, String> {
+    agent::set_agent_reasoning_effort(&session_id, effort)
+}
+
+#[tauri::command]
+fn agent_delete_session(session_id: String) -> Result<bool, String> {
+    agent::remove_agent_session(&session_id)
+}
+
+#[tauri::command]
+async fn agent_send_message(
+    app: AppHandle,
+    session_id: String,
+    run_id: String,
+    message: String,
+    provider_id: Option<String>,
+    reasoning_effort: Option<spindle_agent::ReasoningEffort>,
+) -> Result<spindle_agent::StoredMessage, String> {
+    agent::send_message(app, session_id, run_id, message, provider_id, reasoning_effort).await
+}
+
+#[tauri::command]
+fn agent_cancel_run(run_id: String) -> Result<bool, String> {
+    agent::cancel_run(&run_id)
+}
+
+#[tauri::command]
+fn agent_respond_approval(
+    approval_id: String,
+    approved: bool,
+    remember_for_session: bool,
+) -> Result<bool, String> {
+    agent::respond_approval(&approval_id, approved, remember_for_session)
+}
+
+#[tauri::command]
+fn agent_list_automations() -> Result<Vec<spindle_agent::AutomationRule>, String> {
+    agent::list_automations()
+}
+
+#[tauri::command]
+fn agent_save_automation(
+    rule: spindle_agent::AutomationRule,
+) -> Result<spindle_agent::AutomationRule, String> {
+    agent::save_automation(rule)
+}
+
+#[tauri::command]
+async fn agent_run_automation_now(
+    app: AppHandle,
+    rule_id: String,
+) -> Result<spindle_agent::AutomationLogEntry, String> {
+    agent::run_automation_now(app, &rule_id).await
+}
+
+#[tauri::command]
+fn agent_get_automation_logs() -> Result<Vec<spindle_agent::AutomationLogEntry>, String> {
+    agent::get_automation_logs()
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     launcher::open_external_url(&url)
 }
@@ -509,6 +619,10 @@ async fn scan_game_exe(allow_elevate: Option<bool>) -> Result<GameScanResult, St
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            agent::start_background_scheduler(app.handle().clone());
+            Ok(())
+        })
         .register_uri_scheme_protocol("spindle-media", |_ctx, request| {
             background::handle_media_protocol(request)
         })
@@ -556,6 +670,22 @@ pub fn run() {
             gacha_query_records,
             gacha_import_uigf,
             gacha_export_uigf,
+            agent_get_config,
+            agent_save_config,
+            agent_test_provider,
+            agent_list_sessions,
+            agent_get_session,
+            agent_create_session,
+            agent_rename_session,
+            agent_set_reasoning_effort,
+            agent_delete_session,
+            agent_send_message,
+            agent_cancel_run,
+            agent_respond_approval,
+            agent_list_automations,
+            agent_save_automation,
+            agent_run_automation_now,
+            agent_get_automation_logs,
             open_external_url,
             scan_game_exe,
         ])
