@@ -1036,31 +1036,31 @@ struct LauncherWindow::Impl {
         }
         shadow.bitmap.reset();
     }
+
+    static bool RegisterWindowClass(HINSTANCE instance, const wchar_t* class_name) {
+        static bool registered = false;
+        if (registered) return true;
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = &Impl::WndProc;
+        wc.hInstance = instance;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = class_name;
+        if (RegisterClassExW(&wc) == 0) {
+            if (GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
+                registered = true;
+                return true;
+            }
+            return false;
+        }
+        registered = true;
+        return true;
+    }
 };
 
 namespace {
 
 constexpr wchar_t kWindowClass[] = L"SpindleLauncherWindow";
-
-bool RegisterWindowClass(HINSTANCE instance) {
-    static bool registered = false;
-    if (registered) return true;
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = &LauncherWindow::Impl::WndProc;
-    wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kWindowClass;
-    if (RegisterClassExW(&wc) == 0) {
-        if (GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-            registered = true;
-            return true;
-        }
-        return false;
-    }
-    registered = true;
-    return true;
-}
 
 float QueryDpiScale(HWND hwnd) {
     using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
@@ -1087,7 +1087,7 @@ LauncherWindow::~LauncherWindow() {
 
 bool LauncherWindow::Create(HINSTANCE instance, std::wstring& error) {
     if (impl_ && impl_->hwnd != nullptr) return true;
-    if (!RegisterWindowClass(instance)) {
+    if (!Impl::RegisterWindowClass(instance, kWindowClass)) {
         error = L"failed to register launcher window class";
         return false;
     }
