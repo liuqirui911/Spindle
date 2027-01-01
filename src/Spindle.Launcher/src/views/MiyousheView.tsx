@@ -23,8 +23,10 @@ interface MiyousheViewProps {
   gameQrBusy: boolean;
   gameBindBusy: boolean;
   gameRunning: boolean;
+  serverScheme: string | null;
   autoLoginStatus: MysAutoLoginEvent | null;
   onDismissAutoLoginStatus: () => void;
+  onOpenServer: () => void;
   onAddAccount: () => void;
   onRescanAccount: () => void;
   onSwitchAccount: (accountId: string) => void;
@@ -64,8 +66,10 @@ export function MiyousheView({
   gameQrBusy,
   gameBindBusy,
   gameRunning,
+  serverScheme,
   autoLoginStatus,
   onDismissAutoLoginStatus,
+  onOpenServer,
   onAddAccount,
   onRescanAccount,
   onSwitchAccount,
@@ -112,6 +116,23 @@ export function MiyousheView({
           </button>
         </div>
       </div>
+
+      {serverScheme === 'os' || serverScheme === 'bili' ? (
+        <div className="mys-warning-box mys-warning-row" style={{ marginTop: 12 }}>
+          <span>
+            {t('mys.nonCnNotice', {
+              server: serverScheme === 'os' ? t('server.schemeOs') : t('server.schemeBili'),
+            })}
+          </span>
+          <button
+            type="button"
+            className="btn-secondary mys-mini-btn"
+            onClick={onOpenServer}
+          >
+            {t('mys.goSwitchServer')}
+          </button>
+        </div>
+      ) : null}
 
       {state?.storeWarning ? (
         <div className="mys-warning-box" style={{ marginTop: 12 }}>

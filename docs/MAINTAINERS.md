@@ -77,7 +77,7 @@
 | `build/`、`out/`、`dist/` | 否（已忽略） | 可重建产物、运行日志、截图、临时验证文件 |
 | `research/` 及 AI 指导文件 | **绝对否** | **私有研究资料与本地 AI 指导文件**：游戏拆解、dump、分析脚本、特征推导、`targets.json` 源表，以及 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 等 AI 指导文件。只允许本地保存或**私下分发**，绝不上传 GitHub（包括公开/私有仓库、Gist、Issue、PR、Release 附件） |
 | `*.obj`、`*.pdb`、`*.ilk`、`_report_inspect/` | 否（已忽略） | 本地中间文件/诊断报告 |
-| `D:\Spindle-Mods`（仓库外） | 否 | 只保存可部署 Mod 二进制包（`mods\<id>\`）与第三方 Mod 转换脚本（`scripts\*.ps1`）；源码与构建系统留在主仓库 |
+| `D:\Spindle-Mods`（仓库外） | 否 | 只保存可部署 Mod 二进制包（`mods\<id>\`）、第三方 Mod 转换/清单/索引生成脚本（`scripts\*.ps1`）与启动器索引 `index.json`；源码与构建系统留在主仓库 |
 
 ### 2.1 research 隔离的强制手段
 
@@ -200,6 +200,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\launch-genshin.ps1
   4. `node tools\verify-core-signatures.mjs [--exe <exe>] [--mapping <core.json>]` 校验唯一匹配/prologue；
   5. `node tools\query-spindle-map.mjs --verify` 校验 map；`node tools\query-spindle-map.mjs "Type::Method()"` 查询；
   6. 需要重建 map 时使用 `node tools\generate-spindle-map.mjs --exe <exe>`，输入来自 v5 dump 的 `script.json` / `generic_rvas.tsv`。
+- 国际服映射：`mappings/genshin-os/7.3.0/core.json` 与 `spindle.map`，目标模块 `GenshinImpact.exe`（131 targets / 126 prologues；map 1,316,325 条、85,516,616 字节，SHA-256 `26adbe4fe304c25a5f20b3123352758df05ae00d25b7bf4181288efa2b34c0d2`）。Runtime 按主模块名选择 `genshin` / `genshin-os` 命名空间；Launcher 的 `MappingVersionInfo.module` 与 `select_active_mapping` 按当前 exe 选择映射。OS 目标表与生成脚本在私有 `research/genshin-7.3.0-os/`。
 - 注意：`core.json` 已纳入版本库，`targets.json` 属于私有研究资料，**不要为了方便把 targets.json 或 dump 数据搬进公开目录**；更新映射时只提交生成的 `core.json`、`spindle.map` 及文档/测试。
 
 ### 4.3 各随包 Mod 的实现要点
@@ -220,6 +221,17 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\launch-genshin.ps1
 - Launcher 的 `kRequiredFiles` 与 `Start-Spindle.ps1` 的 `$RequiredFiles` 不再包含 `config\**`；删除整个 `config\` 后仍可预检通过并在启动时重建。（`-Fps` 显式覆盖会先生成最小 `target=` 文件，其余字段仍按 Mod 内置默认值生效。）
 - 当前默认：`loader_ui.txt`=`toggle=PAUSE, scale=85, hide_uid=0`；`fps_unlock.txt`=`target=120, fov=45, fov_limit_check=1, disable_burst_anim=0`；`unlock.txt` 安全默认（`PreventDetectionPopup=1`、`ResinItem*=1`，其余开关 0；`CameraOffsetKey=F7`/`CraftKey=F12`/`AutoCookKey=F10`/`AutoExpeditionKey=F9`）；`freecam.txt` END/TOGGLE/8.0/3.0/0.12/90/capture_input=1。
 - 改默认值时要同时更新：`tools/release-template/config/**`（会重新生成 DLL 内嵌资源）、Mod 源码配置默认值（如 `Config.cpp`）、对应 `spindle.ui.json` 默认值、`tests/ui-schema.test.mjs`（校验模板值与 schema 一致）、`tests/smoke.ps1` 的内嵌配置回归、`README.md`/`RUNBOOK.md`。
+
+### 4.5 换服领域模块（Spindle.GameServer）
+
+- 源码：[src/Spindle.GameServer](../src/Spindle.GameServer/Cargo.toml)（独立 crate，无 Tauri 依赖）；Launcher 命令在 [server_switch.rs](../src/Spindle.Launcher/src-tauri/src/server_switch.rs)，界面在 [ServerView.tsx](../src/Spindle.Launcher/src/views/ServerView.tsx)。
+- 边界：换服在游戏启动前由 Launcher 执行，不放进 Runtime、不作为 Mod。Runtime 的注入/映射选择只按主模块名（YuanShen.exe → genshin，GenshinImpact.exe → genshin-os）工作。
+- B 服：从官方 getGameChannelSDKs 下载 ZIP，按包内 sdk_pkg_version 校验 72 个文件并写入 `plugin_sdk_version=5.0.4`；切回官服时按 sdk_pkg_version + 遗留路径清理。
+- 国际服：getGameBranches + getBuild 取同版本清单，按去 Data 前缀路径比较，以 ChunkDecompressedHashMd5 复用分块，仅下载缺失分块；重建差异文件后重命名 exe/Data 目录并写 config.ini。
+- 事务：`<gameDir>/.spindle-server-switch/journal.json` 记录撤销动作，失败或崩溃后下一次预览/切换自动回滚；不要在切换期间启动官方启动器。
+- 缓存：`%LOCALAPPDATA%\Spindle\server-cache`（manifests / chunks / sdk），删除后可自动重建。
+- 回归：`cargo test --manifest-path src\Spindle.GameServer\Cargo.toml`；联网 live 测试 `live_bili`（约 81 MiB）与 `live_os`（需 `SPINDLE_LIVE_GAME_DIR`，约 263 MiB、hardlink 到 out\ 后切换）默认 `#[ignore]`。
+- 变更服务器配置或官方接口时同步 [ARCHITECTURE.md](ARCHITECTURE.md) §10、[RUNBOOK.md](RUNBOOK.md) 与 ServerView 的 i18n 文案。
 
 ## 5. 游戏版本更新 / 映射升级 SOP
 

@@ -175,19 +175,18 @@ pub fn run_preflight(
         other => {
             items.push(PreflightItem {
                 id: "runtime_root".to_string(),
-                label: "Runtime 根目录".to_string(),
+                label: "Runtime 组件".to_string(),
                 status: "error".to_string(),
-                detail: "未找到 bin\\SpindleInjector.exe，请在设置中指定 Runtime 目录"
-                    .to_string(),
+                detail: "尚未下载 Runtime 到启动器同级 runtime 目录，请点击「下载 Runtime」".to_string(),
                 path: other.map(|p| p.to_string_lossy().to_string()),
             });
         }
     }
 
-    if let Some(m) = mappings.iter().find(|m| m.core_exists) {
+    if let Some(m) = crate::discovery::select_active_mapping(mappings, game_exe) {
         items.push(PreflightItem {
             id: "mapping_core".to_string(),
-            label: format!("特征映射 ({})", m.version),
+            label: format!("特征映射 ({} · {})", m.version, m.module),
             status: "ok".to_string(),
             detail: format!("{} 个目标 · {} 个 prologue", m.target_count, m.prologue_count),
             path: Some(m.core_json_path.clone()),
@@ -208,7 +207,7 @@ pub fn run_preflight(
             id: "mapping_core".to_string(),
             label: "特征映射 (core.json)".to_string(),
             status: "error".to_string(),
-            detail: "未在 mappings\\genshin\\<version>\\ 下找到 core.json".to_string(),
+            detail: "未在 mappings\\genshin\\<version>\\ 或 mappings\\genshin-os\\<version>\\ 下找到 core.json".to_string(),
             path: None,
         });
     }
@@ -235,11 +234,15 @@ pub fn run_preflight(
         path: runtime_root.map(|r| r.join("mods").to_string_lossy().to_string()),
     });
 
+    let game_label = game_exe
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "YuanShen.exe / GenshinImpact.exe".to_string());
     match game_exe {
         Some(exe) if exe.is_file() => {
             items.push(PreflightItem {
                 id: "game_exe".to_string(),
-                label: "目标游戏 (YuanShen.exe)".to_string(),
+                label: format!("目标游戏 ({game_label})"),
                 status: "ok".to_string(),
                 detail: "已定位".to_string(),
                 path: Some(exe.to_string_lossy().to_string()),
@@ -248,9 +251,9 @@ pub fn run_preflight(
         other => {
             items.push(PreflightItem {
                 id: "game_exe".to_string(),
-                label: "目标游戏 (YuanShen.exe)".to_string(),
+                label: "目标游戏 (YuanShen.exe / GenshinImpact.exe)".to_string(),
                 status: "error".to_string(),
-                detail: "未找到 YuanShen.exe，请手动选择游戏文件".to_string(),
+                detail: "未找到 YuanShen.exe 或 GenshinImpact.exe，请手动选择游戏文件".to_string(),
                 path: other.map(|p| p.to_string_lossy().to_string()),
             });
         }
@@ -266,7 +269,7 @@ pub fn run_preflight(
             id: "game_running".to_string(),
             label: "进程占用检查".to_string(),
             status: "warn".to_string(),
-            detail: format!("YuanShen.exe 正在运行（PID: {joined}），注入前请先关闭"),
+            detail: format!("游戏正在运行（PID: {joined}），注入前请先关闭"),
             path: None,
         });
     } else {
@@ -274,7 +277,7 @@ pub fn run_preflight(
             id: "game_running".to_string(),
             label: "进程占用检查".to_string(),
             status: "ok".to_string(),
-            detail: "未检测到运行中的 YuanShen.exe".to_string(),
+            detail: "未检测到运行中的游戏进程".to_string(),
             path: None,
         });
     }
@@ -282,8 +285,27 @@ pub fn run_preflight(
     items
 }
 
-pub fn read_last_result(runtime_root: &Path) -> Option<LaunchResultSummary> {
-    let path = runtime_root.join("out").join("launch.result.json");
+fn resolve_out_dir_read(legacy_runtime_root: Option<&Path>) -> Option<PathBuf> {
+    if let Ok(app_out) = crate::prefs::runtime_out_dir() {
+        if app_out.join("launch.result.json").is_file()
+            || app_out.join("launch.request.json").is_file()
+        {
+            return Some(app_out);
+        }
+    }
+    if let Some(rt) = legacy_runtime_root {
+        let legacy = rt.join("out");
+        if legacy.join("launch.result.json").is_file()
+            || legacy.join("launch.request.json").is_file()
+        {
+            return Some(legacy);
+        }
+    }
+    crate::prefs::runtime_out_dir().ok()
+}
+
+pub fn read_last_result(legacy_runtime_root: Option<&Path>) -> Option<LaunchResultSummary> {
+    let path = resolve_out_dir_read(legacy_runtime_root)?.join("launch.result.json");
     let raw = fs::read_to_string(&path).ok()?;
     let val = serde_json::from_str::<serde_json::Value>(&raw).ok()?;
     let adapter = val.get("adapter").and_then(|a| {
@@ -370,12 +392,30 @@ pub fn read_last_result(runtime_root: &Path) -> Option<LaunchResultSummary> {
     })
 }
 
-pub fn read_last_request_raw(runtime_root: &Path) -> Option<String> {
-    fs::read_to_string(runtime_root.join("out").join("launch.request.json")).ok()
+pub fn read_last_request_raw(legacy_runtime_root: Option<&Path>) -> Option<String> {
+    fs::read_to_string(resolve_out_dir_read(legacy_runtime_root)?.join("launch.request.json")).ok()
 }
 
-pub fn read_recent_log_lines(runtime_root: &Path, count: usize) -> Vec<String> {
-    let path = runtime_root.join("logs").join("spindle-loader.log");
+fn resolve_logs_dir_read(legacy_runtime_root: Option<&Path>) -> Option<PathBuf> {
+    if let Ok(app_logs) = crate::prefs::runtime_logs_dir() {
+        if app_logs.is_dir() && fs::read_dir(&app_logs).ok().and_then(|mut i| i.next()).is_some() {
+            return Some(app_logs);
+        }
+    }
+    if let Some(rt) = legacy_runtime_root {
+        let legacy = rt.join("logs");
+        if legacy.is_dir() {
+            return Some(legacy);
+        }
+    }
+    crate::prefs::runtime_logs_dir().ok()
+}
+
+pub fn read_recent_log_lines(legacy_runtime_root: Option<&Path>, count: usize) -> Vec<String> {
+    let Some(logs_dir) = resolve_logs_dir_read(legacy_runtime_root) else {
+        return Vec::new();
+    };
+    let path = logs_dir.join("spindle-loader.log");
     let Ok(text) = read_tail_utf8(&path, 64 * 1024) else {
         return Vec::new();
     };
@@ -405,8 +445,10 @@ fn read_tail_utf8(path: &Path, max_bytes: u64) -> Result<String, String> {
     Ok(text)
 }
 
-pub fn list_log_files(runtime_root: &Path) -> Vec<LogFileEntry> {
-    let logs_dir = runtime_root.join("logs");
+pub fn list_log_files(legacy_runtime_root: Option<&Path>) -> Vec<LogFileEntry> {
+    let Some(logs_dir) = resolve_logs_dir_read(legacy_runtime_root) else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
     let mut collect = |dir: &Path, is_archive: bool| {
         let Ok(entries) = fs::read_dir(dir) else {
@@ -446,13 +488,25 @@ pub fn list_log_files(runtime_root: &Path) -> Vec<LogFileEntry> {
     out
 }
 
-pub fn read_log_file_content(runtime_root: &Path, path_str: &str) -> Result<String, String> {
-    let logs_dir = fs::canonicalize(runtime_root.join("logs"))
-        .map_err(|_| "未找到 logs 目录".to_string())?;
+pub fn read_log_file_content(
+    legacy_runtime_root: Option<&Path>,
+    path_str: &str,
+) -> Result<String, String> {
     let target = fs::canonicalize(Path::new(path_str))
         .map_err(|_| "日志文件不存在".to_string())?;
-    if !target.starts_with(&logs_dir) {
-        return Err("只允许读取 Runtime logs 目录内的文件".to_string());
+    let mut allowed = Vec::new();
+    if let Ok(app_logs) = crate::prefs::runtime_logs_dir() {
+        if let Ok(canon) = fs::canonicalize(&app_logs) {
+            allowed.push(canon);
+        }
+    }
+    if let Some(rt) = legacy_runtime_root {
+        if let Ok(canon) = fs::canonicalize(rt.join("logs")) {
+            allowed.push(canon);
+        }
+    }
+    if !allowed.iter().any(|dir| target.starts_with(dir)) {
+        return Err("只允许读取启动器 logs 目录内的文件".to_string());
     }
     read_tail_utf8(&target, MAX_LOG_BYTES)
 }
@@ -529,13 +583,21 @@ pub fn start_launch_job(
     inject: bool,
 ) -> Result<(), String> {
     if !game_exe.is_file() {
-        return Err("未找到 YuanShen.exe，请先指定正确路径".to_string());
+        return Err("未找到 YuanShen.exe 或 GenshinImpact.exe，请先指定正确路径".to_string());
     }
-    let _ = crate::miyoushe::apply_active_game_login_before_launch()?;
+    let module = crate::discovery::game_module_name(&game_exe);
     let game_dir = game_exe
         .parent()
         .ok_or_else(|| "无法解析游戏目录".to_string())?
         .to_path_buf();
+    let is_os_client = module.eq_ignore_ascii_case("GenshinImpact.exe");
+    // The Miyoushe login snapshot targets the CN official ADL store. OS uses
+    // HoYoVerse login and Bilibili uses the channel SDK, so leave those alone.
+    let is_bili = !is_os_client
+        && spindle_game_server::detect_scheme(&game_dir) == spindle_game_server::ServerScheme::Bili;
+    if !is_os_client && !is_bili {
+        let _ = crate::miyoushe::apply_active_game_login_before_launch()?;
+    }
     let args = split_args(&prefs.extra_args);
 
     if !inject {
@@ -570,10 +632,19 @@ pub fn start_launch_job(
         return Err("未找到 bin\\SpindleInjector.exe".to_string());
     }
 
-    let logs_dir = runtime_root.join("logs");
-    let out_dir = runtime_root.join("out");
+    let config_dir = crate::prefs::runtime_config_dir()?;
+    let logs_dir = crate::prefs::runtime_logs_dir()?;
+    let out_dir = crate::prefs::runtime_out_dir()?;
+    fs::create_dir_all(&config_dir).map_err(|e| format!("创建 AppData 配置目录失败: {e}"))?;
     fs::create_dir_all(&logs_dir).map_err(|e| format!("创建 logs 目录失败: {e}"))?;
     fs::create_dir_all(&out_dir).map_err(|e| format!("创建 out 目录失败: {e}"))?;
+
+    // One-time smooth migration of legacy configs from <runtime_root>\config into AppData.
+    let legacy_loader_cfg = runtime_root.join("config").join("loader_ui.txt");
+    let app_loader_cfg = config_dir.join("loader_ui.txt");
+    if !app_loader_cfg.is_file() && legacy_loader_cfg.is_file() {
+        let _ = fs::copy(&legacy_loader_cfg, &app_loader_cfg);
+    }
 
     let loader_log = logs_dir.join("spindle-loader.log");
     if loader_log.is_file() {
@@ -601,7 +672,7 @@ pub fn start_launch_job(
         "adapterDir": runtime_root.join("adapters").join("genshin").to_string_lossy(),
         "adapterModule": "SpindleAdapter.Genshin.dll",
         "modsDir": runtime_root.join("mods").to_string_lossy(),
-        "configDir": runtime_root.join("config").to_string_lossy(),
+        "configDir": config_dir.to_string_lossy(),
         "logDir": logs_dir.to_string_lossy(),
         "mappingDir": runtime_root.join("mappings").to_string_lossy(),
         "resultPath": result_path.to_string_lossy(),
@@ -661,7 +732,7 @@ pub fn start_launch_job(
                 Ok(Some(status)) => {
                     let code = status.code().unwrap_or(1);
                     let _ = fs::write(&exit_code_path, format!("{code}\r\n"));
-                    let result = read_last_result(&runtime_root);
+                    let result = read_last_result(Some(&runtime_root));
                     let ok = code == 0 && result.as_ref().map(|r| r.ok).unwrap_or(false);
                     if ok {
                         let expected_pid = result.as_ref().map(|r| r.pid).filter(|&p| p != 0);

@@ -73,12 +73,19 @@ impl AgentHost for LauncherAgentHost {
             let running = discovery::find_running_yuanshen();
             let (mapping_ver, mod_count) = if let Some(ref root) = runtime_root {
                 let maps = discovery::discover_mappings(root);
-                let active_ver = maps.iter().find(|m| m.core_exists).map(|m| m.version.clone());
-                let mods = config_io::scan_mods(root);
+                let active_ver = discovery::select_active_mapping(&maps, game_exe.as_deref())
+                    .map(|m| m.version.clone());
+                let cfg_root = prefs::runtime_config_dir().unwrap_or_else(|_| root.join("config"));
+                let mods = config_io::scan_mods(root, &cfg_root);
                 (active_ver, mods.len())
             } else {
                 (None, 0)
             };
+            let server_info = game_exe
+                .as_ref()
+                .and_then(|g| g.parent())
+                .filter(|dir| dir.is_dir())
+                .map(spindle_game_server::detect_game_server);
             Ok(json!({
                 "runtimeRoot": runtime_root.map(|r| r.to_string_lossy().to_string()),
                 "runtimeRootSource": runtime_source,
@@ -88,6 +95,9 @@ impl AgentHost for LauncherAgentHost {
                 "activeMappingVersion": mapping_ver,
                 "modCount": mod_count,
                 "injectEnabled": p.inject_enabled,
+                "serverScheme": server_info.as_ref().map(|s| s.current.clone()),
+                "serverLabel": server_info.as_ref().map(|s| s.current_label.clone()),
+                "pendingRecovery": server_info.as_ref().map(|s| s.pending_recovery).unwrap_or(false),
             }))
         })
     }
@@ -95,10 +105,8 @@ impl AgentHost for LauncherAgentHost {
     fn read_diagnostics(&self, log_lines: usize) -> BoxFuture<'_, Result<Value, AgentError>> {
         Box::pin(async move {
             let p = prefs::load_prefs();
-            let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
-                return Err(AgentError::Tool("未找到 Runtime 根目录".to_string()));
-            };
-            let last_result = launcher::read_last_result(&root).map(|r| {
+            let (root_opt, _) = discovery::resolve_runtime_root(&p);
+            let last_result = launcher::read_last_result(root_opt.as_deref()).map(|r| {
                 json!({
                     "ok": r.ok,
                     "status": r.status,
@@ -111,7 +119,7 @@ impl AgentHost for LauncherAgentHost {
                     "loadedMods": r.loaded_mods,
                 })
             });
-            let tail = launcher::read_recent_log_lines(&root, log_lines.clamp(10, 200));
+            let tail = launcher::read_recent_log_lines(root_opt.as_deref(), log_lines.clamp(10, 200));
             Ok(json!({
                 "lastResult": last_result,
                 "recentLogLines": tail,
@@ -125,7 +133,8 @@ impl AgentHost for LauncherAgentHost {
             let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
                 return Err(AgentError::Tool("未找到 Runtime 根目录".to_string()));
             };
-            let mods: Vec<Value> = config_io::scan_mods(&root)
+            let cfg_root = prefs::runtime_config_dir().map_err(AgentError::Tool)?;
+            let mods: Vec<Value> = config_io::scan_mods(&root, &cfg_root)
                 .into_iter()
                 .map(|m| {
                     json!({
@@ -147,7 +156,7 @@ impl AgentHost for LauncherAgentHost {
                     })
                 })
                 .collect();
-            let loader_ui = config_io::read_loader_ui_config(Some(&root));
+            let loader_ui = config_io::read_loader_ui_config(Some(&cfg_root), Some(&root));
             Ok(json!({
                 "mods": mods,
                 "loaderUi": {
@@ -169,7 +178,8 @@ impl AgentHost for LauncherAgentHost {
             let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
                 return Err(AgentError::Tool("未找到 Runtime 根目录".to_string()));
             };
-            let mods = config_io::scan_mods(&root);
+            let cfg_root = prefs::runtime_config_dir().map_err(AgentError::Tool)?;
+            let mods = config_io::scan_mods(&root, &cfg_root);
             let record = mods
                 .into_iter()
                 .find(|m| m.id == mod_id)
@@ -199,8 +209,7 @@ impl AgentHost for LauncherAgentHost {
             if sanitized.is_empty() {
                 return Err(AgentError::InvalidConfig("没有可更新的配置项".to_string()));
             }
-            let cfg_path = root
-                .join("config")
+            let cfg_path = cfg_root
                 .join("mods")
                 .join(&record.id)
                 .join(&schema.config_file);
@@ -216,10 +225,6 @@ impl AgentHost for LauncherAgentHost {
         hide_uid: Option<bool>,
     ) -> BoxFuture<'_, Result<Value, AgentError>> {
         Box::pin(async move {
-            let p = prefs::load_prefs();
-            let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
-                return Err(AgentError::Tool("未找到 Runtime 根目录".to_string()));
-            };
             let mut updates = BTreeMap::new();
             if let Some(t) = toggle.filter(|s| !s.trim().is_empty()) {
                 updates.insert("toggle".to_string(), t.trim().to_string());
@@ -233,7 +238,8 @@ impl AgentHost for LauncherAgentHost {
             if updates.is_empty() {
                 return Err(AgentError::InvalidConfig("未提供任何 Loader UI 更新项".to_string()));
             }
-            let cfg_path = root.join("config").join("loader_ui.txt");
+            let cfg_root = prefs::runtime_config_dir().map_err(AgentError::Tool)?;
+            let cfg_path = cfg_root.join("loader_ui.txt");
             config_io::write_kv_file_atomic(&cfg_path, &updates).map_err(AgentError::Tool)?;
             Ok(json!({ "ok": true, "updated": updates }))
         })
@@ -245,11 +251,11 @@ impl AgentHost for LauncherAgentHost {
             let p = prefs::load_prefs();
             let (game_exe, _) = discovery::find_game_exe(&p);
             let game_exe = game_exe
-                .ok_or_else(|| AgentError::Tool("未找到 YuanShen.exe，请先指定游戏路径".to_string()))?;
+                .ok_or_else(|| AgentError::Tool("未找到 YuanShen.exe 或 GenshinImpact.exe，请先指定游戏路径".to_string()))?;
             let running = discovery::find_running_yuanshen();
             if !running.is_empty() {
                 return Err(AgentError::Tool(format!(
-                    "YuanShen.exe 已在运行（PID: {:?}）",
+                    "游戏已在运行（PID: {:?}）",
                     running
                 )));
             }
@@ -260,10 +266,9 @@ impl AgentHost for LauncherAgentHost {
                 runtime_root.unwrap_or_else(|| PathBuf::from("."))
             };
             let game_version = if inject {
-                discovery::discover_mappings(&root)
-                    .into_iter()
-                    .find(|m| m.core_exists)
-                    .map(|m| m.version)
+                let maps = discovery::discover_mappings(&root);
+                discovery::select_active_mapping(&maps, Some(&game_exe))
+                    .map(|m| m.version.clone())
                     .unwrap_or_else(|| "7.3.0".to_string())
             } else {
                 "7.3.0".to_string()
@@ -399,6 +404,35 @@ impl AgentHost for LauncherAgentHost {
                 "totalCount": res.total_count,
                 "cancelled": res.cancelled,
             }))
+        })
+    }
+
+    fn game_server_state(&self) -> BoxFuture<'_, Result<Value, AgentError>> {
+        Box::pin(async move {
+            let state = crate::server_switch::state(None).map_err(AgentError::Tool)?;
+            serde_json::to_value(state).map_err(|e| AgentError::Json(e.to_string()))
+        })
+    }
+
+    fn game_server_preview(&self, target: String) -> BoxFuture<'_, Result<Value, AgentError>> {
+        Box::pin(async move {
+            let preview = tauri::async_runtime::spawn_blocking(move || {
+                crate::server_switch::preview(None, target)
+            })
+            .await
+            .map_err(|e| AgentError::Tool(format!("换服预览任务失败：{e}")))?
+            .map_err(AgentError::Tool)?;
+            serde_json::to_value(preview).map_err(|e| AgentError::Json(e.to_string()))
+        })
+    }
+
+    fn game_server_switch(&self, target: String) -> BoxFuture<'_, Result<Value, AgentError>> {
+        let app = self.app.clone();
+        Box::pin(async move {
+            let res = crate::server_switch::switch(app, None, target)
+                .await
+                .map_err(AgentError::Tool)?;
+            serde_json::to_value(res).map_err(|e| AgentError::Json(e.to_string()))
         })
     }
 

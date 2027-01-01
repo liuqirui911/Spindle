@@ -1,0 +1,163 @@
+name: Release Runtime
+
+on:
+  push:
+    tags:
+      - 'runtime-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag override (e.g. runtime-v0.1.0)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish a GitHub Release'
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: 'Mark GitHub Release as prerelease'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release-runtime:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Resolve tag and package name
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+        run: |
+          $tag = if ($env:EVENT_NAME -eq 'push') {
+            $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $env:INPUT_TAG.Trim()
+          } else {
+            'runtime-v0.1.0'
+          }
+          $ver = if ($tag -match '^runtime-(.+)$') { $Matches[1] } else { $tag }
+          $pkgName = 'Spindle-Runtime-' + $ver
+          $shouldPublish = ($env:EVENT_NAME -eq 'push') -or ($env:INPUT_PUBLISH -eq 'true')
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          "package_name=$pkgName" >> $env:GITHUB_OUTPUT
+          "publish=$($shouldPublish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Configure and build Spindle.Runtime (Release x64)
+        shell: pwsh
+        run: |
+          cmake -S src\Spindle.Runtime -B build\runtime -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build\runtime --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Runtime verification tests
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\smoke.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests\spindle-map.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests\ui-schema.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests\unlock-api.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests\repo-hygiene.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Runtime release zip
+        shell: pwsh
+        env:
+          PKG_NAME: ${{ steps.meta.outputs.package_name }}
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-release.ps1 -PackageName $env:PKG_NAME
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compute release checksum
+        id: pkg
+        shell: pwsh
+        env:
+          PKG_NAME: ${{ steps.meta.outputs.package_name }}
+        run: |
+          $zipPath = 'build/share/' + $env:PKG_NAME + '.zip'
+          $sha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "sha_path=$zipPath.sha256" >> $env:GITHUB_OUTPUT
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Runtime release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spindle-runtime-release
+          path: |
+            build/share/*.zip
+            build/share/*.zip.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release (Runtime, AGPL v3.0)
+        if: steps.meta.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Spindle Runtime ${{ steps.meta.outputs.version }}
+          make_latest: 'false'
+          prerelease: ${{ inputs.prerelease == true }}
+          files: |
+            ${{ steps.pkg.outputs.zip_path }}
+            ${{ steps.pkg.outputs.sha_path }}
+          body: |
+            ## Spindle Runtime ${{ steps.meta.outputs.version }}
+
+            Standalone **Spindle Runtime** release package (native Win32 injector, `SpindleRuntime.dll`, adapter, and mappings). No mods are bundled; install mods separately via Spindle Mod Market (`liuqirui911/Spindle-Mods`).
+
+            - **License**: GNU AGPL v3.0 (see `LICENSE` inside the archive)
+            - **SHA-256** (`${{ steps.meta.outputs.package_name }}.zip`): `${{ steps.pkg.outputs.sha256 }}`
+            - **Companion Launcher**: Released separately under `launcher-v*` tags (MIT). Spindle Launcher downloads the latest `runtime-v*` package automatically into `.\runtime\`.
+
+      - name: Ensure Latest stays on Launcher
+        if: steps.meta.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUNTIME_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          $releasesJson = & gh api "repos/$env:REPO/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $releases = $releasesJson | ConvertFrom-Json
+          $launcherRelease = $releases | Where-Object {
+            (-not $_.draft) -and (-not $_.prerelease) -and ($_.tag_name -match '^launcher-')
+          } | Sort-Object -Property published_at -Descending | Select-Object -First 1
+
+          if ($launcherRelease) {
+            Write-Host ("Pinning GitHub Latest release to Launcher: " + $launcherRelease.tag_name)
+            & gh api -X PATCH ("repos/$env:REPO/releases/" + $launcherRelease.id) -f make_latest=true | Out-Null
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            # Without any published launcher-* release, GitHub auto-promotes the first
+            # non-prerelease runtime-* release to Latest. Mark it prerelease so Latest
+            # stays reserved for Launcher until the first launcher-* release lands.
+            $runtimeRelease = $releases | Where-Object { $_.tag_name -eq $env:RUNTIME_TAG } | Select-Object -First 1
+            if ($runtimeRelease -and (-not $runtimeRelease.prerelease)) {
+              Write-Host ("No launcher-* release exists yet; marking " + $env:RUNTIME_TAG + " as prerelease so Runtime does not occupy Latest.")
+              & gh api -X PATCH ("repos/$env:REPO/releases/" + $runtimeRelease.id) -F prerelease=true | Out-Null
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }

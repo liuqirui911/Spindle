@@ -1,4 +1,4 @@
-export type PageId = 'home' | 'mods' | 'miyoushe' | 'gacha' | 'agent' | 'diagnostics' | 'settings';
+export type PageId = 'home' | 'server' | 'mods' | 'miyoushe' | 'gacha' | 'agent' | 'diagnostics' | 'settings';
 
 export type BackgroundSource =
   | 'builtin'
@@ -34,6 +34,8 @@ export interface LauncherPrefs {
   downloadLang: 'zh-cn' | 'en-us' | 'ja-jp' | 'ko-kr' | string;
   downloadConcurrency: number;
   language: string;
+  modMarketIndexUrl?: string | null;
+  runtimeDownloadUrl?: string | null;
 }
 
 export interface BingMeta {
@@ -135,6 +137,64 @@ export interface ModRecord {
   configValues: Record<string, string>;
 }
 
+export interface ModMarketFileEntry {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface ModMarketItem {
+  id: string;
+  version: string;
+  title: string;
+  description: string;
+  directory: string;
+  dirName: string;
+  entry: string;
+  dependencies: Record<string, string>;
+  manifest: string;
+  ui: string | null;
+  fileCount: number;
+  totalSize: number;
+  files: ModMarketFileEntry[];
+  installed: boolean;
+  installedVersion: string | null;
+  installedDir: string | null;
+  updateAvailable: boolean;
+  localFilesVerified: boolean;
+}
+
+export interface ModMarketCatalog {
+  schemaVersion: number;
+  generatedAt: string;
+  repoUrl: string;
+  indexUrl: string;
+  fetchedAtMs: number;
+  fromCache: boolean;
+  mods: ModMarketItem[];
+}
+
+export interface ModMarketProgressEvent {
+  modId: string;
+  phase: 'verifying' | 'downloading' | 'installing' | 'done' | 'error' | string;
+  fileIndex: number;
+  fileCount: number;
+  currentFile: string;
+  bytesDownloaded: number;
+  bytesTotal: number;
+  message: string;
+}
+
+export interface ModMarketInstallResult {
+  modId: string;
+  dirName: string;
+  version: string;
+  installedFiles: number;
+  reusedFiles: number;
+  totalBytes: number;
+  workspace: WorkspaceSnapshot;
+}
+
 export interface LoaderUiConfig {
   configPath: string | null;
   configExists: boolean;
@@ -146,6 +206,7 @@ export interface LoaderUiConfig {
 
 export interface MappingVersionInfo {
   version: string;
+  module: string;
   coreJsonPath: string;
   coreExists: boolean;
   targetCount: number;
@@ -223,9 +284,37 @@ export interface LaunchFinishedEvent {
   result: LaunchResultSummary | null;
 }
 
+export interface RuntimeInstalledMeta {
+  releaseTag: string;
+  assetName: string;
+  assetSha256: string | null;
+  installedAtMs: number;
+  sourceUrl: string;
+}
+
+export interface RuntimeDownloadProgressEvent {
+  phase: 'resolving' | 'downloading' | 'extracting' | 'done' | 'cancelled' | 'error' | string;
+  message: string;
+  bytesDownloaded: number;
+  bytesTotal: number;
+  percent: number;
+  timestampMs: number;
+}
+
+export interface RuntimeInstallResult {
+  runtimeDir: string;
+  meta: RuntimeInstalledMeta;
+  preservedExtraMods: string[];
+  workspace: WorkspaceSnapshot;
+}
+
 export interface WorkspaceSnapshot {
   runtimeRoot: string | null;
   runtimeRootSource: string;
+  managedRuntimeDir: string | null;
+  appConfigDir: string | null;
+  logsDir: string | null;
+  runtimeMeta: RuntimeInstalledMeta | null;
   gameExe: string | null;
   gameExeSource: string;
   gameRunningPids: number[];
@@ -238,6 +327,7 @@ export interface WorkspaceSnapshot {
   lastRequestRaw: string | null;
   recentLogLines: string[];
   prefs: LauncherPrefs;
+  serverState: ServerState | null;
 }
 
 export interface LogFileEntry {
@@ -679,4 +769,94 @@ export interface AgentAutomationNotification {
   title: string;
   message: string;
   tone: 'info' | 'ok' | 'warn' | 'error' | string;
+}
+
+export interface ServerSchemeInfo {
+  id: 'cn' | 'bili' | 'os' | string;
+  label: string;
+  description: string;
+  exeName: string;
+  dataDir: string;
+  channel: number;
+  subChannel: number;
+  cps: string;
+  extraSdk: boolean;
+}
+
+export interface ServerState {
+  gameDir: string;
+  detected: boolean;
+  current: string;
+  currentLabel: string;
+  gameExe: string | null;
+  gameVersion: string | null;
+  channel: number | null;
+  subChannel: number | null;
+  cps: string | null;
+  configExists: boolean;
+  sdkInstalled: boolean;
+  sdkEntries: number;
+  installedLanguages: string[];
+  pendingRecovery: boolean;
+  blockers: string[];
+  warnings: string[];
+  schemes: ServerSchemeInfo[];
+}
+
+export interface PreviewChange {
+  path: string;
+  kind: 'changed' | 'added' | string;
+  size: number;
+  downloadBytes: number;
+}
+
+export interface SwitchPreview {
+  gameDir: string;
+  from: string;
+  to: string;
+  sourceTag: string;
+  targetTag: string;
+  upToDate: boolean;
+  needBranchConversion: boolean;
+  totalTargetFiles: number;
+  unchangedFiles: number;
+  changedFiles: number;
+  addedFiles: number;
+  removedFiles: number;
+  downloadChunks: number;
+  downloadBytes: number;
+  reusedChunks: number;
+  reusedBytes: number;
+  stageBytes: number;
+  metadataDownloadBytes: number;
+  sdkAction: 'install' | 'remove' | 'keep' | 'none' | string;
+  sdkVersion: string | null;
+  sdkDownloadBytes: number;
+  totalDownloadBytes: number;
+  warnings: string[];
+  blockers: string[];
+  topChanges: PreviewChange[];
+}
+
+export interface SwitchResult {
+  state: ServerState;
+  from: string;
+  to: string;
+  branchConverted: boolean;
+  sdkAction: string;
+  downloadedBytes: number;
+  durationMs: number;
+  warnings: string[];
+}
+
+export interface ServerProgressEvent {
+  phase: string;
+  message: string;
+  currentItem: string;
+  downloadedBytes: number;
+  totalDownloadBytes: number;
+  completedUnits: number;
+  totalUnits: number;
+  percent: number;
+  timestampMs: number;
 }

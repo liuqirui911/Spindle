@@ -1,4 +1,4 @@
-import { Activity, Blocks, Compass, Home, Menu, Settings, Sparkles, SquareTerminal } from 'lucide-react';
+import { Activity, ArrowLeftRight, Blocks, Compass, Home, Menu, Settings, Sparkles, SquareTerminal } from 'lucide-react';
 import { useI18n, type TranslationKey } from '../i18n';
 import type { PageId } from '../types';
 
@@ -11,6 +11,7 @@ interface NavRailProps {
 
 const PRIMARY_ITEMS: { id: PageId; labelKey: TranslationKey; icon: typeof Home }[] = [
   { id: 'home', labelKey: 'nav.home', icon: Home },
+  { id: 'server', labelKey: 'nav.server', icon: ArrowLeftRight },
   { id: 'mods', labelKey: 'nav.mods', icon: Blocks },
   { id: 'miyoushe', labelKey: 'nav.miyoushe', icon: Compass },
   { id: 'gacha', labelKey: 'nav.gacha', icon: Sparkles },

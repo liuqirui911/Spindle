@@ -33,11 +33,20 @@ import type {
   LogFileEntry,
   MapVerifyResult,
   MiyousheNewsFeed,
+  ModMarketCatalog,
+  ModMarketInstallResult,
+  ModMarketProgressEvent,
   MysAutoLoginEvent,
   MysQrPollResponse,
   MysQrStartResponse,
   MysWorkspaceState,
+  RuntimeDownloadProgressEvent,
+  RuntimeInstallResult,
+  ServerProgressEvent,
+  ServerState,
   SophonBuildInfo,
+  SwitchPreview,
+  SwitchResult,
   WorkspaceSnapshot,
 } from './types';
 
@@ -54,6 +63,10 @@ export function toMediaUrl(localPath: string, bust?: number): string {
 const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
   runtimeRoot: 'D:\\Spindle\\dist',
   runtimeRootSource: '预览模式',
+  managedRuntimeDir: 'D:\\Spindle\\runtime',
+  appConfigDir: 'C:\\Users\\demo\\AppData\\Roaming\\SpindleLauncher',
+  logsDir: 'C:\\Users\\demo\\AppData\\Roaming\\SpindleLauncher\\logs',
+  runtimeMeta: null,
   gameExe: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game\\YuanShen.exe',
   gameExeSource: '预览模式',
   gameRunningPids: [],
@@ -61,6 +74,7 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
   mappings: [
     {
       version: '7.3.0',
+      module: 'YuanShen.exe',
       coreJsonPath: 'D:\\Spindle\\dist\\mappings\\genshin\\7.3.0\\core.json',
       coreExists: true,
       targetCount: 131,
@@ -271,6 +285,31 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
     downloadLang: 'zh-cn',
     downloadConcurrency: 64,
     language: 'auto',
+    modMarketIndexUrl: null,
+    runtimeDownloadUrl: null,
+  },
+  serverState: {
+    gameDir: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game',
+    detected: true,
+    current: 'cn',
+    currentLabel: '国服官服',
+    gameExe: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game\\YuanShen.exe',
+    gameVersion: '7.3.0',
+    channel: 1,
+    subChannel: 1,
+    cps: 'mihoyo',
+    configExists: true,
+    sdkInstalled: false,
+    sdkEntries: 0,
+    installedLanguages: ['zh-cn'],
+    pendingRecovery: false,
+    blockers: [],
+    warnings: [],
+    schemes: [
+      { id: 'cn', label: '国服官服', description: '米哈游国服官服渠道', exeName: 'YuanShen.exe', dataDir: 'YuanShen_Data', channel: 1, subChannel: 1, cps: 'mihoyo', extraSdk: false },
+      { id: 'bili', label: 'B 服', description: '哔哩哔哩渠道', exeName: 'YuanShen.exe', dataDir: 'YuanShen_Data', channel: 14, subChannel: 0, cps: 'bilibili', extraSdk: true },
+      { id: 'os', label: '国际服', description: 'HoYoVerse 国际服', exeName: 'GenshinImpact.exe', dataDir: 'GenshinImpact_Data', channel: 1, subChannel: 0, cps: 'hoyoverse', extraSdk: false },
+    ],
   },
 };
 
@@ -388,11 +427,11 @@ export async function readImageDataUrl(path: string): Promise<string> {
 export async function pickGameExeDialog(): Promise<string | null> {
   if (!isTauriEnv()) return null;
   const result = await open({
-    title: '选择 YuanShen.exe',
+    title: '选择 YuanShen.exe / GenshinImpact.exe',
     multiple: false,
     directory: false,
     filters: [
-      { name: 'YuanShen.exe', extensions: ['exe'] },
+      { name: 'YuanShen.exe / GenshinImpact.exe', extensions: ['exe'] },
     ],
   });
   return typeof result === 'string' ? result : null;
@@ -653,6 +692,155 @@ export async function onDownloadProgress(
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<DownloadProgressEvent>('spindle://download-progress', (e) => handler(e.payload));
+}
+
+const PREVIEW_SERVER_SCHEMES = [
+  {
+    id: 'cn',
+    label: '国服官服',
+    description: '米哈游国服官服渠道，使用 YuanShen.exe 与 YuanShen_Data',
+    exeName: 'YuanShen.exe',
+    dataDir: 'YuanShen_Data',
+    channel: 1,
+    subChannel: 1,
+    cps: 'mihoyo',
+    extraSdk: false,
+  },
+  {
+    id: 'bili',
+    label: 'B 服',
+    description: '哔哩哔哩渠道，官方渠道 SDK + YuanShen.exe',
+    exeName: 'YuanShen.exe',
+    dataDir: 'YuanShen_Data',
+    channel: 14,
+    subChannel: 0,
+    cps: 'bilibili',
+    extraSdk: true,
+  },
+  {
+    id: 'os',
+    label: '国际服',
+    description: 'HoYoVerse 国际服，使用 GenshinImpact.exe 与 GenshinImpact_Data',
+    exeName: 'GenshinImpact.exe',
+    dataDir: 'GenshinImpact_Data',
+    channel: 1,
+    subChannel: 0,
+    cps: 'mihoyo',
+    extraSdk: false,
+  },
+];
+
+function previewServerState(gameDir?: string | null): ServerState {
+  const dir = gameDir || PREVIEW_SNAPSHOT.gameExe?.replace(/[\\/][^\\/]+$/, '') || '';
+  return {
+    gameDir: dir,
+    detected: true,
+    current: 'cn',
+    currentLabel: '国服官服',
+    gameExe: PREVIEW_SNAPSHOT.gameExe,
+    gameVersion: '7.3.0',
+    channel: 1,
+    subChannel: 1,
+    cps: 'mihoyo',
+    configExists: false,
+    sdkInstalled: false,
+    sdkEntries: 0,
+    installedLanguages: ['zh-cn'],
+    pendingRecovery: false,
+    blockers: [],
+    warnings: ['预览模式：使用示例服务器状态'],
+    schemes: PREVIEW_SERVER_SCHEMES,
+  };
+}
+
+export async function getGameServerState(gameDir?: string | null): Promise<ServerState> {
+  if (!isTauriEnv()) return previewServerState(gameDir);
+  return invoke<ServerState>('game_server_state', { gameDir: gameDir ?? null });
+}
+
+export async function previewGameServerSwitch(
+  gameDir: string | null,
+  target: string,
+): Promise<SwitchPreview> {
+  if (!isTauriEnv()) {
+    const state = previewServerState(gameDir);
+    const from = state.current;
+    const branch = (from === 'os') !== (target === 'os');
+    const sdkAction = target === 'bili' ? 'install' : from === 'bili' ? 'remove' : 'none';
+    const sdkBytes = sdkAction === 'install' ? 84_988_032 : 0;
+    const gameBytes = branch ? 262_842_481 : 0;
+    return {
+      gameDir: state.gameDir,
+      from,
+      to: target,
+      sourceTag: '7.3.0',
+      targetTag: '7.3.0',
+      upToDate: from === target && sdkAction === 'none',
+      needBranchConversion: branch,
+      totalTargetFiles: branch ? 3052 : 0,
+      unchangedFiles: branch ? 2993 : 0,
+      changedFiles: branch ? 58 : 0,
+      addedFiles: branch ? 1 : 0,
+      removedFiles: branch ? 1 : 0,
+      downloadChunks: branch ? 424 : 0,
+      downloadBytes: gameBytes,
+      reusedChunks: branch ? 219 : 0,
+      reusedBytes: branch ? 282_041_498 : 0,
+      stageBytes: branch ? 914_570_680 : 0,
+      metadataDownloadBytes: branch ? 21_535_584 : 0,
+      sdkAction,
+      sdkVersion: sdkAction === 'install' ? '5.0.4' : null,
+      sdkDownloadBytes: sdkBytes,
+      totalDownloadBytes: gameBytes + sdkBytes,
+      warnings: ['预览模式：示例差量数据'],
+      blockers: [],
+      topChanges: branch
+        ? [
+            { path: 'GenshinImpact.exe', kind: 'added', size: 365_295_016, downloadBytes: 152_627_664 },
+            {
+              path: 'GenshinImpact_Data/Managed/Metadata/global-metadata.dat',
+              kind: 'changed',
+              size: 85_309_540,
+              downloadBytes: 62_821_197,
+            },
+            {
+              path: 'GenshinImpact_Data/Native/Data/Metadata/global-metadata.dat',
+              kind: 'changed',
+              size: 85_309_540,
+              downloadBytes: 62_821_197,
+            },
+          ]
+        : [],
+    };
+  }
+  return invoke<SwitchPreview>('game_server_preview', { gameDir: gameDir ?? null, target });
+}
+
+export async function switchGameServer(
+  gameDir: string | null,
+  target: string,
+): Promise<SwitchResult> {
+  if (!isTauriEnv()) {
+    throw new Error('浏览器预览模式不执行换服，请使用 Tauri 桌面端。');
+  }
+  return invoke<SwitchResult>('game_server_switch', { gameDir: gameDir ?? null, target });
+}
+
+export async function cancelGameServerSwitch(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('game_server_cancel');
+}
+
+export async function getGameServerProgress(): Promise<ServerProgressEvent | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<ServerProgressEvent | null>('game_server_progress');
+}
+
+export async function onServerProgress(
+  handler: (event: ServerProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<ServerProgressEvent>('spindle://server-progress', (e) => handler(e.payload));
 }
 
 export async function fetchMiyousheNews(forceRefresh = false): Promise<MiyousheNewsFeed> {
@@ -1601,4 +1789,114 @@ export async function onAgentEvent(
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<AgentAutomationNotification>('spindle://agent-event', (e) => handler(e.payload));
+}
+
+const PREVIEW_MOD_MARKET: ModMarketCatalog = {
+  schemaVersion: 1,
+  generatedAt: new Date().toISOString(),
+  repoUrl: 'https://github.com/liuqirui911/Spindle-Mods',
+  indexUrl: 'https://raw.githubusercontent.com/liuqirui911/Spindle-Mods/master/index.json',
+  fetchedAtMs: Date.now(),
+  fromCache: false,
+  mods: [
+    {
+      id: 'spindle.sample.fps_unlock',
+      version: '0.1.0',
+      title: '帧率 · 视野 · 大招',
+      description: '调整目标帧率、视野角度（FOV）与大招动画镜头，写入 fps_unlock.txt 并热重载。',
+      directory: 'mods/fps_unlock',
+      dirName: 'fps_unlock',
+      entry: 'fps_unlock.dll',
+      dependencies: { spindle: '>=0.1.0', genshin: '7.3.*' },
+      manifest: 'mods/fps_unlock/spindle.mod.json',
+      ui: 'mods/fps_unlock/spindle.ui.json',
+      fileCount: 3,
+      totalSize: 211_823,
+      files: [],
+      installed: true,
+      installedVersion: '0.1.0',
+      installedDir: 'D:\\Spindle\\dist\\mods\\fps_unlock',
+      updateAvailable: false,
+      localFilesVerified: true,
+    },
+    {
+      id: 'fsr_bridge',
+      version: '0.1.0',
+      title: 'FSR Bridge',
+      description: 'Genshin FSR Bridge 超分/帧生成宿主；修改 fsr_bridge.txt 后重启游戏生效。',
+      directory: 'mods/fsr_bridge',
+      dirName: 'fsr_bridge',
+      entry: 'fsr_bridge.dll',
+      dependencies: { spindle: '>=0.1.0', genshin: '7.3.*' },
+      manifest: 'mods/fsr_bridge/spindle.mod.json',
+      ui: 'mods/fsr_bridge/spindle.ui.json',
+      fileCount: 10,
+      totalSize: 60_202_267,
+      files: [],
+      installed: false,
+      installedVersion: null,
+      installedDir: null,
+      updateAvailable: false,
+      localFilesVerified: false,
+    },
+  ],
+};
+
+export async function modMarketFetch(forceRefresh = false): Promise<ModMarketCatalog> {
+  if (!isTauriEnv()) {
+    void forceRefresh;
+    return structuredClone(PREVIEW_MOD_MARKET);
+  }
+  return invoke<ModMarketCatalog>('mod_market_fetch', { forceRefresh });
+}
+
+export async function modMarketInstall(modId: string): Promise<ModMarketInstallResult> {
+  if (!isTauriEnv()) {
+    throw new Error('预览模式下不执行模组下载与安装，请在桌面启动器中操作。');
+  }
+  return invoke<ModMarketInstallResult>('mod_market_install', { modId });
+}
+
+export async function modMarketUninstall(modId: string): Promise<WorkspaceSnapshot> {
+  if (!isTauriEnv()) {
+    previewState = {
+      ...previewState,
+      mods: previewState.mods.filter((m) => m.id !== modId),
+    };
+    return structuredClone(previewState);
+  }
+  return invoke<WorkspaceSnapshot>('mod_market_uninstall', { modId });
+}
+
+export async function onModMarketProgress(
+  handler: (event: ModMarketProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<ModMarketProgressEvent>('spindle://mod-market-progress', (e) => handler(e.payload));
+}
+
+export async function downloadRuntime(customUrl?: string | null): Promise<RuntimeInstallResult> {
+  if (!isTauriEnv()) {
+    throw new Error('预览模式下不执行 Runtime 下载，请在桌面启动器中操作。');
+  }
+  return invoke<RuntimeInstallResult>('runtime_download', { customUrl: customUrl ?? null });
+}
+
+export async function cancelRuntimeDownload(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('runtime_cancel_download');
+}
+
+export async function getRuntimeDownloadProgress(): Promise<RuntimeDownloadProgressEvent | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<RuntimeDownloadProgressEvent | null>('runtime_download_progress');
+}
+
+export async function onRuntimeDownloadProgress(
+  handler: (event: RuntimeDownloadProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<RuntimeDownloadProgressEvent>('spindle://runtime-download-progress', (e) =>
+    handler(e.payload),
+  );
 }

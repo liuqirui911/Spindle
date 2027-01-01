@@ -8,15 +8,19 @@ mod game_auth;
 mod game_scan;
 mod launcher;
 mod miyoushe;
+mod mod_market;
 mod models;
 mod prefs;
+mod runtime_manager;
+mod server_switch;
 
 use crate::models::{
     BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent, DownloadRequest,
     GachaImportResult, GachaRecordsPage, GachaSyncResult, GachaWorkspaceState, GameScanResult,
     HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem, LogFileEntry,
-    MapVerifyResult, MiyousheNewsFeed, MysQrPollResponse, MysQrStartResponse, MysWorkspaceState,
-    SophonBuildInfo, WorkspaceSnapshot,
+    MapVerifyResult, MiyousheNewsFeed, ModMarketCatalog, ModMarketInstallResult,
+    MysQrPollResponse, MysQrStartResponse, MysWorkspaceState, RuntimeDownloadProgressEvent,
+    RuntimeInstallResult, SophonBuildInfo, WorkspaceSnapshot,
 };
 
 pub fn run_cli_game_scan(out_path: &str) -> i32 {
@@ -24,31 +28,51 @@ pub fn run_cli_game_scan(out_path: &str) -> i32 {
 }
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use spindle_game_server::{ServerProgress, ServerState, SwitchPreview, SwitchResult};
 use tauri::{AppHandle, Manager};
 
 fn build_snapshot(p: LauncherPrefs) -> WorkspaceSnapshot {
     let (runtime_root, runtime_root_source) = discovery::resolve_runtime_root(&p);
+    let managed_runtime_dir = discovery::managed_runtime_dir();
+    let app_config_dir = prefs::app_config_dir().ok();
+    let runtime_config_dir = prefs::runtime_config_dir().ok();
+    let logs_dir = prefs::runtime_logs_dir().ok();
+    let runtime_meta = runtime_root
+        .as_deref()
+        .and_then(runtime_manager::read_installed_meta);
     let (game_exe, game_exe_source) = discovery::find_game_exe(&p);
     let game_running_pids = discovery::find_running_yuanshen();
 
-    let (mappings, mods, last_result, last_request_raw, recent_log_lines) =
-        if let Some(ref root) = runtime_root {
-            (
-                discovery::discover_mappings(root),
-                config_io::scan_mods(root),
-                launcher::read_last_result(root),
-                launcher::read_last_request_raw(root),
-                launcher::read_recent_log_lines(root, 40),
-            )
-        } else {
-            (Vec::new(), Vec::new(), None, None, Vec::new())
-        };
+    let (mut mappings, mods) = if let Some(ref root) = runtime_root {
+        let cfg_root = runtime_config_dir
+            .clone()
+            .unwrap_or_else(|| root.join("config"));
+        (
+            discovery::discover_mappings(root),
+            config_io::scan_mods(root, &cfg_root),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let last_result = launcher::read_last_result(runtime_root.as_deref());
+    let last_request_raw = launcher::read_last_request_raw(runtime_root.as_deref());
+    let recent_log_lines = launcher::read_recent_log_lines(runtime_root.as_deref(), 40);
 
-    let active_mapping_version = mappings
-        .iter()
-        .find(|m| m.core_exists)
+    // Put the mapping for the currently selected executable first so UI
+    // consumers that pick the first core_exists entry see CN or OS correctly.
+    if let Some(module) = game_exe
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string())
+    {
+        mappings.sort_by_key(|m| if m.module.eq_ignore_ascii_case(&module) { 0u8 } else { 1u8 });
+    }
+    let active_mapping_version = discovery::select_active_mapping(&mappings, game_exe.as_deref())
         .map(|m| m.version.clone());
-    let loader_ui = config_io::read_loader_ui_config(runtime_root.as_deref());
+    let loader_ui = config_io::read_loader_ui_config(
+        runtime_config_dir.as_deref(),
+        runtime_root.as_deref(),
+    );
     let preflight = launcher::run_preflight(
         runtime_root.as_deref(),
         game_exe.as_deref(),
@@ -57,9 +81,19 @@ fn build_snapshot(p: LauncherPrefs) -> WorkspaceSnapshot {
         &mods,
     );
 
+    let server_state = game_exe
+        .as_ref()
+        .and_then(|p| p.parent())
+        .filter(|dir| dir.is_dir())
+        .map(spindle_game_server::detect_game_server);
+
     WorkspaceSnapshot {
         runtime_root: runtime_root.map(|r| r.to_string_lossy().to_string()),
         runtime_root_source,
+        managed_runtime_dir: managed_runtime_dir.map(|r| r.to_string_lossy().to_string()),
+        app_config_dir: app_config_dir.map(|r| r.to_string_lossy().to_string()),
+        logs_dir: logs_dir.map(|r| r.to_string_lossy().to_string()),
+        runtime_meta,
         game_exe: game_exe.map(|g| g.to_string_lossy().to_string()),
         game_exe_source,
         game_running_pids,
@@ -72,6 +106,7 @@ fn build_snapshot(p: LauncherPrefs) -> WorkspaceSnapshot {
         last_request_raw,
         recent_log_lines,
         prefs: p,
+        server_state,
     }
 }
 
@@ -87,8 +122,8 @@ fn update_prefs(mut new_prefs: LauncherPrefs) -> Result<WorkspaceSnapshot, Strin
     new_prefs.language = config_io::normalize_language_setting(&new_prefs.language);
     prefs::save_prefs(&new_prefs)?;
     if new_prefs.language != prev.language {
-        if let (Some(root), _) = discovery::resolve_runtime_root(&new_prefs) {
-            let cfg_path = root.join("config").join("loader_ui.txt");
+        if let Ok(cfg_root) = prefs::runtime_config_dir() {
+            let cfg_path = cfg_root.join("loader_ui.txt");
             let mut updates = BTreeMap::new();
             updates.insert("language".to_string(), new_prefs.language.clone());
             let _ = config_io::write_kv_file_atomic(&cfg_path, &updates);
@@ -106,7 +141,8 @@ fn save_mod_config(
     let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
         return Err("未找到 Runtime 根目录".to_string());
     };
-    let mods = config_io::scan_mods(&root);
+    let cfg_root = prefs::runtime_config_dir()?;
+    let mods = config_io::scan_mods(&root, &cfg_root);
     let record = mods
         .into_iter()
         .find(|m| m.id == mod_id)
@@ -117,8 +153,7 @@ fn save_mod_config(
     if !config_io::is_safe_config_file(&schema.config_file) {
         return Err("配置文件名非法".to_string());
     }
-    let cfg_path = root
-        .join("config")
+    let cfg_path = cfg_root
         .join("mods")
         .join(&record.id)
         .join(&schema.config_file);
@@ -132,7 +167,8 @@ fn reset_mod_config(mod_id: String) -> Result<WorkspaceSnapshot, String> {
     let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
         return Err("未找到 Runtime 根目录".to_string());
     };
-    let mods = config_io::scan_mods(&root);
+    let cfg_root = prefs::runtime_config_dir()?;
+    let mods = config_io::scan_mods(&root, &cfg_root);
     let record = mods
         .into_iter()
         .find(|m| m.id == mod_id)
@@ -144,8 +180,7 @@ fn reset_mod_config(mod_id: String) -> Result<WorkspaceSnapshot, String> {
         return Err("配置文件名非法".to_string());
     }
     let defaults = config_io::default_values_for_schema(&schema);
-    let cfg_path = root
-        .join("config")
+    let cfg_path = cfg_root
         .join("mods")
         .join(&record.id)
         .join(&schema.config_file);
@@ -161,10 +196,8 @@ fn save_loader_config(
     language: Option<String>,
 ) -> Result<WorkspaceSnapshot, String> {
     let mut p = prefs::load_prefs();
-    let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
-        return Err("未找到 Runtime 根目录".to_string());
-    };
-    let cfg_path = root.join("config").join("loader_ui.txt");
+    let cfg_root = prefs::runtime_config_dir()?;
+    let cfg_path = cfg_root.join("loader_ui.txt");
     let mut updates = BTreeMap::new();
     updates.insert("toggle".to_string(), toggle.trim().to_string());
     updates.insert("scale".to_string(), scale.clamp(65, 100).to_string());
@@ -187,7 +220,8 @@ async fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<()
     let p = prefs::load_prefs();
     let inject = inject_override.unwrap_or(p.inject_enabled);
     let (game_exe, _) = discovery::find_game_exe(&p);
-    let game_exe = game_exe.ok_or_else(|| "未找到 YuanShen.exe，请先指定游戏路径".to_string())?;
+    let game_exe = game_exe
+        .ok_or_else(|| "未找到 YuanShen.exe 或 GenshinImpact.exe，请先指定游戏路径".to_string())?;
     let running = discovery::find_running_yuanshen();
     if !running.is_empty() {
         let pids = running
@@ -195,7 +229,7 @@ async fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<()
             .map(|id| id.to_string())
             .collect::<Vec<_>>()
             .join(", ");
-        return Err(format!("YuanShen.exe 已在运行（PID: {pids}），请先关闭游戏"));
+        return Err(format!("游戏已在运行（PID: {pids}），请先关闭游戏"));
     }
 
     let (runtime_root, _) = discovery::resolve_runtime_root(&p);
@@ -205,10 +239,9 @@ async fn launch_game(app: AppHandle, inject_override: Option<bool>) -> Result<()
         runtime_root.unwrap_or_else(|| PathBuf::from("."))
     };
     let game_version = if inject {
-        discovery::discover_mappings(&root)
-            .into_iter()
-            .find(|m| m.core_exists)
-            .map(|m| m.version)
+        let mappings = discovery::discover_mappings(&root);
+        discovery::select_active_mapping(&mappings, Some(&game_exe))
+            .map(|m| m.version.clone())
             .unwrap_or_else(|| "7.3.0".to_string())
     } else {
         "7.3.0".to_string()
@@ -235,27 +268,28 @@ async fn verify_map_hash(version: String) -> Result<MapVerifyResult, String> {
     let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
         return Err("未找到 Runtime 根目录".to_string());
     };
-    tauri::async_runtime::spawn_blocking(move || discovery::verify_map_sha256(&root, &version))
-        .await
-        .map_err(|e| format!("校验任务失败: {e}"))?
+    let module = discovery::find_game_exe(&p)
+        .0
+        .map(|exe| discovery::game_module_name(&exe));
+    tauri::async_runtime::spawn_blocking(move || {
+        discovery::verify_map_sha256(&root, &version, module.as_deref())
+    })
+    .await
+    .map_err(|e| format!("校验任务失败: {e}"))?
 }
 
 #[tauri::command]
 fn list_log_files() -> Result<Vec<LogFileEntry>, String> {
     let p = prefs::load_prefs();
-    let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
-        return Ok(Vec::new());
-    };
-    Ok(launcher::list_log_files(&root))
+    let (runtime_root, _) = discovery::resolve_runtime_root(&p);
+    Ok(launcher::list_log_files(runtime_root.as_deref()))
 }
 
 #[tauri::command]
 fn read_log_file(path: String) -> Result<String, String> {
     let p = prefs::load_prefs();
-    let (Some(root), _) = discovery::resolve_runtime_root(&p) else {
-        return Err("未找到 Runtime 根目录".to_string());
-    };
-    launcher::read_log_file_content(&root, &path)
+    let (runtime_root, _) = discovery::resolve_runtime_root(&p);
+    launcher::read_log_file_content(runtime_root.as_deref(), &path)
 }
 
 #[tauri::command]
@@ -342,12 +376,15 @@ async fn start_game_download(
     let mode = request.mode.clone();
     let evt = downloader::start_download_job(app, request).await?;
     if mode != "verify" {
-        let exe_candidate = PathBuf::from(&target_dir).join("YuanShen.exe");
-        if exe_candidate.is_file() {
-            let mut p = prefs::load_prefs();
-            if p.game_exe.as_deref().unwrap_or("").trim().is_empty() {
-                p.game_exe = Some(exe_candidate.to_string_lossy().to_string());
-                let _ = prefs::save_prefs(&p);
+        for name in ["YuanShen.exe", "GenshinImpact.exe"] {
+            let exe_candidate = PathBuf::from(&target_dir).join(name);
+            if exe_candidate.is_file() {
+                let mut p = prefs::load_prefs();
+                if p.game_exe.as_deref().unwrap_or("").trim().is_empty() {
+                    p.game_exe = Some(exe_candidate.to_string_lossy().to_string());
+                    let _ = prefs::save_prefs(&p);
+                }
+                break;
             }
         }
     }
@@ -625,6 +662,80 @@ fn open_external_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn mod_market_fetch(force_refresh: Option<bool>) -> Result<ModMarketCatalog, String> {
+    let p = prefs::load_prefs();
+    mod_market::fetch_catalog(&p, force_refresh.unwrap_or(false)).await
+}
+
+#[tauri::command]
+async fn mod_market_install(
+    app: AppHandle,
+    mod_id: String,
+) -> Result<ModMarketInstallResult, String> {
+    let p = prefs::load_prefs();
+    mod_market::install_mod(&app, &p, &mod_id).await
+}
+
+#[tauri::command]
+fn mod_market_uninstall(mod_id: String) -> Result<WorkspaceSnapshot, String> {
+    let p = prefs::load_prefs();
+    mod_market::uninstall_mod(&p, &mod_id)
+}
+
+#[tauri::command]
+fn game_server_state(game_dir: Option<String>) -> Result<ServerState, String> {
+    server_switch::state(game_dir)
+}
+
+#[tauri::command]
+async fn game_server_preview(
+    game_dir: Option<String>,
+    target: String,
+) -> Result<SwitchPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || server_switch::preview(game_dir, target))
+        .await
+        .map_err(|e| format!("换服预览任务失败：{e}"))?
+}
+
+#[tauri::command]
+async fn game_server_switch(
+    app: AppHandle,
+    game_dir: Option<String>,
+    target: String,
+) -> Result<SwitchResult, String> {
+    server_switch::switch(app, game_dir, target).await
+}
+
+#[tauri::command]
+fn game_server_cancel() -> bool {
+    server_switch::cancel_switch()
+}
+
+#[tauri::command]
+fn game_server_progress() -> Option<ServerProgress> {
+    server_switch::current_progress()
+}
+
+#[tauri::command]
+async fn runtime_download(
+    app: AppHandle,
+    custom_url: Option<String>,
+) -> Result<RuntimeInstallResult, String> {
+    let p = prefs::load_prefs();
+    runtime_manager::download_and_install(&app, &p, custom_url).await
+}
+
+#[tauri::command]
+fn runtime_cancel_download() -> bool {
+    runtime_manager::cancel_download()
+}
+
+#[tauri::command]
+fn runtime_download_progress() -> Option<RuntimeDownloadProgressEvent> {
+    runtime_manager::current_progress()
+}
+
+#[tauri::command]
 async fn scan_game_exe(allow_elevate: Option<bool>) -> Result<GameScanResult, String> {
     let allow = allow_elevate.unwrap_or(true);
     tauri::async_runtime::spawn_blocking(move || game_scan::scan_with_optional_elevation(allow))
@@ -704,7 +815,18 @@ pub fn run() {
             agent_run_automation_now,
             agent_get_automation_logs,
             open_external_url,
+            mod_market_fetch,
+            mod_market_install,
+            mod_market_uninstall,
             scan_game_exe,
+            game_server_state,
+            game_server_preview,
+            game_server_switch,
+            game_server_cancel,
+            game_server_progress,
+            runtime_download,
+            runtime_cancel_download,
+            runtime_download_progress,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spindle Launcher");

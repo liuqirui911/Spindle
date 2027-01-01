@@ -300,6 +300,7 @@ add_custom_target(SpindleStage ALL
     "${SPINDLE_DIST_DIR}/bin"
     "${SPINDLE_DIST_DIR}/adapters/genshin"
     "${SPINDLE_DIST_DIR}/mappings/genshin/7.3.0"
+    "${SPINDLE_DIST_DIR}/mappings/genshin-os/7.3.0"
     "${SPINDLE_DIST_DIR}/mods/fps_unlock"
     "${SPINDLE_DIST_DIR}/mods/team_switch_skip"
     "${SPINDLE_DIST_DIR}/mods/freecam"
@@ -323,6 +324,15 @@ add_custom_target(SpindleStage ALL
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
     "${SPINDLE_REPO_ROOT}/mappings/genshin/7.3.0/spindle.map.sha256"
     "${SPINDLE_DIST_DIR}/mappings/genshin/7.3.0/spindle.map.sha256"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "${SPINDLE_REPO_ROOT}/mappings/genshin-os/7.3.0/core.json"
+    "${SPINDLE_DIST_DIR}/mappings/genshin-os/7.3.0/core.json"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "${SPINDLE_REPO_ROOT}/mappings/genshin-os/7.3.0/spindle.map"
+    "${SPINDLE_DIST_DIR}/mappings/genshin-os/7.3.0/spindle.map"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "${SPINDLE_REPO_ROOT}/mappings/genshin-os/7.3.0/spindle.map.sha256"
+    "${SPINDLE_DIST_DIR}/mappings/genshin-os/7.3.0/spindle.map.sha256"
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different
     "$<TARGET_FILE:SpindleSampleFpsUnlock>" "${SPINDLE_DIST_DIR}/mods/fps_unlock/fps_unlock.dll"
   COMMAND "${CMAKE_COMMAND}" -E copy_if_different

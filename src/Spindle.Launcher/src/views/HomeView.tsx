@@ -56,6 +56,8 @@ interface HomeViewProps {
   gameScanning: boolean;
   onOpenGameDir: () => void;
   onOpenDownload: () => void;
+  onDownloadRuntime: () => void;
+  runtimeDownloading: boolean;
   downloadProgress: DownloadProgressEvent | null;
   newsFeed: MiyousheNewsFeed | null;
   newsLoading: boolean;
@@ -98,6 +100,8 @@ export function HomeView({
   gameScanning,
   onOpenGameDir,
   onOpenDownload,
+  onDownloadRuntime,
+  runtimeDownloading,
   downloadProgress,
   newsFeed,
   newsLoading,
@@ -261,10 +265,27 @@ export function HomeView({
                       onClick={onPickGameExe}
                     >
                       {snapshot.gameExe
-                        ? `PC · ${snapshot.activeMappingVersion ?? t('common.unknown')}`
+                        ? `${snapshot.gameExe.replace(/\//g, '\\').split('\\').pop() || 'PC'} · ${snapshot.activeMappingVersion ?? t('common.unknown')}`
                         : t('common.notDetected')}
                     </button>
                   </div>
+                  {snapshot.serverState?.detected ? (
+                    <div className="overview-row">
+                      <span className="overview-key">{t('home.server')}</span>
+                      <button
+                        type="button"
+                        className="overview-val link-btn"
+                        onClick={() => onNavigate('server')}
+                      >
+                        {snapshot.serverState.current === 'os'
+                          ? t('server.schemeOs')
+                          : snapshot.serverState.current === 'bili'
+                            ? t('server.schemeBili')
+                            : t('server.schemeCn')}
+                        {snapshot.serverState.pendingRecovery ? ` · ${t('server.pendingRecovery')}` : ''}
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="overview-row">
                     <span className="overview-key">{t('home.coreMapping')}</span>
                     <span className="overview-val mono">
@@ -460,9 +481,16 @@ export function HomeView({
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => onNavigate('mods', 'config')}
+              disabled={runtimeDownloading}
+              onClick={() =>
+                snapshot.runtimeRoot ? onNavigate('mods', 'config') : onDownloadRuntime()
+              }
             >
-              {t('home.configure')}
+              {snapshot.runtimeRoot
+                ? t('home.configure')
+                : runtimeDownloading
+                  ? t('settings.runtimeDownloading')
+                  : t('home.downloadRuntime')}
             </button>
           </div>
 
@@ -581,6 +609,16 @@ export function HomeView({
             }}
           >
             <span>{t('home.menuOpenGameDir')}</span>
+          </button>
+          <button
+            type="button"
+            className="context-menu-item"
+            onClick={() => {
+              setMenuPos(null);
+              onNavigate('server');
+            }}
+          >
+            <span>{t('home.menuSwitchServer')}</span>
           </button>
         </div>
       ) : null}

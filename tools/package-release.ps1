@@ -39,6 +39,18 @@ function Assert-NoPrivateResearch {
     }
 }
 
+function Assert-NoBundledMods {
+    param([string]$Root, [string]$Label)
+    $modFiles = @(Get-ChildItem -LiteralPath $Root -Recurse -File -Force | Where-Object {
+        $relative = $_.FullName.Substring($Root.Length + 1)
+        ($relative -match '(^|[\\/])mods[\\/]') -or ($relative -match '(^|[\\/])config[\\/]mods([\\/]|$)') -or ($_.Name -match '^spindle\.(mod|ui)\.json$')
+    })
+    if ($modFiles.Count -gt 0) {
+        $list = ($modFiles | ForEach-Object { $_.FullName.Substring($Root.Length + 1) }) -join ', '
+        throw ('release packages must not bundle any mods in ' + $Label + ': ' + $list)
+    }
+}
+
 $requiredDist = @(
     'SpindleLauncher.exe',
     'bin\SpindleInjector.exe',
@@ -47,17 +59,9 @@ $requiredDist = @(
     'mappings\genshin\7.3.0\core.json',
     'mappings\genshin\7.3.0\spindle.map',
     'mappings\genshin\7.3.0\spindle.map.sha256',
-    'mods\fps_unlock\fps_unlock.dll',
-    'mods\fps_unlock\spindle.mod.json',
-    'mods\fps_unlock\spindle.ui.json',
-    'mods\team_switch_skip\team_switch_skip.dll',
-    'mods\team_switch_skip\spindle.mod.json',
-    'mods\freecam\freecam.dll',
-    'mods\freecam\spindle.mod.json',
-    'mods\freecam\spindle.ui.json',
-    'mods\unlock\unlock.dll',
-    'mods\unlock\spindle.mod.json',
-    'mods\unlock\spindle.ui.json'
+    'mappings\genshin-os\7.3.0\core.json',
+    'mappings\genshin-os\7.3.0\spindle.map',
+    'mappings\genshin-os\7.3.0\spindle.map.sha256'
 )
 foreach ($rel in $requiredDist) {
     $p = Join-Path $DistDir $rel
@@ -80,6 +84,10 @@ foreach ($name in $templateFiles) {
         throw ("release template is missing " + $name)
     }
 }
+$RuntimeLicensePath = Join-Path $RepoRoot 'src\Spindle.Runtime\LICENSE'
+if (-not (Test-Path -LiteralPath $RuntimeLicensePath -PathType Leaf)) {
+    throw ('missing Runtime AGPL v3.0 LICENSE file: ' + $RuntimeLicensePath)
+}
 
 $mapPath = Join-Path $DistDir 'mappings\genshin\7.3.0\spindle.map'
 $sidecarPath = Join-Path $DistDir 'mappings\genshin\7.3.0\spindle.map.sha256'
@@ -87,6 +95,13 @@ $mapHash = Get-FileSha256 $mapPath
 $sidecarHash = ((Get-Content -LiteralPath $sidecarPath -Raw).Trim() -split '\s+')[0]
 if ($mapHash -ine $sidecarHash) {
     throw ("spindle.map SHA256 does not match sidecar: actual=" + $mapHash + " sidecar=" + $sidecarHash)
+}
+$osMapPath = Join-Path $DistDir 'mappings\genshin-os\7.3.0\spindle.map'
+$osSidecarPath = Join-Path $DistDir 'mappings\genshin-os\7.3.0\spindle.map.sha256'
+$osMapHash = Get-FileSha256 $osMapPath
+$osSidecarHash = ((Get-Content -LiteralPath $osSidecarPath -Raw).Trim() -split '\s+')[0]
+if ($osMapHash -ine $osSidecarHash) {
+    throw ("OS spindle.map SHA256 does not match sidecar: actual=" + $osMapHash + " sidecar=" + $osSidecarHash)
 }
 
 if (-not (Test-Path -LiteralPath $ShareRoot)) {
@@ -101,21 +116,22 @@ foreach ($dir in @('bin', 'adapters', 'mappings')) {
     Copy-Item -LiteralPath (Join-Path $DistDir $dir) -Destination (Join-Path $StageDir $dir) -Recurse -Force
 }
 Copy-Item -LiteralPath (Join-Path $DistDir 'SpindleLauncher.exe') -Destination (Join-Path $StageDir 'SpindleLauncher.exe') -Force
-# Copy only the mods that belong to the release so stale dist folders never leak into the package.
+# Release packages intentionally ship zero mods; mods are installed separately via Mod Market.
 $modsStage = Join-Path $StageDir 'mods'
 New-Item -ItemType Directory -Force -Path $modsStage | Out-Null
-foreach ($mod in @('fps_unlock', 'team_switch_skip', 'freecam', 'unlock')) {
-    Copy-Item -LiteralPath (Join-Path $DistDir ('mods\' + $mod)) -Destination (Join-Path $modsStage $mod) -Recurse -Force
-}
 foreach ($name in $templateFiles) {
     Copy-Item -LiteralPath (Join-Path $TemplateDir $name) -Destination (Join-Path $StageDir $name) -Force
 }
-Copy-Item -LiteralPath (Join-Path $TemplateDir 'config') -Destination (Join-Path $StageDir 'config') -Recurse -Force
+Copy-Item -LiteralPath $RuntimeLicensePath -Destination (Join-Path $StageDir 'LICENSE') -Force
+$configStage = Join-Path $StageDir 'config'
+New-Item -ItemType Directory -Force -Path $configStage | Out-Null
+Copy-Item -LiteralPath (Join-Path $TemplateDir 'config\loader_ui.txt') -Destination (Join-Path $configStage 'loader_ui.txt') -Force
 foreach ($dir in @('logs', 'out', 'reports')) {
     New-Item -ItemType Directory -Force -Path (Join-Path $StageDir $dir) | Out-Null
 }
 # Private research assets are local-only and may only be distributed privately; never package them.
 Assert-NoPrivateResearch -Root $StageDir -Label 'release staging'
+Assert-NoBundledMods -Root $StageDir -Label 'release staging'
 
 $runtimeInfo = Get-Item -LiteralPath (Join-Path $DistDir 'bin\SpindleRuntime.dll')
 $builtAt = $runtimeInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
@@ -123,24 +139,19 @@ $packagedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
 $versionText = @(
     'Spindle portable release package'
     'Package version: 0.1.0'
-    'Target game: Genshin Impact PC 7.3.0 (zh-CN, YuanShen.exe, Windows x64)'
+    'Target game: Genshin Impact PC 7.3.0 (CN/Bilibili YuanShen.exe and OS GenshinImpact.exe, Windows x64)'
     'Runtime: SpindleRuntime 0.1.0'
     'Adapter: SpindleAdapter.Genshin 0.1.0'
     'Mapping: schemaVersion 2, 131 signature-scanned targets, 92 prologues verified (newest-version fallback enabled)'
-    'Full symbol index: spindle.map (85,717,464 bytes, 1,316,303 records)'
+    'Full symbol index (CN/Bilibili): spindle.map (85,717,464 bytes, 1,316,303 records)'
     'Symbol index SHA256: ' + $mapHash.ToLowerInvariant()
-    'Bundled mods: spindle.sample.fps_unlock 0.1.0, spindle.sample.freecam 0.1.0, spindle.sample.team_switch_skip 0.1.0, spindle.unlock 0.1.0'
+    'Full symbol index (OS): mappings\genshin-os\7.3.0\spindle.map (85,516,616 bytes, 1,316,325 records)'
+    'OS symbol index SHA256: ' + $osMapHash.ToLowerInvariant()
+    'Bundled mods: none (install mods separately via Spindle Mod Market / liuqirui911/Spindle-Mods)'
     'Loader UI: 2026-12-27 dark overlay redesign (PAUSE toggle, CTRL+HOME fallback, default scale 85, hide_uid off)'
     'Toast stack: bottom-right, max 4 expanded cards, 220ms slide/reflow in, 180ms slide-out per-card expiry, duplicate count badge'
     'Launcher UI: native Win32/GDI+ borderless injector window (SpindleLauncher.exe; no WebView, no console window)'
-    'Default FPS target: 120 (UI range 30-360; mod accepts 30-1000)'
-    'Default FOV: 45 deg vertical (UI range 20-120; fov_limit_check=1 skips aim/special views <= 30 deg)'
-    'Unlock module: 46 settings in one scrollable Loader page (38 hooks via Spindle API: 34 hook_attach, 3 hook_attach_instruction, 1 hook_attach_api; no local MinHook/asm/code patches)'
-    'Unlock API audit: no AssetRegion.asm, no 5/9-byte code patches, no local signature scanning; RegionCompare/CheckCanOpenMap/CookEntity use Spindle instruction hooks'
-    'Default burst animation: enabled (disable_burst_anim=0; UI toggle skips EventCamera close-up events)'
-    'Default config seeding: loader_ui.txt and 3 mod configs embedded as RCDATA 200; missing config files/dirs are created on startup, existing files preserved'
-    'Freecam trigger: END, default mode TOGGLE'
-    'Team reading bar skip: enabled by default (DBAMOOKHKNE.MoveNext)'
+    'Default config seeding: loader_ui.txt embedded as RCDATA 200; missing config files/dirs are created on startup, existing files preserved'
     'Built: ' + $builtAt
     'Packaged: ' + $packagedAt
 ) -join [Environment]::NewLine
@@ -166,6 +177,18 @@ try {
         $list = ($zipLeaks | ForEach-Object { $_.FullName }) -join ', '
         Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
         throw ('private research or AI guidance material must never enter release zip: ' + $list)
+    }
+    $zipModLeaks = @($zipInspect.Entries | Where-Object {
+        ($_.FullName -notmatch '[\\/]$') -and (
+            ($_.FullName -match '(^|[\\/])mods[\\/]') -or
+            ($_.FullName -match '(^|[\\/])config[\\/]mods([\\/]|$)') -or
+            ($_.Name -match '^spindle\.(mod|ui)\.json$')
+        )
+    })
+    if ($zipModLeaks.Count -gt 0) {
+        $list = ($zipModLeaks | ForEach-Object { $_.FullName }) -join ', '
+        Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue
+        throw ('release zip must not bundle any mods: ' + $list)
     }
 } finally {
     $zipInspect.Dispose()

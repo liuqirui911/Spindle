@@ -16,6 +16,12 @@ use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::RegKey;
 
 const DRIVE_FIXED_TYPE: u32 = 3;
+const GAME_EXE_CN: &str = "YuanShen.exe";
+const GAME_EXE_OS: &str = "GenshinImpact.exe";
+const MAPPING_NAMESPACES: &[(&str, &str)] = &[
+    ("genshin", GAME_EXE_CN),
+    ("genshin-os", GAME_EXE_OS),
+];
 
 const RELATIVE_GAME_DIRS: &[&str] = &[
     r"Program Files\miHoYo Launcher\games\Genshin Impact Game",
@@ -36,57 +42,56 @@ pub fn is_valid_runtime_root(dir: &Path) -> bool {
     dir.join("bin").join("SpindleInjector.exe").is_file()
 }
 
-pub fn resolve_runtime_root(prefs: &LauncherPrefs) -> (Option<PathBuf>, String) {
-    if let Some(ref custom) = prefs.runtime_dir {
-        let trimmed = custom.trim();
-        if !trimmed.is_empty() {
-            let p = PathBuf::from(trimmed);
-            if is_valid_runtime_root(&p) {
-                return (Some(p), "手动指定".to_string());
-            }
-            return (Some(p), "手动指定（未检测到注入器）".to_string());
-        }
-    }
+/// Returns the launcher-managed runtime directory (`<exe_dir>\runtime`).
+pub fn managed_runtime_dir() -> Option<PathBuf> {
+    let exe = env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    Some(clean_display_path(dir.to_path_buf()).join("runtime"))
+}
 
-    if let Ok(env_dir) = env::var("SPINDLE_RUNTIME_DIR") {
-        let p = PathBuf::from(env_dir.trim());
-        if is_valid_runtime_root(&p) {
-            return (Some(p), "环境变量".to_string());
-        }
-    }
+fn is_cargo_dev_exe(exe: &Path) -> bool {
+    let s = exe.to_string_lossy().to_ascii_lowercase();
+    s.contains(r"\target\debug\") || s.contains(r"\target\release\")
+}
 
+pub fn resolve_runtime_root(_prefs: &LauncherPrefs) -> (Option<PathBuf>, String) {
     if let Ok(exe) = env::current_exe() {
-        if let Some(dir) = exe.parent() {
+        let exe_clean = clean_display_path(exe);
+        if let Some(dir) = exe_clean.parent() {
+            let sibling_runtime = dir.join("runtime");
+            if is_valid_runtime_root(&sibling_runtime) {
+                return (Some(sibling_runtime), "启动器同级目录 (runtime)".to_string());
+            }
             if is_valid_runtime_root(dir) {
-                return (Some(dir.to_path_buf()), "当前目录".to_string());
+                return (Some(dir.to_path_buf()), "启动器目录".to_string());
             }
             if let Some(parent) = dir.parent() {
                 if is_valid_runtime_root(parent) {
                     return (Some(parent.to_path_buf()), "上级目录".to_string());
                 }
             }
-            for ancestor in dir.ancestors().take(8) {
-                let candidate = ancestor.join("dist");
-                if is_valid_runtime_root(&candidate) {
-                    return (Some(candidate), "自动发现 (dist)".to_string());
+            if is_cargo_dev_exe(&exe_clean) {
+                for ancestor in dir.ancestors().take(8) {
+                    let candidate = ancestor.join("dist");
+                    if is_valid_runtime_root(&candidate) {
+                        return (Some(candidate), "开发构建目录 (dist)".to_string());
+                    }
                 }
             }
         }
     }
 
-    if let Ok(cwd) = env::current_dir() {
-        for ancestor in cwd.ancestors().take(8) {
-            if is_valid_runtime_root(ancestor) {
-                return (Some(ancestor.to_path_buf()), "工作目录".to_string());
-            }
-            let candidate = ancestor.join("dist");
-            if is_valid_runtime_root(&candidate) {
-                return (Some(candidate), "自动发现 (dist)".to_string());
+    if let Ok(env_dir) = env::var("SPINDLE_RUNTIME_DIR") {
+        let trimmed = env_dir.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if is_valid_runtime_root(&p) {
+                return (Some(p), "环境变量".to_string());
             }
         }
     }
 
-    (None, "未检测到".to_string())
+    (None, "未下载".to_string())
 }
 
 pub fn normalize_game_exe(input: &str) -> Option<PathBuf> {
@@ -101,20 +106,40 @@ pub fn normalize_game_exe(input: &str) -> Option<PathBuf> {
     if path.is_file() {
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+            .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        if name == "yuanshen.exe" {
+        if is_genshin_exe_name(&name) {
             return Some(fs::canonicalize(&path).unwrap_or(path));
         }
         return None;
     }
     if path.is_dir() {
-        let candidate = path.join("YuanShen.exe");
-        if candidate.is_file() {
-            return Some(fs::canonicalize(&candidate).unwrap_or(candidate));
+        for name in [GAME_EXE_CN, GAME_EXE_OS] {
+            let candidate = path.join(name);
+            if candidate.is_file() {
+                return Some(fs::canonicalize(&candidate).unwrap_or(candidate));
+            }
         }
     }
     None
+}
+
+pub fn is_genshin_exe_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(GAME_EXE_CN) || name.eq_ignore_ascii_case(GAME_EXE_OS)
+}
+
+pub fn game_module_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+pub fn mapping_namespace_for_module(module: &str) -> &'static str {
+    if module.eq_ignore_ascii_case(GAME_EXE_OS) {
+        "genshin-os"
+    } else {
+        "genshin"
+    }
 }
 
 fn clean_display_path(raw: PathBuf) -> PathBuf {
@@ -222,8 +247,22 @@ pub fn find_game_exe(prefs: &LauncherPrefs) -> (Option<PathBuf>, String) {
             if let Some(found) = normalize_game_exe(trimmed) {
                 return (Some(clean_display_path(found)), "手动指定".to_string());
             }
+            // A server switch renames YuanShen.exe <-> GenshinImpact.exe. Try the
+            // sibling executable before reporting the saved path as stale.
+            let saved = PathBuf::from(trimmed);
+            if let Some(parent) = saved.parent() {
+                for name in [GAME_EXE_CN, GAME_EXE_OS] {
+                    let candidate = parent.join(name);
+                    if candidate.is_file() {
+                        return (
+                            Some(clean_display_path(fs::canonicalize(&candidate).unwrap_or(candidate))),
+                            "手动指定（同目录切换程序）".to_string(),
+                        );
+                    }
+                }
+            }
             return (
-                Some(PathBuf::from(trimmed)),
+                Some(saved),
                 "手动指定（文件不存在）".to_string(),
             );
         }
@@ -283,7 +322,11 @@ pub fn find_running_yuanshen() -> Vec<u32> {
             let name = OsString::from_wide(&entry.szExeFile[..end])
                 .to_string_lossy()
                 .to_ascii_lowercase();
-            if name == "yuanshen.exe" || name == "yuanshen" {
+            if name == "yuanshen.exe"
+                || name == "yuanshen"
+                || name == "genshinimpact.exe"
+                || name == "genshinimpact"
+            {
                 pids.push(entry.th32ProcessID);
             }
             if unsafe { Process32NextW(snapshot, &mut entry) } == 0 {
@@ -349,57 +392,86 @@ fn read_sidecar_hash(sidecar_path: &Path) -> Option<String> {
 }
 
 pub fn discover_mappings(runtime_root: &Path) -> Vec<MappingVersionInfo> {
-    let genshin_dir = runtime_root.join("mappings").join("genshin");
-    let Ok(entries) = fs::read_dir(&genshin_dir) else {
-        return Vec::new();
-    };
     let mut versions = Vec::new();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
+    for (namespace, module) in MAPPING_NAMESPACES {
+        let namespace_dir = runtime_root.join("mappings").join(namespace);
+        let Ok(entries) = fs::read_dir(&namespace_dir) else {
             continue;
-        }
-        let version = entry.file_name().to_string_lossy().to_string();
-        if !is_dotted_numeric_version(&version) {
-            continue;
-        }
-        let core_path = path.join("core.json");
-        let core_exists = core_path.is_file();
-        let (target_count, prologue_count) = if core_exists {
-            count_core_targets(&core_path)
-        } else {
-            (0, 0)
         };
-        let map_path = path.join("spindle.map");
-        let map_meta = fs::metadata(&map_path).ok();
-        let map_exists = map_meta.as_ref().map(|m| m.is_file()).unwrap_or(false);
-        let map_size_bytes = map_meta.map(|m| m.len()).unwrap_or(0);
-        let sidecar_path = path.join("spindle.map.sha256");
-        let sidecar_exists = sidecar_path.is_file();
-        let sidecar_hash = if sidecar_exists {
-            read_sidecar_hash(&sidecar_path)
-        } else {
-            None
-        };
-        versions.push(MappingVersionInfo {
-            version,
-            core_json_path: core_path.to_string_lossy().to_string(),
-            core_exists,
-            target_count,
-            prologue_count,
-            map_path: map_path.to_string_lossy().to_string(),
-            map_exists,
-            map_size_bytes,
-            sidecar_exists,
-            sidecar_hash,
-        });
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let version = entry.file_name().to_string_lossy().to_string();
+            if !is_dotted_numeric_version(&version) {
+                continue;
+            }
+            let core_path = path.join("core.json");
+            let core_exists = core_path.is_file();
+            let (target_count, prologue_count) = if core_exists {
+                count_core_targets(&core_path)
+            } else {
+                (0, 0)
+            };
+            let map_path = path.join("spindle.map");
+            let map_meta = fs::metadata(&map_path).ok();
+            let map_exists = map_meta.as_ref().map(|m| m.is_file()).unwrap_or(false);
+            let map_size_bytes = map_meta.map(|m| m.len()).unwrap_or(0);
+            let sidecar_path = path.join("spindle.map.sha256");
+            let sidecar_exists = sidecar_path.is_file();
+            let sidecar_hash = if sidecar_exists {
+                read_sidecar_hash(&sidecar_path)
+            } else {
+                None
+            };
+            versions.push(MappingVersionInfo {
+                version,
+                module: module.to_string(),
+                core_json_path: core_path.to_string_lossy().to_string(),
+                core_exists,
+                target_count,
+                prologue_count,
+                map_path: map_path.to_string_lossy().to_string(),
+                map_exists,
+                map_size_bytes,
+                sidecar_exists,
+                sidecar_hash,
+            });
+        }
     }
-    versions.sort_by(|a, b| compare_dotted_versions_desc(&a.version, &b.version));
+    versions.sort_by(|a, b| {
+        compare_dotted_versions_desc(&a.version, &b.version)
+            .then_with(|| a.module.cmp(&b.module))
+    });
     versions
 }
 
-pub fn verify_map_sha256(runtime_root: &Path, version: &str) -> Result<MapVerifyResult, String> {
-    let dir = runtime_root.join("mappings").join("genshin").join(version);
+pub fn select_active_mapping<'a>(
+    mappings: &'a [MappingVersionInfo],
+    game_exe: Option<&Path>,
+) -> Option<&'a MappingVersionInfo> {
+    if let Some(module) = game_exe
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string())
+    {
+        if let Some(found) = mappings
+            .iter()
+            .find(|m| m.core_exists && m.module.eq_ignore_ascii_case(&module))
+        {
+            return Some(found);
+        }
+    }
+    mappings.iter().find(|m| m.core_exists)
+}
+
+pub fn verify_map_sha256(
+    runtime_root: &Path,
+    version: &str,
+    module: Option<&str>,
+) -> Result<MapVerifyResult, String> {
+    let namespace = module.map(mapping_namespace_for_module).unwrap_or("genshin");
+    let dir = runtime_root.join("mappings").join(namespace).join(version);
     let map_path = dir.join("spindle.map");
     if !map_path.is_file() {
         return Err(format!("未找到 spindle.map：{}", map_path.display()));
@@ -460,5 +532,45 @@ mod tests {
         assert!(!is_dotted_numeric_version(""));
         assert!(!is_dotted_numeric_version("7.3.x"));
         assert!(!is_dotted_numeric_version("7..0"));
+    }
+
+    #[test]
+    fn recognises_both_genshin_modules() {
+        assert!(is_genshin_exe_name("YuanShen.exe"));
+        assert!(is_genshin_exe_name("GenshinImpact.exe"));
+        assert!(is_genshin_exe_name("genshinimpact.exe"));
+        assert!(!is_genshin_exe_name("launcher.exe"));
+        assert_eq!(mapping_namespace_for_module("YuanShen.exe"), "genshin");
+        assert_eq!(mapping_namespace_for_module("GenshinImpact.exe"), "genshin-os");
+    }
+
+    fn sample_mapping(version: &str, module: &str) -> MappingVersionInfo {
+        MappingVersionInfo {
+            version: version.to_string(),
+            module: module.to_string(),
+            core_json_path: String::new(),
+            core_exists: true,
+            target_count: 131,
+            prologue_count: 0,
+            map_path: String::new(),
+            map_exists: true,
+            map_size_bytes: 0,
+            sidecar_exists: true,
+            sidecar_hash: None,
+        }
+    }
+
+    #[test]
+    fn selects_mapping_matching_selected_executable() {
+        let mappings = vec![
+            sample_mapping("7.3.0", "YuanShen.exe"),
+            sample_mapping("7.3.0", "GenshinImpact.exe"),
+        ];
+        let cn = select_active_mapping(&mappings, Some(Path::new("D:/Game/YuanShen.exe")));
+        assert_eq!(cn.map(|m| m.module.as_str()), Some("YuanShen.exe"));
+        let os = select_active_mapping(&mappings, Some(Path::new("D:/Game/GenshinImpact.exe")));
+        assert_eq!(os.map(|m| m.module.as_str()), Some("GenshinImpact.exe"));
+        let fallback = select_active_mapping(&mappings, None);
+        assert!(fallback.is_some());
     }
 }

@@ -99,10 +99,10 @@ mods
 
 ## 7. 目标态启动顺序
 
-1. Launcher（`SpindleLauncher.exe`）弹出无边框注入小窗，定位 `YuanShen.exe` 并写入 launch.request.json，以 `CREATE_NO_WINDOW` 启动 SpindleInjector.exe；Injector 通过可选 `--progress <path>` 原子写出阶段进度，成功后 Launcher 显示 Ready 并淡出，失败时停留提供 Retry。
+1. Launcher（`SpindleLauncher.exe`）弹出无边框注入小窗，定位 `YuanShen.exe` 或 `GenshinImpact.exe` 并写入 launch.request.json，以 `CREATE_NO_WINDOW` 启动 SpindleInjector.exe；Injector 通过可选 `--progress <path>` 原子写出阶段进度，成功后 Launcher 显示 Ready 并淡出，失败时停留提供 Retry。
 2. Injector 提权并创建挂起游戏进程。
 3. Injector 在远程线程中 LoadLibraryW("SpindleRuntime.dll")，再调用 SpindleRuntimeInitialize。
-4. Runtime Core 加载映射：先加载 `core.json`（schemaVersion 2），解析 PE 可执行节，按 `scan.pattern` 唯一匹配并解析全部目标地址，再对带 prologue 的目标逐字节校验；精确版本文件缺失或校验失败时，按数字版本从新到旧回退同级映射目录并记录 `[WARN] mapping fallback`。若存在 `spindle.map`，则 mmap 并校验双通道校验和、gameId/gameVersion、模块名与 PE 身份，作为 `resolve_symbol` 的全量符号表；精确 map 失败时按“已加载 core 版本 → 请求版本 → 最新版本”回退并记录 `[WARN] spindle.map fallback`。随后按 game_id 加载 adapters/genshin/SpindleAdapter.Genshin.dll，校验 info 与 game_version，调用 SpindleAdapterInitialize。
+4. Runtime Core 按主模块名选择映射命名空间（`YuanShen.exe` → `mappings/genshin`，`GenshinImpact.exe` → `mappings/genshin-os`）后加载映射：先加载 `core.json`（schemaVersion 2），解析 PE 可执行节，按 `scan.pattern` 唯一匹配并解析全部目标地址，再对带 prologue 的目标逐字节校验；精确版本文件缺失或校验失败时，按数字版本从新到旧回退同级映射目录并记录 `[WARN] mapping fallback`。若存在 `spindle.map`，则 mmap 并校验双通道校验和、gameId/gameVersion、模块名与 PE 身份，作为 `resolve_symbol` 的全量符号表；精确 map 失败时按“已加载 core 版本 → 请求版本 → 最新版本”回退并记录 `[WARN] spindle.map fallback`。随后按 game_id 加载 adapters/genshin/SpindleAdapter.Genshin.dll，校验 info 与 game_version，调用 SpindleAdapterInitialize。
 5. Runtime Core 扫描 mods、解析依赖、加载 mod DLL、调用 mod 入口点，并建立 mod API 函数表。初始化时 Runtime 先根据编译进 `SpindleRuntime.dll` 的 RCDATA 200 模板，在 `config\loader_ui.txt` 缺失时创建默认配置；`fps_unlock` / `freecam` / `unlock` 的 `spindle_main` 也各自从本 DLL 的 RCDATA 200 模板补齐缺失的 `fps_unlock.txt` / `freecam.txt` / `unlock.txt`（目录缺失一并创建，已有文件不覆盖）。版本约束不满足只记 WARN 并继续加载；版本不匹配的 Mod 调用 `hook_attach` 时被拒绝（17），若发生在 `spindle_main` 则终止初始化。缺失 Mod 依赖、重复 ID、循环依赖等结构性错误仍会失败。Hook 引擎边界：`SpindleRuntime` 内部静态链接 MinHook 作为唯一物理 Hook 引擎，允许直接使用；随包第一方 Mod 与 Adapter 只链接 `spindle_mod_api`，经 Mod API 安装 Hook。第三方 Mod 可自带 MinHook，但不经过 Runtime 的映射/prologue 校验、冲突检测与统一生命周期管理。
 6. SpindleRuntimeInitialize 返回成功；Injector 写结果并 ResumeThread。
 7. 第一帧 GameManager.Update 由 genshin adapter 内置钩子接管，触发 mod 的 client 入口和 genshin 事件。
@@ -155,12 +155,64 @@ spindle.ui.json（Mod 目录） ──读取──▶ Runtime overlay_ui（内�
 - `research/genshin-7.3.0/analysis/HOOK_PLAN.md`、`analysis/FRAME_ANALYSIS.md`、`analysis/WORKFLOW_SUMMARY.md`：Hook 点、帧逻辑与阶段 0–8 重建记录。
 - `research/genshin-7.3.0/analysis/rebuild_v5/README.md`：v5 metadata 与泛型实例化的最终说明；同目录的 `dump/script.json`、`dump/dump.cs`、`generic_rvas.tsv/json` 是 `spindle.map` 生成输入。
 
-公开仓库只保存由这些分析生成的 `mappings/genshin/7.3.0/core.json`、`spindle.map` 及公开测试/文档；不要把 `targets.json`、dump 或私有分析脚本复制到公开目录。
+公开仓库只保存由这些分析生成的 `mappings/genshin/7.3.0/`（CN/Bilibili，`YuanShen.exe`）与 `mappings/genshin-os/7.3.0/`（国际服，`GenshinImpact.exe`）的 `core.json`、`spindle.map` 及公开测试/文档；不要把 `targets.json`、dump 或私有分析脚本复制到公开目录。
 
 Adapter 实现时必须遵守：
 
-1. 目标模块是 `YuanShen.exe`，7.3.0 没有独立 `GameAssembly.dll`。Runtime 不写死模块基址或目标 RVA：启动时解析主模块 PE 头与可执行节，按 `core.json` 的 `scan.pattern` 扫描并解析目标；schemaVersion 2 映射中出现 `rva` 字段会直接报错。
+1. 目标模块是 `YuanShen.exe`（CN/Bilibili）或 `GenshinImpact.exe`（国际服），7.3.0 没有独立 `GameAssembly.dll`。Runtime 不写死模块基址或目标 RVA：启动时解析主模块 PE 头与可执行节，按 `core.json` 的 `scan.pattern` 扫描并解析目标；schemaVersion 2 映射中出现 `rva` 字段会直接报错。
 2. `UnityEngine.Application::set_targetFrameRate(System.Int32)` / `get_targetFrameRate()` 在 v5 dump 的条目指向 IL2CPP wrapper 与 thunk；`core.json` 使用原生访问器的特征模式定位。wrapper/thunk 的 RVA 关系只保留在 `targets.json` 和研究文档中。
 3. `HOOK_PLAN.md` 表里的 thunk RVA `0x4EBD71` / `0x4D24D1` 是 jmp 操作数位置，实际 jmp 起点是 `0x4EBD70` / `0x4D24D0`；目标表已按实际字节修正。
 4. 特征由固定字节与 `??` 通配组成：相对分支/调用立即数、RIP 相对位移与重定位字节使用通配。每个模式必须在可执行节中唯一匹配；解析固定地址后，再对带 prologue 的方法逐字节校验。0 处/多处匹配返回映射错误码 11，prologue 不匹配返回 12，均不安装 hook。
 5. 相机目标不得回退到固定 RVA：`HHIKNMLNICD::IBJPNNMGNEE` 负责每帧相机更新前的键鼠输入/开关计时；`CameraStateMgr::FlushStateData` 在 Unity 应用相机前被 `fps_unlock`（覆写 `CameraStateData.fov +0x00`，配置范围 20–120°）与 Freecam（替换 `Position +0x30` 与 `Orientation +0x48`）共同 Hook，Runtime 按 priority / 安装顺序成链执行，Freecam 激活时沿用同一 FOV。`HHIKNMLNICD::CHEEDMDFIIA(AIHHBHKMLCC)` 是 EventCamera timeline event 的处理入口（`fps_unlock` 在 `disable_burst_anim=1` 时返回 `true` 跳过特写镜头，`0` 时转发原函数）；该开关跳过全部 EventCamera 事件，因此也会跳过部分剧情/首领强制镜头。CameraStateData 前缀布局（Fov +0x00、NearClipPlane +0x08、Dutch +0x10、Up +0x18、Position +0x30、Orientation +0x48、大小 0x168）是 7.3.0 结构偏移，游戏更新后需要随映射一起复核。
+
+## 10. Spindle.GameServer（换服领域模块）
+
+换服功能是**独立 Rust 库** `src/Spindle.GameServer/`（crate `spindle-game-server`，MIT），由 Spindle Launcher 的 Tauri 后端引用；它不进入 `Spindle.Runtime`，也不是可安装的 Mod。
+
+### 10.1 为什么不作为 Runtime Mod
+
+- 换服发生在游戏启动前，且必须在游戏进程退出时执行；Runtime Mod 只在游戏进程内运行。
+- 需要 HTTP 访问官方 Hyp/Sophon 接口、下载并校验渠道包/分块、修改游戏目录文件、检查进程占用；Runtime 没有网络与安装管理职责。
+- 切换失败需要跨文件事务回滚，不能依赖游戏进程内的 Hook 生命周期。
+- B 服与官服的 `YuanShen.exe` 完全一致，Runtime 注入不受换服影响；国际服 `GenshinImpact.exe` 使用独立 `mappings/genshin-os`，换服模块只负责把文件切到对应分支，不修改映射选择逻辑。
+
+### 10.2 模块边界
+
+~~~text
+Spindle.Launcher (Tauri v2)
+   ├─ React views/ServerView.tsx         服务器页：状态、差量预览、确认、进度/取消
+   ├─ server_switch.rs                   Tauri 命令、进程检查、任务锁、进度事件、prefs 更新
+   └─ spindle-game-server (Rust library) 独立领域库（无 Tauri 依赖）
+        ├─ scheme.rs     三套服务器常量与分支映射
+        ├─ detect.rs     config.ini / exe / 数据目录检测
+        ├─ config.rs     保留 BOM/注释/重复段落的 config.ini 更新
+        ├─ net.rs        getGameBranches / getBuild / getGameChannelSDKs / deprecated
+        ├─ manifest.rs   Sophon zstd + protobuf 清单解析与缓存
+        ├─ plan.rs       清单归一化、MD5 对比、分块复用与下载计划
+        ├─ sdk.rs        B 服 sdk_pkg_version 校验、ZIP 安全解包
+        ├─ workflow.rs   预览与切换准备（分支/分类/版本/阻塞条件）
+        ├─ switch.rs     分块下载、文件重建、SDK 安装、事务应用
+        └─ transaction.rs 操作日志、备份、回滚与崩溃恢复
+~~~
+
+### 10.3 切换模型
+
+| 源 → 目标 | 行为 |
+|---|---|
+| 国服官服 ⇄ B 服 | 不改分支文件；安装/移除官方 B 服渠道 SDK（72 个文件、约 81 MiB），写 `channel=14/sub_channel=0/cps=bilibili/plugin_sdk_version=5.0.4` |
+| 国服官服 ⇄ 国际服 | 获取两侧同版本 Sophon 清单，按去数据目录前缀后的路径比较；复用 MD5 相同的本地分块，只下载缺失分块，重建 57+ 个差异文件，重命名 exe 与 Data 目录 |
+| B 服 ⇄ 国际服 | 先移除 B 服 SDK，再执行 CN 分支 ⇄ 国际服转换；反向则转换后再安装 B 服 SDK |
+
+关键安全约束：
+
+- 所有下载 URL 必须在官方 HTTPS 域名白名单内；manifest、分块和渠道 ZIP 逐项校验大小与 MD5。
+- 清单/渠道 ZIP 路径拒绝绝对路径、`..`、盘符与 ADS；渠道 ZIP 不得覆盖 `config.ini`。
+- 切换前检查 `YuanShen.exe` / `GenshinImpact.exe` 进程占用；需要游戏已退出。
+- 变更前写入 `<gameDir>/.spindle-server-switch/journal.json`；崩溃或失败时下一次预览/切换自动回滚。
+- 只修改客户端分支和渠道文件，不迁移账号、角色存档或祈愿记录。
+
+### 10.4 启动与登录联动
+
+- `launcher.rs` 在启动前检测游戏目录的当前服务器：国服官服才应用米游社 ADL 登录快照；B 服交给 `PCGameSDK.dll` 登录，国际服交给 HoYoVerse 登录。
+- 切换成功后更新 `LauncherPrefs.game_exe` 为当前分支可执行文件；`discovery::find_game_exe` 也会在保存路径失效时尝试同目录另一个 exe。
+- 国际服使用 `mappings/genshin-os/7.3.0`（`GenshinImpact.exe`），国服/B 服使用 `mappings/genshin/7.3.0`（`YuanShen.exe`）。

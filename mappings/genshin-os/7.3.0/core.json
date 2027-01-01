@@ -1,0 +1,1817 @@
+{
+  "schemaVersion": 2,
+  "gameId": "genshin",
+  "gameVersion": "7.3.0",
+  "module": "GenshinImpact.exe",
+  "source": "research/genshin-7.3.0-os/targets.json",
+  "notes": [
+    "Generated from the verified 7.3.0 target table. No RVAs are embedded; every target is located at runtime by wildcard signature scanning of executable sections.",
+    "scan.resolve=direct uses the match start as the target address; scan.resolve=rip computes match + instrSize + signed disp32 at dispOffset + addend (used for globals).",
+    "Application.set_targetFrameRate/get_targetFrameRate use the native accessors, not the IL2CPP wrappers.",
+    "frame_entry is reserved for the Genshin adapter built-in hook."
+  ],
+  "targets": [
+    {
+      "id": "MoleMole.GameManager::Update()",
+      "aliases": [
+        "GameManager.Update",
+        "GameManager::Update()"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? E8 ?? ?? ?? ?? 3B 46 ?? 7E ??"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "frame_entry",
+      "preferredHook": true,
+      "token": "0x217BE",
+      "note": "Adapter built-in frame hook. First invocation dispatches spindle_client once; emit genshin:frame_end after the original returns.",
+      "reserved": "adapter"
+    },
+    {
+      "id": "MoleMole.GameManager::KCEDLPMJJGE()",
+      "aliases": [
+        "GameManager.KCEDLPMJJGE"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 38 0F 29 74 24 ?? 48 89 CE 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 89 4E ??"
+      },
+      "prologue": "56 57 48 83 EC 38",
+      "role": "frame_body",
+      "preferredHook": false,
+      "token": "0x217C0"
+    },
+    {
+      "id": "MoleMole.GameManager::LateUpdate()",
+      "aliases": [
+        "GameManager.LateUpdate"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 89 CE 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "late_frame",
+      "preferredHook": false,
+      "token": "0x217A1"
+    },
+    {
+      "id": "MoleMole.GameManager::Start()",
+      "aliases": [
+        "GameManager.Start"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "55 41 56 56 57 53 48 83 EC 70 48 8D 6C 24 ?? 48 C7 45 ?? FE FF FF FF 49 89 CE 80 3D ?? ?? ?? ?? 01"
+      },
+      "prologue": "55 41 56 56 57",
+      "role": "startup",
+      "preferredHook": false,
+      "token": "0x217A9"
+    },
+    {
+      "id": "UnityEngine.Application::set_targetFrameRate(System.Int32)",
+      "aliases": [
+        "Application.set_targetFrameRate"
+      ],
+      "kind": "method",
+      "signature": "void(int32_t)",
+      "scan": {
+        "pattern": "89 0D ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC CC 0F B6 05 ?? ?? ?? ??"
+      },
+      "prologue": "89 0D 06 EA 20 04",
+      "role": "fps_setter",
+      "preferredHook": true,
+      "note": "Native accessor; matched at runtime by its scan pattern. The IL2CPP wrapper and thunk RVAs remain analysis references only in research notes."
+    },
+    {
+      "id": "UnityEngine.Application::get_targetFrameRate()",
+      "aliases": [
+        "Application.get_targetFrameRate"
+      ],
+      "kind": "method",
+      "signature": "int32_t(void)",
+      "scan": {
+        "pattern": "8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC CC 89 0D ?? ?? ?? ??"
+      },
+      "prologue": "8B 05 16 EA 20 04",
+      "role": "fps_getter",
+      "preferredHook": false,
+      "note": "Native accessor; matched at runtime by its scan pattern. The IL2CPP wrapper and thunk RVAs remain analysis references only in research notes."
+    },
+    {
+      "id": "UnityEngine.Application::s_targetFrameRate",
+      "aliases": [
+        "Application.s_targetFrameRate"
+      ],
+      "kind": "global",
+      "signature": "int32_t",
+      "scan": {
+        "pattern": "8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC CC 89 0D ?? ?? ?? ?? C3 CC",
+        "resolve": "rip",
+        "dispOffset": 2,
+        "instrSize": 6
+      },
+      "role": "fps_global",
+      "preferredHook": false,
+      "size": "4",
+      "initialValue": -1
+    },
+    {
+      "id": "genshin.frame_interval.threshold",
+      "aliases": [],
+      "kind": "global",
+      "signature": "float",
+      "scan": {
+        "pattern": "0F 2E 0D ?? ?? ?? ?? 0F 97 05 ?? ?? ?? ?? F3 0F 11 05 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00",
+        "resolve": "rip",
+        "dispOffset": 3,
+        "instrSize": 7
+      },
+      "role": "frame_interval_state",
+      "preferredHook": false,
+      "size": "4"
+    },
+    {
+      "id": "genshin.frame_interval.last_time",
+      "aliases": [],
+      "kind": "global",
+      "signature": "float",
+      "scan": {
+        "pattern": "F3 0F 5C 0D ?? ?? ?? ?? 0F 2E 0D ?? ?? ?? ?? 0F 97 05 ?? ?? ?? ?? F3 0F 11 05 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+        "resolve": "rip",
+        "dispOffset": 4,
+        "instrSize": 8
+      },
+      "role": "frame_interval_state",
+      "preferredHook": false,
+      "size": "4"
+    },
+    {
+      "id": "genshin.frame_interval.flag",
+      "aliases": [],
+      "kind": "global",
+      "signature": "uint8_t",
+      "scan": {
+        "pattern": "0F 97 05 ?? ?? ?? ?? F3 0F 11 05 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ??",
+        "resolve": "rip",
+        "dispOffset": 3,
+        "instrSize": 7
+      },
+      "role": "frame_interval_state",
+      "preferredHook": false,
+      "size": "1"
+    },
+    {
+      "id": "ODLENDHPHLL::JCFEBDKCMGD(System.Int32)",
+      "aliases": [
+        "Genshin.FPS.SetTargetFrameRate",
+        "ODLENDHPHLL.JCFEBDKCMGD"
+      ],
+      "kind": "method",
+      "signature": "void(int32_t)",
+      "scan": {
+        "pattern": "56 48 83 EC 20 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 85 D2 B9 1E 00 00 00"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "fps_game_setter",
+      "preferredHook": true,
+      "note": "Genshin graphics option GNIMKLEAKOA.TargetFrameRate. Clamps values <=0 to 30, writes the game FPS global (resolved by RIP-relative scan), then calls Application.set_targetFrameRate."
+    },
+    {
+      "id": "UnityEngine.QualitySettings::get_vSyncCount()",
+      "aliases": [
+        "QualitySettings.get_vSyncCount"
+      ],
+      "kind": "method",
+      "signature": "int32_t(void)",
+      "scan": {
+        "pattern": "48 83 EC 28 E8 ?? ?? ?? ?? 48 63 48 ?? 48 8B 40 ?? 48 69 D1 B0 01 00 00 8B 44 02 ?? 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 8B D9 E8 ?? ?? ?? ?? 8B D3 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? CC CC CC CC 40 53"
+      },
+      "prologue": "48 83 EC 28 E8 77 7C E3 00",
+      "role": "fps_vsync_getter",
+      "preferredHook": false
+    },
+    {
+      "id": "UnityEngine.QualitySettings::set_vSyncCount(System.Int32)",
+      "aliases": [
+        "QualitySettings.set_vSyncCount"
+      ],
+      "kind": "method",
+      "signature": "void(int32_t)",
+      "scan": {
+        "pattern": "40 53 48 83 EC 20 8B D9 E8 ?? ?? ?? ?? 8B D3 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? CC CC CC CC 48 89 5C 24 ?? 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 8B 88 ?? ?? ?? ??"
+      },
+      "prologue": "40 53 48 83 EC 20",
+      "role": "fps_vsync_setter",
+      "preferredHook": true,
+      "note": "Native Unity player setter. Genshin applies its VSync graphics option through this function; VSync takes precedence over Application.targetFrameRate."
+    },
+    {
+      "id": "genshin.fps_setting.target",
+      "aliases": [
+        "Genshin.FPS.GameTargetFrameRate"
+      ],
+      "kind": "global",
+      "signature": "int32_t",
+      "scan": {
+        "pattern": "89 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 F8 1F 0F 9C 05 ?? ?? ?? ??",
+        "resolve": "rip",
+        "dispOffset": 2,
+        "instrSize": 6
+      },
+      "role": "fps_game_global",
+      "preferredHook": false,
+      "size": "4"
+    },
+    {
+      "id": "CNCNENPJFLN.HGHBPDHOJFO(UnityEngine.Vector3)",
+      "aliases": [
+        "TeamPage.HoldProgress",
+        "GOCJAPKNIHO.HGHBPDHOJFO"
+      ],
+      "kind": "method",
+      "signature": "void(void*, const void*)",
+      "scan": {
+        "pattern": "56 57 53 48 81 EC 90 00 00 00 44 0F 29 84 24 ?? ?? ?? ?? 0F 29 7C 24 ?? 0F 29 74 24 ?? 48 89 D7 48 89 CE 48 C7 44 24 ?? 00 00 00 00"
+      },
+      "prologue": "56 57 53 48 81 EC 90 00 00 00",
+      "role": "team_page_hold_progress",
+      "preferredHook": true,
+      "note": "Team switch/setup page hold-progress handler. Mod forces hold time to 1 ms, zeros hold display time, and deactivates the hold bar object."
+    },
+    {
+      "id": "CNCNENPJFLN.BKPNFALEDIK()",
+      "aliases": [
+        "TeamPage.SendChangeTeamRequest"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 48 89 CF 80 3D ?? ?? ?? ?? 01 74 ?? C6 87 ?? ?? ?? ?? 00"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "team_switch_request",
+      "preferredHook": true,
+      "note": "Sends the selected preset team switch request. Mod arms a short team-switch window used by loading-bar skip hooks."
+    },
+    {
+      "id": "KALHNHFNINI.OnNotify(Notify)",
+      "aliases": [
+        "LoadingPage.OnNotify"
+      ],
+      "kind": "method",
+      "signature": "bool(void*, void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 58 0F 29 74 24 ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 81 3A D7 01 00 00"
+      },
+      "prologue": "56 57 48 83 EC 58",
+      "role": "loading_progress_notify",
+      "preferredHook": true,
+      "note": "Base loading page OnNotify; handles Notify 0x1d7 with boxed float progress at payload+0x10. Mod forces progress to 1.0 while a team switch is in flight."
+    },
+    {
+      "id": "MonoProgressBar.SetFillValue(System.Single,System.Single)",
+      "aliases": [
+        "MonoProgressBar.SetFillValue"
+      ],
+      "kind": "method",
+      "signature": "void(void*, float, float)",
+      "scan": {
+        "pattern": "56 48 83 EC 30 0F 29 74 24 ?? 0F 28 F2 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 4E ?? 48 85 C9 74 ?? 48 83 79 ?? 00"
+      },
+      "prologue": "56 48 83 EC 30",
+      "role": "loading_progress_bar",
+      "preferredHook": true,
+      "note": "Loading-screen progress bar setter. Mod forces fill to 1.0 while a team switch is in flight so no fill animation is visible."
+    },
+    {
+      "id": "DPBNAMKPCAN.UpdateView()",
+      "aliases": [
+        "LoadingPage.DPBNAMKPCAN.UpdateView"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 48 83 EC 30 0F 29 74 24 ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 CE E8 ?? ?? ?? ?? F3 0F 10 B6 ?? ?? ?? ??"
+      },
+      "prologue": "56 48 83 EC 30",
+      "role": "loading_page_update",
+      "preferredHook": true,
+      "note": "Generic progress loading page UpdateView. Mod completes the page on its first active frame during the armed team-switch window."
+    },
+    {
+      "id": "UnityEngine.GameObject::SetActive(System.Boolean)",
+      "aliases": [
+        "GameObject.SetActive"
+      ],
+      "kind": "method",
+      "signature": "void(void*, bool)",
+      "scan": {
+        "pattern": "48 89 5C 24 ?? 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 ?? 48 83 C4 20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC 48 83 EC 28 E8 ?? ?? ?? ?? 8B 80 ?? ?? ?? ??"
+      },
+      "prologue": "48 89 5C 24 08",
+      "role": "unity_gameobject_set_active",
+      "preferredHook": false,
+      "note": "Native Unity GameObject.SetActive; used by mods to hide the team-page hold progress bar."
+    },
+    {
+      "id": "CNCNENPJFLN.IAFPALOOOLB()",
+      "aliases": [
+        "TeamPage.ConfirmSwitchTeam"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 38 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 8B 96 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 48 83 EC 38",
+      "role": "team_switch_confirm",
+      "preferredHook": false,
+      "note": "Team-switch confirm handler; validates selected preset and calls BKPNFALEDIK. Used by test key trigger."
+    },
+    {
+      "id": "MNMPDOAOCII.ALMJFIBJCMG(System.String)",
+      "aliases": [
+        "ProgressTip.SetText"
+      ],
+      "kind": "method",
+      "signature": "void(void*, void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 48 89 D6 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 41 ?? 48 85 C0 74 ?? 48 83 78 ?? 00 74 ?? 48 8B 40 ??"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "progress_tip_text",
+      "preferredHook": true,
+      "note": "Progress tip text setter. Mod detects the team-info reading text and suppresses the tip."
+    },
+    {
+      "id": "MNMPDOAOCII.ALJAJJEJLBE(System.Boolean)",
+      "aliases": [
+        "ProgressTip.Show"
+      ],
+      "kind": "method",
+      "signature": "void(void*, bool)",
+      "scan": {
+        "pattern": "56 57 55 53 48 83 EC 38 0F 29 74 24 ?? 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 38 51 ??"
+      },
+      "prologue": "56 57 55 53 48 83 EC 38",
+      "role": "progress_tip_show",
+      "preferredHook": true,
+      "note": "Progress tip show/hide. Mod blocks showing when the active tip is the team-info reading bar."
+    },
+    {
+      "id": "MNMPDOAOCII.KEEPJBHIMJF(System.Single,System.Boolean)",
+      "aliases": [
+        "ProgressTip.SetProgress"
+      ],
+      "kind": "method",
+      "signature": "void(void*, float, bool)",
+      "scan": {
+        "pattern": "48 83 EC 28 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 5D C1 0F 57 D2 F3 0F C2 CA 01 0F 55 C8 F3 0F 11 4A ?? 45 84 C0 75 ?? F3 0F 11 4A ??"
+      },
+      "prologue": "48 83 EC 28 48 89 CA",
+      "role": "progress_tip_progress",
+      "preferredHook": true,
+      "note": "Progress tip progress setter. Mod forces progress to 1.0 while the team-info tip is active."
+    },
+    {
+      "id": "SimpleText.set_text(System.String)",
+      "aliases": [
+        "SimpleText.set_text"
+      ],
+      "kind": "method",
+      "signature": "void(void*, void*)",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 20 48 8D B9 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 53 48 83 EC 20",
+      "role": "ui_text_probe",
+      "preferredHook": true,
+      "note": "Probe hook for team-info text setter; logs return address and text."
+    },
+    {
+      "id": "UnityEngine.UI.Text.set_text(System.String)",
+      "aliases": [
+        "Text.set_text"
+      ],
+      "kind": "method",
+      "signature": "void(void*, void*)",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 48 89 CE 48 85 D2 74 ?? 8B 42 ??"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "ui_text_probe",
+      "preferredHook": true,
+      "note": "Probe hook for Unity UI Text setter; logs return address and text."
+    },
+    {
+      "id": "UnityEngine.UI.Text::OnPopulateMesh(UnityEngine.UI.VertexHelper)",
+      "aliases": [
+        "Text.OnPopulateMesh",
+        "UnityEngine.UI.Text.OnPopulateMesh"
+      ],
+      "kind": "method",
+      "signature": "void(void*, void*)",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC D8 01 00 00 44 0F 29 8C 24 ?? ?? ?? ?? 44 0F 29 84 24 ?? ?? ?? ?? 0F 29 BC 24 ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? 0F 57 C0"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "uid_text_mesh",
+      "preferredHook": true,
+      "note": "UnityEngine.UI.Text.OnPopulateMesh(VertexHelper). Built-in loader UID hiding hooks this to clear the generated glyph mesh for UID strings without changing layout or other HUD text."
+    },
+    {
+      "id": "UnityEngine.UI.Text::OnDisable()",
+      "aliases": [
+        "Text.OnDisable",
+        "UnityEngine.UI.Text.OnDisable"
+      ],
+      "kind": "method",
+      "signature": "void(void*)",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 89 CE 48 8B 05 ?? ?? ?? ?? 80 B8 ?? ?? ?? ?? 00 74 ?? 48 89 F1 E8 ?? ?? ?? ?? 48 89 F1 48 83 C4 20 5E E9 ?? ?? ?? ?? 48 89 C1 E8 ?? ?? ?? ?? EB ?? 66 0F 1F 84 00 ?? ?? 00 00 56 57 53 48 83 EC 30 48 89 D7"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "uid_text_lifecycle",
+      "preferredHook": true,
+      "note": "UnityEngine.UI.Text.OnDisable. Built-in loader UID hiding uses it to drop disabled/hidden Text instances from its tracked UID rebuild list."
+    },
+    {
+      "id": "MonoSimpleProgressBar.SetProgressBar(System.Single,System.Single,System.Single)",
+      "aliases": [
+        "MonoSimpleProgressBar.SetProgressBar"
+      ],
+      "kind": "method",
+      "signature": "void(void*, float, float, float)",
+      "scan": {
+        "pattern": "48 83 EC 28 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 0F 57 C0 0F 2E D8"
+      },
+      "prologue": "48 83 EC 28 48 89 CA",
+      "role": "ui_progress_probe",
+      "preferredHook": true,
+      "note": "Probe hook for simple progress bar setter."
+    },
+    {
+      "id": "DBAMOOKHKNE.MoveNext()",
+      "aliases": [
+        "DBAMOOKHKNE.NNGLJMEGOKN.MoveNext",
+        "TeamReadingBar.MoveNext"
+      ],
+      "kind": "method",
+      "signature": "bool(void*)",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 40 0F 29 74 24 ?? 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 8B 46 ?? 48 8B 7E ??"
+      },
+      "prologue": "56 57 53 48 83 EC 40",
+      "role": "team_reading_bar_coroutine",
+      "preferredHook": true,
+      "note": "Nested coroutine state machine that animates the overworld 正在读取队伍信息 progress bar. Hook fast-forwards elapsed to total to skip the bar."
+    },
+    {
+      "id": "miHoYoCamera.CameraStateMgr::FlushStateData(miHoYoCamera.CameraStateData)",
+      "aliases": [
+        "CameraStateMgr.FlushStateData",
+        "CameraStateMgr::FlushStateData"
+      ],
+      "kind": "method",
+      "signature": "void(void*, void*)",
+      "scan": {
+        "pattern": "41 56 56 57 53 48 81 EC 08 03 00 00 0F 29 BC 24 ?? ?? ?? ??"
+      },
+      "prologue": "41 56 56 57 53",
+      "role": "camera_state_apply",
+      "preferredHook": true,
+      "note": "miHoYoCamera.CameraStateMgr.FlushStateData(CameraStateData): applies the final camera state to UnityEngine.Camera (transform position/rotation, near clip, FOV). Freecam hooks this to replace Position +0x30 / Orientation +0x48 before the original applies them."
+    },
+    {
+      "id": "HHIKNMLNICD::IBJPNNMGNEE(System.Single)",
+      "aliases": [
+        "GenshinCamera.Update",
+        "GenshinCamera::Update"
+      ],
+      "kind": "method",
+      "signature": "void(void*, float)",
+      "scan": {
+        "pattern": "56 57 53 48 81 EC 20 01 00 00 0F 29 B4 24 ?? ?? ?? ?? 0F 28 F1 48 89 CB"
+      },
+      "prologue": "56 57 53 48 81 EC 20 01 00 00",
+      "role": "camera_manager_update",
+      "preferredHook": true,
+      "note": "Per-frame game camera manager update (called by JOOBOKMAMGG.Execute): copies the final camera position, calls CameraStateMgr.Flush(float), then updates secondary camera helpers. Freecam hooks it for input/toggle processing before the flush."
+    },
+    {
+      "id": "HHIKNMLNICD::CHEEDMDFIIA(AIHHBHKMLCC)",
+      "aliases": [
+        "EventCamera.HandleEvent",
+        "EventCamera.CHEEDMDFIIA",
+        "GenshinCamera.HandleEventCamera"
+      ],
+      "kind": "method",
+      "signature": "bool(void*, void*)",
+      "scan": {
+        "pattern": "41 57 41 56 56 57 55 53 48 83 EC 38 48 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01"
+      },
+      "prologue": "41 57 41 56 56",
+      "role": "event_camera_handler",
+      "preferredHook": true,
+      "token": "0x68C06",
+      "note": "Camera manager EventCamera timeline-event handler (IDispatchableEvent AIHHBHKMLCC). Returns true after queuing the event camera; fps_unlock skips it while disable_burst_anim=1, suppressing burst close-up camera movements (and other forced EventCamera shots)."
+    },
+    {
+      "id": "unlock.Unity.GetInstanceID",
+      "aliases": [
+        "UnityEngine.Object.GetInstanceID"
+      ],
+      "kind": "method",
+      "signature": "int32_t(void*)",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 8B 51 ?? 48 85 D2 74 ?? 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "UnityEngine.Object.GetInstanceID native entry used by unlock grass restoration; resolved through Spindle mapping."
+    },
+    {
+      "id": "unlock.Unity.FindObjectFromInstanceID",
+      "aliases": [
+        "UnityEngine.Object.FindObjectFromInstanceID"
+      ],
+      "kind": "method",
+      "signature": "void*(int32_t)",
+      "scan": {
+        "pattern": "48 83 EC 28 8B D1 48 8B 0D ?? ?? ?? ?? 48 85 C9"
+      },
+      "prologue": "48 83 EC 28 8B D1",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "UnityEngine.Object.FindObjectFromInstanceID native entry used by unlock grass restoration; resolved through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.GetFrameCount",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 4B 43 D4 00 CC CC CC CC CC CC CC"
+      },
+      "prologue": "E9 4B 43 D4 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine thunk at RVA 0x4D24D0 jumps to the UnityEngine.Application.get_targetFrameRate() native accessor at RVA 0x121B440 (IL2CPP wrapper 0x150CE0D0, TypeDefIndex 2225). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ChangeFOV",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "40 53 48 83 EC 60 0F 29 74 24 ?? 48 8B D9 0F 28 F1 E8 ?? ?? ?? ??"
+      },
+      "prologue": "40 53 48 83 EC 60",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.Camera.set_fieldOfView(float) at RVA 0x1514310 (IL2CPP wrapper 0x150DE830; jumps through 0x4CB370, TypeDefIndex 2268). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DisplayFog",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "0F B6 02 88 01 8B 42 ?? 89 41 ?? F3 0F 10 52 ??"
+      },
+      "prologue": "0F B6 02 88 01",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine helper at RVA 0x152A070 (no IL2CPP metadata entry): copies a 404-byte fog settings block from [rdx] to [rcx]; sole direct xref call is at 0x15114DA. The hook clears byte 0 before forwarding when disable_fog is enabled. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.FindGameObject",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "40 53 48 83 EC 50 48 89 4C 24 ?? 48 8D 54 24 ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B 08"
+      },
+      "prologue": "40 53 48 83 EC 50",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.GameObject.Find(string) at RVA 0x4CA590 (IL2CPP wrapper 0x150D0B90, TypeDefIndex 2295). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SetActive",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 89 5C 24 ?? 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 ?? 48 83 C4 20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC 48 83 EC 28 E8 ?? ?? ?? ?? 8B 80 ?? ?? ?? ??"
+      },
+      "prologue": "48 89 5C 24 08",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.GameObject.SetActive(bool) at RVA 0x4C95C0 (IL2CPP wrapper 0x150D08F0; set_active shares it, TypeDefIndex 2295). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.GetActive",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC CC CC 48 89 5C 24 ?? 57 48 83 EC 20 48 8B FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? F3 0F 10 80 ?? ?? ?? ??"
+      },
+      "prologue": "40 53 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.GameObject.get_active() at RVA 0x4D5A60 (IL2CPP wrapper 0x150D08D0, TypeDefIndex 2295). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.GetName",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "40 53 48 81 EC 80 00 00 00 48 8B D9 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 10 48 8B C8 FF 52 ?? 48 85 C0 0F 85 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 8B 40 ?? 48 8D 0D ?? ?? ?? ?? 48 C1 E8 15 48 8D 15 ?? ?? ?? ?? 48 8B 04 C1 48 8D 4C 24 ?? 4C 8B 40 ?? E8 ?? ?? ?? ?? 48 8B 08 48 85 C9 75 ?? 48 8D 48 ?? 33 C0 C6 44 24 ?? 00 48 89 44 24 ?? 4C 8D 05 ?? ?? ?? ?? 89 44 24 ?? 41 B9 9C 02 00 00"
+      },
+      "prologue": "40 53 48 81 EC 80 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.Object.get_name() at RVA 0x4CEF20 (IL2CPP wrapper 0x150E5210, TypeDefIndex 2393). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.StringNew",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 85 C9 0F 85 ?? ?? ?? ?? 31 C0 C3 0F 1F 40 ?? 55"
+      },
+      "prologue": "48 85 C9 0F 85 A7 85 86 EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: System.Runtime.InteropServices.Marshal.PtrToStringAnsi(IntPtr ptr) (TypeDefIndex 1141); RVA 0x14C13930. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.QuestBanner",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 54 56 57 55 53 48 81 EC A0 00 00 00 0F 29 B4 24 ?? ?? ?? ?? 48 89 CE 0F 57 C0"
+      },
+      "prologue": "41 57 41 56 41 54",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: KHFBDBNAIDJ.BLHGHLGDKMC() (TypeDefIndex 18651, void). Mod hooks this in-level map quest-banner setup to deactivate the QuestBanner GameObject at Canvas/Pages/InLevelMapPage/GrpMap/GrpPointTips/Layout and skip the original call while HideQuestBanner is enabled; resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SetupPlayerProfilePage",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 54 56 57 55 53 48 83 EC 30 48 89 CE 80 3D 14 D0 94 FD 00"
+      },
+      "prologue": "41 57 41 56 41 54",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: ENHPIHAFLCD.NGCLAAHEFEK() (TypeDefIndex 46420, void). Mod hooks this in-level player profile page setup, calls the original, then applies HideProfileUID/HideProfileBirthday visibility; resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.UpdateInnerTarget",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 56 57 55 53 48 81 EC C8 00 00 00 44 0F 29 84 24 ?? ?? ?? ?? 0F 29 BC 24 ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? 48 89 CE"
+      },
+      "prologue": "41 57 41 56 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: UnityEngine.Rendering.PostProcessing.PostProcessLayer.UpdateInnerTarget() (TypeDefIndex 9689, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.PlayerPerspective",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 55 48 83 EC 20 80 3D ?? ?? ?? ?? 01 74 ?? F3 0F 11 89 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? F3 0F 10 81 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 55 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: EOGKJHBHLAJ.DAECGCHNBBO(float LEBKGEGLFLN) (TypeDefIndex 72498, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.AvatarPaimonAppear",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 56 56 57 53 48 83 EC 28 44 89 C3 48 89 D6 48 89 CF 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ??"
+      },
+      "prologue": "41 56 56 57 53",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.BaseActor.AvatarPaimonAppear(Action callback, bool inDirectly) (TypeDefIndex 30584, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.HideOtherPaimon",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 83 EC 28 49 89 D0 80 3D ?? ?? ?? ?? 01 74 ?? 4C 89 C1 48 83 C4 28 E9 ?? ?? ?? ?? 48 89 CA 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 48 83 C4 28 E9 ?? ?? ?? ?? E8 ?? ?? ?? ?? CC 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28 80 3D ?? ?? ?? ?? 00"
+      },
+      "prologue": "48 83 EC 28 49 89 D0",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.BaseActor.HideOtherPaimonByTask(PFFMKHBGKEA currentPaimon) (TypeDefIndex 30584, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.InputRoot",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 15 56 53 0C FC 48 8B 92 ?? ?? ?? ??"
+      },
+      "prologue": "48 8B 15 56 53 0C FC",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x9613113 (+0x33): JIBLIPFLLBK.PNJOIAEAJDN(Vector2 MMLDFDLGJBA, bool JAILPMDLGCD, bool NPEDAHBKHIG) (TypeDefIndex 25405, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SwitchInput",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "55 41 57 41 56 41 54 56 57 53 48 81 EC B0 00 00 00 48 8D AC 24 ?? ?? ?? ?? 0F 29 75 ?? 48 C7 45 ?? FE FF FF FF 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "55 41 57 41 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OGFHCKBNINB.JFDGFANEIDO(OKOKFOPLPLP LBCEBODOBOJ, EHDECPHLIDJ MPAHDFBGIBK) (TypeDefIndex 58589, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CameraCurrent",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 85 C0 75 ??"
+      },
+      "prologue": "E9 6B 60 3D EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: UnityEngine.Camera.get_current() (TypeDefIndex 2268); RVA 0x150DF9F0. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.AllCameras",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 85 C0 75 ??"
+      },
+      "prologue": "E9 7B C8 ED EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: UnityEngine.Camera.get_allCameras() (TypeDefIndex 2268); RVA 0x150DFA00. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ComponentTransform",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56 48 83 EC 20 48 89 D6 E8 ?? ?? ?? ??"
+      },
+      "prologue": "E9 EB 39 3C EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: UnityEngine.Component.get_transform() (TypeDefIndex 2279); RVA 0x150ED6D0. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.GetPosition",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 89 CE C7 41 ?? 00 00 00 00 48 C7 01 00 00 00 00 48 89 D1 48 89 F2 E8 ?? ?? ?? ?? 48 89 F0 48 83 C4 20 5E C3 66 0F 1F 44 00 ?? E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56 48 83 EC 20 48 89 CE C7 41 ?? 00 00 00 00 48 C7 01 00 00 00 00 48 89 D1 44 89 C2"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: UnityEngine.Transform.get_position() (TypeDefIndex 2402, Vector3). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SetPosition",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56 48 83 EC 20 48 89 CE C7 41 ?? 00 00 00 00 48 C7 01 00 00 00 00 48 89 D1 44 89 C2 49 89 F0 E8 ?? ?? ?? ?? 48 89 F0 48 83 C4 20 5E C3 0F 1F 00 E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56"
+      },
+      "prologue": "E9 8B 92 3C EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: UnityEngine.Transform.set_position(Vector3 value) (TypeDefIndex 2402); RVA 0x150E8170. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.GetRotation",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 48 89 CE 0F 57 C0 0F 11 01 48 89 D1 48 89 F2 E8 07 07 3D EB"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: UnityEngine.Transform.get_rotation() (TypeDefIndex 2402, Quaternion). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SetRotation",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56 57 48 83 EC 48 48 89 CE 0F 57 C0 48 8D 7C 24 ?? 0F 29 07 48 89 D1"
+      },
+      "prologue": "E9 7B 07 3D EB",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP wrapper entry: UnityEngine.Transform.set_rotation(Quaternion value) (TypeDefIndex 2402); RVA 0x150E85F0. Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CheckCanEnter",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 83 EC 38 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? C7 44 24 ?? 00 00 00 00"
+      },
+      "prologue": "48 83 EC 38 80 3D 5B 4C 91 F5 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: DBAMOOKHKNE.NDCENFDLBAO() (TypeDefIndex 56143, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CraftPartner",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC E8 01 00 00 48 8D AC 24 ?? ?? ?? ?? 48 C7 85 ?? ?? ?? ?? FE FF FF FF 4C 89 CB"
+      },
+      "prologue": "55 41 57 41 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: JCBGPHHFFOH.FANKCNAFLID(string BLIPCBOCENH, string ELNAIHJBJNI, Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI, BaseInterAction KBAPCEHFLCG) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CraftEntry",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 56 56 57 53 48 83 EC 48 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0"
+      },
+      "prologue": "41 56 56 57 53",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OOECEKFNCEI.PINKDNGBPJF() (TypeDefIndex 60764, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CheckCanOpenMap",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E8 ?? ?? ?? ?? 84 C0 0F 85 ?? ?? ?? ?? 48 8B 46 ?? 48 85 C0 74 ?? 8B 17"
+      },
+      "prologue": "E8 88 EC FF FF",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x8F9E6D3 (+0x33): OOECEKFNCEI.EDPPFPMLIJF(ref OOECEKFNCEI.CHBCDIIDLFL AODHOOJFDOI) (TypeDefIndex 60764, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ClockPageOk",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 55 53 48 83 EC 28 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? 00 74 ?? 48 83 C4 28 5B 5D 5F 5E C3"
+      },
+      "prologue": "56 57 55 53 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: LPNHGKICPCJ.EBOPDINHPGN() (TypeDefIndex 71676, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ClockPageClose",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 8E ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 83 79 ?? 00 0F 8F ?? ?? ?? ?? 48 8B 8E ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 83 79 ?? 00 0F 8F ?? ?? ?? ?? 48 8B 06"
+      },
+      "prologue": "56 57 53 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: DPFJEKBHBOK.JHCGNELKDDP() (TypeDefIndex 76218, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ClockPageFinish",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 30 48 89 CE 31 D2 E8 81 C3 FF FF"
+      },
+      "prologue": "56 48 83 EC 30",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: LPNHGKICPCJ.DDDHCMMGDNL() (TypeDefIndex 71676, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ClockPageBack",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 38 0F 29 74 24 ?? 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? C6 86 ?? ?? ?? ?? 01 48 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 48 83 EC 38",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: LPNHGKICPCJ.ClosePage() (TypeDefIndex 71676, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DamageText",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 48 02 00 00 44 0F 29 BC 24 ?? ?? ?? ?? 44 0F 29 B4 24 ?? ?? ?? ?? 44 0F 29 AC 24 ?? ?? ?? ?? 44 0F 29 A4 24 ?? ?? ?? ?? 44 0F 29 9C 24 ?? ?? ?? ?? 44 0F 29 94 24 ?? ?? ?? ?? 44 0F 29 8C 24 ?? ?? ?? ?? 44 0F 29 84 24 ?? ?? ?? ?? 0F 29 BC 24 ?? ?? ?? ?? 0F 29 B4 24 ?? ?? ?? ?? 45 89 CD"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.ShowOneDamageText(HIOPMFELOON NGHNJNOLFBC, MonoDamageText.MJFOOBNJKMC FCCHOCCCNGO, MonoDamageText.LNAJOAABBKN JOFGGFFJAFM, float ECDMKFJJPEE, string LNBLDLANPLO, Vector3 CHDJLBMPBGM, PFFMKHBGKEA DBDJIHNDJKM, KBJAMBINMFM BBJPOAFOHFN, bool DFPIBFNLCLH, float CAHJJOJAOOB, bool CMOHKDAEOHP, bool JCELLMCNEAK, float NJGEAPPFPII) (TypeDefIndex 33969, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.visual.damage_color_list",
+      "aliases": [
+        "unlock.Game73.DamageColorA"
+      ],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 30 80 3D CA 85 8C F5 01"
+      },
+      "prologue": "56 57 53 48 83 EC 30",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.HOKKJNJCDOP(List<Color> EKLGFEBENLP, int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.visual.damage_color_array",
+      "aliases": [
+        "unlock.Game73.DamageColorB"
+      ],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 30 80 3D 68 9B 8C F5 01"
+      },
+      "prologue": "56 57 53 48 83 EC 30",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.HOKKJNJCDOP(Color[] EKLGFEBENLP, int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DamageColor1",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 45 89 C1 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 4C 8B 42 ?? 48 89 F1 E8 ?? ?? ?? ?? 48 89 F0 48 83 C4 20 5E C3 49 89 D0 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 8B 90 ?? ?? ?? ?? 48 85 D2 74 ?? 48 89 F1 E8 ?? ?? ?? ?? EB ?? E8 ?? ?? ?? ?? CC 66 2E 0F 1F 84 00 ?? ?? 00 00 41 57"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.AGHFFPKADML(int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DamageColor2",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 45 89 C1 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 4C 8B 42 ?? 48 89 F1 E8 ?? ?? ?? ?? 48 89 F0 48 83 C4 20 5E C3 49 89 D0 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 8B 90 ?? ?? ?? ?? 48 85 D2 74 ?? 48 89 F1 E8 ?? ?? ?? ?? EB ?? E8 ?? ?? ?? ?? CC 66 2E 0F 1F 84 00 ?? ?? 00 00 56 57 53"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.CEBNFINMEEI(int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DamageColor3",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 45 89 C1 48 89 CE 80 3D F7 AA 8C F5 01"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.FEANGGJHFCF(int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DamageColor4",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 45 89 C1 48 89 CE 80 3D 2E 9C 8C F5 01"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.MonoParticleDamageTextContainer.IEGGHIPPAPM(int CPNNCLHHGGN) (TypeDefIndex 33969, Color). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SetupResinList",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 38 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 8E ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 31 D2"
+      },
+      "prologue": "56 57 48 83 EC 38",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: BCAOCJBMLHA.NHGAHFKHGIG() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ResinListRead",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 8E ?? ?? ?? ?? 48 85 C9 0F 84 F7 01 00 00 31 D2 E8 16 F4 87 04"
+      },
+      "prologue": "48 8B 8E 30 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C7533 (+0x23): BCAOCJBMLHA.NHGAHFKHGIG() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.RefreshResinList",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 56 57 53 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 86 ?? ?? ?? ?? 48 85 C0 74 ?? 48 83 78 ?? 00 75 ??"
+      },
+      "prologue": "41 57 41 56 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: BCAOCJBMLHA.LIBEKBGOBFD(bool LILENHJPPCA) (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.RefreshView",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 86 ?? ?? ?? ?? 48 85 C0 74 07 48 83 78 ?? 00 75 0C 48 83 C4 20 5B 5F 5E 41 5E 41 5F C3 48 89 F1 89 D3"
+      },
+      "prologue": "48 8B 86 38 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C5A88 (+0x28): BCAOCJBMLHA.LIBEKBGOBFD(bool LILENHJPPCA) (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.resin.refresh_setup_call_site",
+      "aliases": [
+        "unlock.Game73.SetupCall"
+      ],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E8 ?? ?? ?? ?? 48 89 F1 84 DB 74 ?? E8 ?? ?? ?? ?? EB ?? E8 ?? ?? ?? ?? 48 8B 86 ?? ?? ?? ??"
+      },
+      "prologue": "E8 6F 22 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C5AAC (+0x4C): BCAOCJBMLHA.LIBEKBGOBFD(bool LILENHJPPCA) (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ViewObject",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 8E ?? ?? ?? ?? 48 85 C9 74 6E 48 8B 15 0B A5 15 F8"
+      },
+      "prologue": "48 8B 8E C8 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C8192 (+0x22): BCAOCJBMLHA.SetupView() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ViewStore",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 89 86 ?? ?? ?? ?? 48 85 C0 74 07 48 83 78 ?? 00 75 06 48 83 C4 20 5E C3 48 89 F1 B2 01 48 83 C4 20 5E E9 4E 00 00 00"
+      },
+      "prologue": "48 89 86 38 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C81A7 (+0x37): BCAOCJBMLHA.SetupView() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.resin.setup_view_refresh_jump",
+      "aliases": [
+        "unlock.Game73.RefreshJump"
+      ],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E9 ?? ?? ?? ?? B9 A0 3F 00 00 E8 ?? ?? ?? ??"
+      },
+      "prologue": "E9 4E 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C81CA (+0x5A): BCAOCJBMLHA.SetupView() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ResinContextShow",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 53 48 83 EC 28 89 D3 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 F1 84 DB"
+      },
+      "prologue": "56 53 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: BCAOCJBMLHA.ALJAJJEJLBE(bool FFPOMPEMBJI) (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ResinContextDisable",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 83 EC 28 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 D1 48 83 C4 28 E9 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 48 83 C4 28 E9 ?? ?? ?? ?? E8 ?? ?? ?? ?? CC 66 66 2E 0F 1F 84 00 ?? ?? 00 00 56 48 83 EC 20 48 89 CE 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 44 8A 86 ?? ?? ?? ??"
+      },
+      "prologue": "48 83 EC 28 48 89 CA",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: BCAOCJBMLHA.OnDisable() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.InventoryChanged",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 81 EC 88 00 00 00 41 89 D0 48 89 CA 48 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 48 81 EC 88 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: CEKLAHMAHPH.ACIFHHFPPPB(uint NNGLEECHCFC) (TypeDefIndex 28296, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.BagSlotUpdate",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "C7 07 1E 01 00 00 48 89 47 ?? 48 8B 47 ??"
+      },
+      "prologue": "C7 07 1E 01 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD44850E (+0x7E): CEKLAHMAHPH.ACIFHHFPPPB(uint NNGLEECHCFC) (TypeDefIndex 28296, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.InventoryRead",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 05 46 88 12 F8 48 8B B8 ?? ?? ?? ??"
+      },
+      "prologue": "48 8B 05 46 88 12 F8",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xD5C75E3 (+0xD3): BCAOCJBMLHA.NHGAHFKHGIG() (TypeDefIndex 74465, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ItemCount",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 89 D6 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 B8 ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: CEKLAHMAHPH.KAKNICNCDGM(uint DDGOENJHIGM) (TypeDefIndex 28296, long). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SourceEntry",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 54 56 57 55 53 48 83 EC 20 89 D6 48 89 CF 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 89 F9"
+      },
+      "prologue": "41 57 41 56 41 54",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OOECEKFNCEI.AGGOEAMHKBB(uint LNFBGEGFOKG) (TypeDefIndex 60764, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.domain_map.source_guard_call_site",
+      "aliases": [
+        "unlock.Game73.GuardCall"
+      ],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "E8 ?? ?? ?? ?? 84 C0 74 ?? 48 83 C4 20 5B 5D 5F 5E 41 5C 41 5E 41 5F C3 48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ??"
+      },
+      "prologue": "E8 6B AB FF FF",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x8FA0110 (+0x30): OOECEKFNCEI.AGGOEAMHKBB(uint LNFBGEGFOKG) (TypeDefIndex 60764, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SourceGuard",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 20 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0"
+      },
+      "prologue": "56 48 83 EC 20",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OOECEKFNCEI.KICPCONNPNP() (TypeDefIndex 60764, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DungeonTypeCheck",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 89 CE 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ??"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: JFKCMENNGNB.KLHFIGIPCMN(CMPBLFLLAGH NGHNJNOLFBC) (TypeDefIndex 80372, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.genshin.domain_map.daily_fight_call_site",
+      "aliases": [
+        "unlock.Game73.DailyFightCall"
+      ],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "B9 03 00 00 00 E8 ?? ?? ?? ?? 84 C0 0F 85 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? B9 06 00 00 00"
+      },
+      "prologue": "B9 03 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x8F9CE9F (+0xBF): OOECEKFNCEI.KICPCONNPNP() (TypeDefIndex 60764, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ViewInput",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 78 44 0F 29 44 24 ?? 0F 29 7C 24 ?? 0F 29 74 24 ?? 44 89 C0"
+      },
+      "prologue": "56 57 48 83 EC 78",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: JIBLIPFLLBK.PNJOIAEAJDN(Vector2 MMLDFDLGJBA, bool JAILPMDLGCD, bool NPEDAHBKHIG) (TypeDefIndex 25405, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.InputFilter",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "4C 89 81 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ??"
+      },
+      "prologue": "4C 89 81 D4 01 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x9613153 (+0x73): JIBLIPFLLBK.PNJOIAEAJDN(Vector2 MMLDFDLGJBA, bool JAILPMDLGCD, bool NPEDAHBKHIG) (TypeDefIndex 25405, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ViewDispatch",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 81 EC 80 00 00 00 44 0F 29 5C 24 ?? 44 0F 29 54 24 ?? 44 0F 29 4C 24 ?? 44 0F 29 44 24 ?? 0F 29 7C 24 ?? 0F 29 74 24 ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 66 44 0F 6E C2"
+      },
+      "prologue": "56 57 53 48 81 EC 80 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: HHIKNMLNICD.HOKOKKMMPFI(Vector2 LCJAHNGGNJD) (TypeDefIndex 53571, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DispatchGate",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "F3 0F 10 0D 9A 4C 37 F5 0F 2E C8 0F 96 81 ?? ?? ?? ??"
+      },
+      "prologue": "F3 0F 10 0D 9A 4C 37 F5",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xCD95E9E (+0x6E): HHIKNMLNICD.HOKOKKMMPFI(Vector2 LCJAHNGGNJD) (TypeDefIndex 53571, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DispatchConvert",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8D B1 ?? ?? ?? ?? 48 89 CF E8 D1 F8 FF FF"
+      },
+      "prologue": "48 8D B1 E8 07 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xCD95F40 (+0x110): HHIKNMLNICD.HOKOKKMMPFI(Vector2 LCJAHNGGNJD) (TypeDefIndex 53571, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.HorizontalSensitivity",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 80 3D 3B F9 94 F8 01"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: HHIKNMLNICD.HPLPEECOAGN() (TypeDefIndex 53571, float). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.VerticalSensitivity",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 80 3D 6E F1 94 F8 01"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: HHIKNMLNICD.NJHDBAMJJFE() (TypeDefIndex 53571, float). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DeltaTime",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 83 EC 28 E8 ?? ?? ?? ?? F3 0F 10 80 ?? ?? ?? ?? 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC CC 48 83 EC 28 E8 ?? ?? ?? ?? F2 0F 10 80 ?? ?? ?? ??"
+      },
+      "prologue": "48 83 EC 28 E8 17 C5 D9 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 native Unity engine implementation of UnityEngine.Time.get_deltaTime() at RVA 0x4C91C0 (IL2CPP wrapper 0x150D2C20, TypeDefIndex 2390). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.SendEvent",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 81 EC 10 01 00 00 48 89 D6 48 89 CA"
+      },
+      "prologue": "56 57 53 48 81 EC 10 01 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: HHIKNMLNICD.BBBDCGAICKM(ref IMLLEKOGDBE EALHMEBIOKD) (TypeDefIndex 53571, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.BlenderTick",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 B8 E8 19 00 00"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: miHoYoCamera.CameraStateBlender.Tick(float deltaTime) (TypeDefIndex 9921, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.BlendTimers",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "F3 44 0F 10 4E ?? F3 0F 10 7E ?? 0F 28 C7"
+      },
+      "prologue": "F3 44 0F 10 4E 74",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x6C1227B (+0x4B): miHoYoCamera.CameraStateBlender.Tick(float deltaTime) (TypeDefIndex 9921, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CollisionTick",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 28 04 00 00 44 0F 29 84 24 ?? ?? ?? ??"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: FCPGFOAPCLG.IJCCDKDAHBA(double ODNMEEDJAGM, ref JPIPEBDMJPD AOLBECHDEIH, ref CameraStateData JCOIFABFGNF, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 32384, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CollisionGuard",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "80 BE ?? ?? ?? ?? 00 0F 85 ED 03 00 00"
+      },
+      "prologue": "80 BE 91 02 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xE75D585 (+0x65): FCPGFOAPCLG.IJCCDKDAHBA(double ODNMEEDJAGM, ref JPIPEBDMJPD AOLBECHDEIH, ref CameraStateData JCOIFABFGNF, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 32384, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CollisionLookAt",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "0F 10 87 ?? ?? ?? ?? 48 8B 87 ?? ?? ?? ?? 48 89 83 ?? ?? ?? ?? 0F 11 83 ?? ?? ?? ??"
+      },
+      "prologue": "0F 10 87 A8 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xE75D5C6 (+0xA6): FCPGFOAPCLG.IJCCDKDAHBA(double ODNMEEDJAGM, ref JPIPEBDMJPD AOLBECHDEIH, ref CameraStateData JCOIFABFGNF, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 32384, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DistanceCollect",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 53 48 81 EC C0 00 00 00 0F 29 B4 24 ?? ?? ?? ?? 4D 89 CE"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: PFJEOPMMIKO.JHCONJCCNGL(double ODNMEEDJAGM, ref AKFKGNPDCKL AOLBECHDEIH, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 49059, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DistanceConfig",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 47 ?? 48 85 C0 0F 84 9A 0D 00 00 0F 57 C0"
+      },
+      "prologue": "48 8B 47 20 48 85 C0",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xC0A4BF8 (+0x468): PFJEOPMMIKO.JHCONJCCNGL(double ODNMEEDJAGM, ref AKFKGNPDCKL AOLBECHDEIH, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 49059, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.DistanceWrite",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "F2 0F 11 87 ?? ?? ?? ?? 48 85 DB 0F 84 86 0D 00 00"
+      },
+      "prologue": "F2 0F 11 87 C0 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xC0A4C0D (+0x47D): PFJEOPMMIKO.JHCONJCCNGL(double ODNMEEDJAGM, ref AKFKGNPDCKL AOLBECHDEIH, ref BGHNMMOHOLD DJBKEFJACPJ, GMAMEKJGNGF DAGIHBEFAOH) (TypeDefIndex 49059, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.InitializeRadius",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 55 53 48 81 EC B8 00 00 00 66 44 0F 29 8C 24 ?? ?? 00 00 44 0F 29 84 24 ?? ?? ?? ??"
+      },
+      "prologue": "56 57 55 53 48 81 EC B8 00 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: PFJEOPMMIKO.DAOHAHCKLJO(double ODNMEEDJAGM, ref AKFKGNPDCKL AOLBECHDEIH, ref BGHNMMOHOLD DJBKEFJACPJ) (TypeDefIndex 49059, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.RadiusWrite",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "F2 0F 11 86 ?? ?? ?? ?? 48 8B 5F ?? 48 85 DB"
+      },
+      "prologue": "F2 0F 11 86 78 04 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0xC0B1606 (+0x186): PFJEOPMMIKO.DAOHAHCKLJO(double ODNMEEDJAGM, ref AKFKGNPDCKL AOLBECHDEIH, ref BGHNMMOHOLD DJBKEFJACPJ) (TypeDefIndex 49059, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.IsRadiusMode",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 48 83 EC 30 80 3D ?? ?? ?? ?? 01 74 ?? 8B 01 44 8B 41 ?? 85 C0 74 ?? 41 81 C0 92 ED EE 50 44 39 C0 75 ?? 41 B8 D3 33 26 58 44 33 41 ?? 41 01 C0 41 81 C0 8C 00 36 CA 41 39 D0 0F 94 C0"
+      },
+      "prologue": "56 48 83 EC 30",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: KDMEHHDPEKH.JEGJPMJPIEA(KDMEHHDPEKH ALGOIOPPEIE, ADDNCAIFLKC MNCHIPDFIGL) (TypeDefIndex 55113, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.UnderwaterPre",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 56 57 53 48 81 EC F0 04 00 00"
+      },
+      "prologue": "41 57 41 56 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OJHDOPENONI.NMKHFLJPMMA(float HHMJDCJBIAO) (TypeDefIndex 61381, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.UnderwaterMain",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 56 57 53 48 81 EC D0 04 00 00 48 89 CE"
+      },
+      "prologue": "41 57 41 56 56",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OJHDOPENONI.NMIBBOIILGI(float HHMJDCJBIAO) (TypeDefIndex 61381, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.UnderwaterPost",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 56 56 57 55 53 48 81 EC E0 00 00 00 48 89 CE 80 3D ?? ?? ?? ?? 01"
+      },
+      "prologue": "41 56 56 57 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OJHDOPENONI.FBEOMEHNJFI(float HHMJDCJBIAO) (TypeDefIndex 61381, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.UnderwaterClear",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 48 83 EC 28 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8D B1 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 8B 16 85 D2 79 ??"
+      },
+      "prologue": "56 57 48 83 EC 28",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: OJHDOPENONI.FDIKIGFGIBO() (TypeDefIndex 61381, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookHandler",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 56 56 57 55 53 48 83 EC 20 48 89 D3 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ??"
+      },
+      "prologue": "41 56 56 57 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookEntity",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 85 DB 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 0F 84 ?? ?? ?? ?? 8B 93 ?? ?? ?? ?? E8 ?? ?? ?? ?? 40 B5 01"
+      },
+      "prologue": "48 85 DB 0F 84 50 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x9586480 (+0x90): JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookPage",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 C3 48 89 C1 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 89 C6 48 89 C1 31 D2 E8 ?? ?? ?? ?? 48 85 DB"
+      },
+      "prologue": "48 8B 0D 95 4F 21 FC",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x95865B1 (+0x1C1): JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookFire",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "40 84 ED 74 18 4D 85 F6 0F 84 F8 00 00 00 41 C7 86 ?? ?? ?? ?? 00 00 00 00"
+      },
+      "prologue": "40 84 ED 74 18",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x95865EE (+0x1FE): JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookFireParam",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "89 81 ?? ?? ?? ?? 48 8B 43 ?? 48 85 C0 0F 84 B7 00 00 00"
+      },
+      "prologue": "89 81 80 02 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x9586634 (+0x244): JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.CookSubmit",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 89 C1 E8 ?? ?? ?? ?? 40 B7 01 E9 ?? ?? ?? ?? B9 09 CF 01 00"
+      },
+      "prologue": "48 89 C1 E8 A2 30 26 06",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x9586684 (+0x294): JCBGPHHFFOH.AMKJDEBCNOL(Action BEKOFAEMGHP, PFFMKHBGKEA PKJADBKEACI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ShowPage",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "48 83 EC 28 48 89 CA 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 48 83 C4 28 E9 ?? ?? ?? ?? 48 8B 80 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 48 83 C4 28 E9 ?? ?? ?? ?? 48 85 D2"
+      },
+      "prologue": "48 83 EC 28 48 89 CA",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: CPKEDJKGMBN.FACDCABNDCP(Action EKKPFKAFAKN) (TypeDefIndex 87408, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.Expedition",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "56 57 53 48 83 EC 30 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8D 44 24 ?? C7 00 00 00 00 00 48 89 D1 48 89 C2 E8 ?? ?? ?? ?? 84 C0 74 ??"
+      },
+      "prologue": "56 57 53 48 83 EC 30",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: JCBGPHHFFOH.FHFJFIKHFPJ(Action BEKOFAEMGHP, string ELNAIHJBJNI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ExpeditionParse",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 8D 44 24 ?? C7 00 00 00 00 00 48 89 D1 48 89 C2 E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 0D ?? ?? ?? ??"
+      },
+      "prologue": "48 8D 44 24 2C",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x956D834 (+0x24): JCBGPHHFFOH.FHFJFIKHFPJ(Action BEKOFAEMGHP, string ELNAIHJBJNI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ExpeditionSubmit",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "48 89 D9 E8 ?? ?? ?? ?? 48 8B 47 ?? 48 85 C0 74 ?? 48 89 B0 ?? ?? ?? ?? B0 01 48 83 C4 30"
+      },
+      "prologue": "48 89 D9 E8 26 61 24 06",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x956D954 (+0x144): JCBGPHHFFOH.FHFJFIKHFPJ(Action BEKOFAEMGHP, string ELNAIHJBJNI) (TypeDefIndex 78058, bool). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.AssetReader",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 48 89 4C 24 ?? 80 3D ?? ?? ?? ?? 01"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.AssetIndexDeserializer.ReadAssetInfoMap_B(AssetIndexBinaryReader br) (TypeDefIndex 11106, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.HashRead",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "FF 90 ?? ?? ?? ?? 49 89 C6 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 49 8B 4C 24 ??"
+      },
+      "prologue": "FF 90 60 01 00 00",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x6D16540 (+0xA0): MoleMole.AssetIndexDeserializer.ReadAssetInfoMap_B(AssetIndexBinaryReader br) (TypeDefIndex 11106, void). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.ResourceIdentifier",
+      "aliases": [],
+      "kind": "method",
+      "signature": "",
+      "scan": {
+        "pattern": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 88 00 00 00 48 89 D6 48 89 54 24 ??"
+      },
+      "prologue": "41 57 41 56 41 55",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP source: MoleMole.ResourceIndex.GetResourceIdentifier(ulong internalAsset) (TypeDefIndex 11311, ResourceIdentifier). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.PackResource",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "41 C1 FC 02 44 89 E0 F7 D8 41 0F 48 C4"
+      },
+      "prologue": "41 C1 FC 02 44 89 E0",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x6F8E85F (+0x18F): MoleMole.ResourceIndex.GetResourceIdentifier(ulong internalAsset) (TypeDefIndex 11311, ResourceIdentifier). Resolved by signature through Spindle mapping."
+    },
+    {
+      "id": "unlock.Game73.RegionCompare",
+      "aliases": [],
+      "kind": "site",
+      "signature": "",
+      "scan": {
+        "pattern": "39 0D ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 84 C0"
+      },
+      "prologue": "39 0D 46 7B 9D FE",
+      "role": "unlock_feature",
+      "preferredHook": false,
+      "note": "7.3.0 IL2CPP site at RVA 0x6D165D8 (+0x138): MoleMole.AssetIndexDeserializer.ReadAssetInfoMap_B(AssetIndexBinaryReader br) (TypeDefIndex 11106, void). Instruction-level region-hash compare point (upstream RegionDecision; formerly AssetRegion.asm hook) used by anti-censor and installed through the Spindle instruction hook API; prologue validation pins the compared instruction bytes."
+    }
+  ]
+}

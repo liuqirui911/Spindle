@@ -1,14 +1,42 @@
 #!/usr/bin/env node
-// Regenerate mappings/genshin/7.3.0/core.json from the verified research table.
-// Usage: node tools/generate-core-mapping.mjs
+// Regenerate a schemaVersion 2 core.json from a verified research target table.
+// Usage: node tools/generate-core-mapping.mjs [--source <targets.json>] [--out <core.json>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..');
-const sourcePath = path.join(repoRoot, 'research', 'genshin-7.3.0', 'targets.json');
-const outputPath = path.join(repoRoot, 'mappings', 'genshin', '7.3.0', 'core.json');
+let sourcePath = path.join(repoRoot, 'research', 'genshin-7.3.0', 'targets.json');
+let outputPath = path.join(repoRoot, 'mappings', 'genshin', '7.3.0', 'core.json');
+
+function usage() {
+  console.log('Usage: node tools/generate-core-mapping.mjs [--source <targets.json>] [--out <core.json>]');
+}
+
+for (let i = 2; i < process.argv.length; ++i) {
+  const arg = process.argv[i];
+  if (arg === '--source' && i + 1 < process.argv.length) {
+    sourcePath = path.resolve(process.argv[++i]);
+  } else if (arg === '--out' && i + 1 < process.argv.length) {
+    outputPath = path.resolve(process.argv[++i]);
+  } else if (arg === '--help' || arg === '-h') {
+    usage();
+    process.exit(0);
+  } else {
+    console.error('Unknown argument: ' + arg);
+    usage();
+    process.exit(2);
+  }
+}
+
+function sourceLabel(filePath) {
+  const relative = path.relative(repoRoot, filePath);
+  if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+    return relative.split(path.sep).join('/');
+  }
+  return filePath.split(path.sep).join('/');
+}
 
 const source = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
 const targets = source.targets.map((target) => {
@@ -34,7 +62,7 @@ const core = {
   gameId: source.gameId,
   gameVersion: source.gameVersion,
   module: source.module,
-  source: 'research/genshin-7.3.0/targets.json',
+  source: sourceLabel(sourcePath),
   notes: [
     'Generated from the verified 7.3.0 target table. No RVAs are embedded; every target is located at runtime by wildcard signature scanning of executable sections.',
     'scan.resolve=direct uses the match start as the target address; scan.resolve=rip computes match + instrSize + signed disp32 at dispOffset + addend (used for globals).',
@@ -46,4 +74,4 @@ const core = {
 
 fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, JSON.stringify(core, null, 2) + '\n', 'utf8');
-console.log('wrote ' + outputPath + ' (' + targets.length + ' targets)');
+console.log('wrote ' + outputPath + ' (' + targets.length + ' targets, module ' + core.module + ')');

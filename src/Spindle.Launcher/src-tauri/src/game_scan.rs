@@ -36,7 +36,7 @@ const MFT_BUFFER_SIZE: usize = 256 * 1024;
 const FALLBACK_TIMEOUT_SECS: u64 = 25;
 const ELEVATED_WAIT_MS: u32 = 30_000;
 
-const TARGET_NAME_LOWER: &[u8; 12] = b"yuanshen.exe";
+const TARGET_NAMES_LOWER: &[&[u8]] = &[b"yuanshen.exe", b"genshinimpact.exe"];
 
 const IGNORED_DIRS: &[&str] = &[
     "$recycle.bin",
@@ -151,17 +151,28 @@ fn is_ntfs_volume(drive: char) -> bool {
 
 #[inline]
 fn is_yuanshen_utf16_bytes(name_bytes: &[u8]) -> bool {
-    if name_bytes.len() != TARGET_NAME_LOWER.len() * 2 {
-        return false;
-    }
-    for i in 0..TARGET_NAME_LOWER.len() {
-        let lo = name_bytes[i * 2];
-        let hi = name_bytes[i * 2 + 1];
-        if hi != 0 || lo.to_ascii_lowercase() != TARGET_NAME_LOWER[i] {
-            return false;
+    for target in TARGET_NAMES_LOWER {
+        if name_bytes.len() != target.len() * 2 {
+            continue;
+        }
+        let mut matched = true;
+        for i in 0..target.len() {
+            let lo = name_bytes[i * 2];
+            let hi = name_bytes[i * 2 + 1];
+            if hi != 0 || lo.to_ascii_lowercase() != target[i] {
+                matched = false;
+                break;
+            }
+        }
+        if matched {
+            return true;
         }
     }
-    true
+    false
+}
+
+fn is_game_exe_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("yuanshen.exe") || name.eq_ignore_ascii_case("genshinimpact.exe")
 }
 
 fn decode_utf16_le(bytes: &[u8]) -> String {
@@ -249,7 +260,7 @@ fn reconstruct_path(
 fn make_candidate(path: String, source: &str) -> GameScanCandidate {
     let has_game_data = Path::new(&path)
         .parent()
-        .map(|p| p.join("YuanShen_Data").is_dir())
+        .map(|p| p.join("YuanShen_Data").is_dir() || p.join("GenshinImpact_Data").is_dir())
         .unwrap_or(false);
     GameScanCandidate {
         path,
@@ -404,7 +415,7 @@ pub fn scan_roots_pruned(roots: Vec<PathBuf>, timeout: Duration) -> Vec<GameScan
                             if !should_skip_dir_name(&name_str) {
                                 subdirs.push(entry.path());
                             }
-                        } else if meta.is_file() && name_str.eq_ignore_ascii_case("yuanshen.exe") {
+                        } else if meta.is_file() && is_game_exe_name(&name_str) {
                             let full = entry.path().to_string_lossy().to_string();
                             local_hits.push(make_candidate(full, "pruned_walk"));
                         }
@@ -623,6 +634,9 @@ mod tests {
         assert!(!is_yuanshen_utf16_bytes(&encode_utf16_bytes("YuanShen.ex")));
         assert!(!is_yuanshen_utf16_bytes(&encode_utf16_bytes("launcher.exe")));
         assert!(!is_yuanshen_utf16_bytes(&encode_utf16_bytes("YuanShen_Data")));
+        assert!(is_yuanshen_utf16_bytes(&encode_utf16_bytes("GenshinImpact.exe")));
+        assert!(is_yuanshen_utf16_bytes(&encode_utf16_bytes("genshinimpact.exe")));
+        assert!(!is_yuanshen_utf16_bytes(&encode_utf16_bytes("GenshinImpact_Data")));
     }
 
     #[test]

@@ -2381,8 +2381,18 @@ int32_t InitializeInternal() {
     }
 
     const std::wstring requested_version_wide = util::Utf8ToWide(g_state.game_version);
-    const std::wstring game_mapping_dir = util::JoinPath(g_state.mapping_dir, util::Utf8ToWide(g_state.game_id));
+    // Genshin CN/Bilibili and OS builds share game id/version but have different
+    // module identities and target tables. Keep their mappings in separate
+    // namespaces and select the namespace from the live main module name.
+    std::string mapping_namespace = g_state.game_id;
+    const std::wstring main_module_name = util::FileName(util::ModulePath(nullptr));
+    if (g_state.game_id == "genshin" && util::EqualsNoCase(main_module_name, L"GenshinImpact.exe")) {
+        mapping_namespace = "genshin-os";
+    }
+    const std::wstring game_mapping_dir = util::JoinPath(g_state.mapping_dir, util::Utf8ToWide(mapping_namespace));
     const std::wstring requested_mapping_dir = util::JoinPath(game_mapping_dir, requested_version_wide);
+    RuntimeLog(SPINDLE_LOG_INFO, "mapping namespace=%s module=%ls",
+               mapping_namespace.c_str(), main_module_name.c_str());
     const std::wstring exact_core_path = util::JoinPath(requested_mapping_dir, L"core.json");
     const std::wstring exact_symbol_map_path = util::JoinPath(requested_mapping_dir, L"spindle.map");
     const bool exact_symbol_map_exists = FileExists(exact_symbol_map_path);

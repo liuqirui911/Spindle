@@ -14,8 +14,11 @@ if (-not (Test-Path $requestDir)) { New-Item -ItemType Directory -Force -Path $r
 
 $dist = Join-Path $RepoRoot 'dist'
 $targetExe = Join-Path $GameDir 'YuanShen.exe'
+if (-not (Test-Path -LiteralPath $targetExe)) {
+    $targetExe = Join-Path $GameDir 'GenshinImpact.exe'
+}
 $injector = Join-Path $dist 'bin\SpindleInjector.exe'
-if (-not (Test-Path -LiteralPath $targetExe)) { throw "YuanShen.exe not found: $targetExe" }
+if (-not (Test-Path -LiteralPath $targetExe)) { throw "YuanShen.exe / GenshinImpact.exe not found: $GameDir" }
 if (-not (Test-Path -LiteralPath $injector)) { throw "SpindleInjector.exe not found: $injector (build Release first)" }
 
 $resultPath = Join-Path $requestDir 'launch.result.json'

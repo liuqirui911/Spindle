@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Download,
   FolderOpen,
   RefreshCw,
   Search,
@@ -17,6 +18,8 @@ interface DiagnosticsViewProps {
   initialTab?: string;
   logFiles: LogFileEntry[];
   onRefresh: () => void;
+  onDownloadRuntime: () => void;
+  runtimeDownloading: boolean;
   onVerifyMap: (version: string) => Promise<MapVerifyResult>;
   onLoadLogFile: (path: string) => Promise<string>;
   onOpenFolder: (path: string) => void;
@@ -28,6 +31,8 @@ export function DiagnosticsView({
   initialTab,
   logFiles,
   onRefresh,
+  onDownloadRuntime,
+  runtimeDownloading,
   onVerifyMap,
   onLoadLogFile,
   onOpenFolder,
@@ -149,6 +154,21 @@ export function DiagnosticsView({
       {tab === 'checks' ? (
         <div className="scroller" style={{ flex: 1, minHeight: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+            {!snapshot.runtimeRoot ? (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={runtimeDownloading}
+                onClick={onDownloadRuntime}
+              >
+                <Download size={13} />
+                <span>
+                  {runtimeDownloading
+                    ? t('settings.runtimeDownloading')
+                    : t('diag.downloadRuntime')}
+                </span>
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn-secondary"

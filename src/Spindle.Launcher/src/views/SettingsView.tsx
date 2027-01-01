@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Film, FolderOpen, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Check, Download, Film, FolderOpen, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { BUILTIN_BACKGROUND } from '../assets/builtinBackground';
 import { SpindleMark } from '../components/SpindleMark';
 import {
@@ -13,6 +13,7 @@ import type {
   BackgroundCacheStats,
   GameScanResult,
   LauncherPrefs,
+  RuntimeDownloadProgressEvent,
   WorkspaceSnapshot,
 } from '../types';
 import { captureSpindleKey } from '../utils/keybind';
@@ -22,15 +23,19 @@ interface SettingsViewProps {
   cacheStats: BackgroundCacheStats | null;
   gameScanning: boolean;
   scanResult: GameScanResult | null;
+  runtimeDownloading: boolean;
+  runtimeProgress: RuntimeDownloadProgressEvent | null;
   onUpdatePrefs: (patch: Partial<LauncherPrefs>) => Promise<void>;
   onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean, language?: string) => Promise<void>;
-  onPickRuntimeDir: () => void;
+  onDownloadRuntime: (customUrl?: string | null) => Promise<void>;
+  onCancelRuntimeDownload: () => void;
   onPickGameExe: () => void;
   onScanGameExe: () => void;
   onPickLocalFile: () => void;
   onPickSlideshowFolder: () => void;
   onClearBgCache: () => Promise<void>;
   onOpenFolder: (path: string) => void;
+  onOpenServer: () => void;
 }
 
 type Category = 'paths' | 'loader' | 'launch' | 'appearance' | 'about';
@@ -46,15 +51,19 @@ export function SettingsView({
   cacheStats,
   gameScanning,
   scanResult,
+  runtimeDownloading,
+  runtimeProgress,
   onUpdatePrefs,
   onSaveLoaderConfig,
-  onPickRuntimeDir,
+  onDownloadRuntime,
+  onCancelRuntimeDownload,
   onPickGameExe,
   onScanGameExe,
   onPickLocalFile,
   onPickSlideshowFolder,
   onClearBgCache,
   onOpenFolder,
+  onOpenServer,
 }: SettingsViewProps) {
   const { t, setting: langSetting, setSetting: setLangSetting } = useI18n();
   const [category, setCategory] = useState<Category>('paths');
@@ -71,6 +80,9 @@ export function SettingsView({
   const [customApiDraft, setCustomApiDraft] = useState(
     snapshot.prefs.customBackgroundApiUrl ?? '',
   );
+  const [runtimeUrlDraft, setRuntimeUrlDraft] = useState(
+    snapshot.prefs.runtimeDownloadUrl ?? '',
+  );
 
   useEffect(() => {
     setExtraArgsDraft(snapshot.prefs.extraArgs);
@@ -79,6 +91,10 @@ export function SettingsView({
   useEffect(() => {
     setCustomApiDraft(snapshot.prefs.customBackgroundApiUrl ?? '');
   }, [snapshot.prefs.customBackgroundApiUrl]);
+
+  useEffect(() => {
+    setRuntimeUrlDraft(snapshot.prefs.runtimeDownloadUrl ?? '');
+  }, [snapshot.prefs.runtimeDownloadUrl]);
 
   useEffect(() => {
     if (!capturing) return;
@@ -132,38 +148,131 @@ export function SettingsView({
           {category === 'paths' ? (
             <>
               <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <div>
-                    <div className="field-label">{t('settings.runtimeRoot')}</div>
-                    <div className="field-hint">{t('settings.source', { source: snapshot.runtimeRootSource })}</div>
+                    <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{t('settings.runtimeRoot')}</span>
+                      <span className={`tag ${snapshot.runtimeRoot ? 'ok' : 'warn'}`}>
+                        {snapshot.runtimeMeta
+                          ? snapshot.runtimeMeta.releaseTag
+                          : snapshot.runtimeRoot
+                            ? snapshot.runtimeRootSource
+                            : t('settings.runtimeNotInstalled')}
+                      </span>
+                    </div>
+                    <div className="field-hint">{t('settings.runtimeManagedHint')}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className="btn-secondary" onClick={onPickRuntimeDir}>
-                      {t('settings.pickDir')}
-                    </button>
-                    {snapshot.prefs.runtimeDir ? (
+                    {snapshot.runtimeRoot ? (
                       <button
                         type="button"
                         className="btn-ghost"
-                        onClick={() => void onUpdatePrefs({ runtimeDir: null })}
+                        onClick={() => snapshot.runtimeRoot && onOpenFolder(snapshot.runtimeRoot)}
                       >
-                        {t('common.auto')}
+                        <FolderOpen size={13} />
+                        <span>{t('common.openDir')}</span>
                       </button>
                     ) : null}
+                    {runtimeDownloading ? (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={onCancelRuntimeDownload}
+                      >
+                        {t('common.cancel')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => void onDownloadRuntime(runtimeUrlDraft.trim() || null)}
+                      >
+                        <Download size={13} />
+                        <span>
+                          {snapshot.runtimeRoot
+                            ? t('settings.runtimeRedownload')
+                            : t('settings.runtimeDownload')}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
-                <div className="path-box" title={snapshot.runtimeRoot ?? undefined}>
-                  {snapshot.runtimeRoot ?? t('common.notDetected')}
+                <div className="path-box" title={snapshot.runtimeRoot ?? snapshot.managedRuntimeDir ?? undefined}>
+                  {snapshot.runtimeRoot ?? snapshot.managedRuntimeDir ?? t('settings.runtimeNotInstalled')}
+                </div>
+                {runtimeDownloading && runtimeProgress ? (
+                  <div className="market-row-progress" style={{ paddingTop: 0 }}>
+                    <div className="market-progress-meta">
+                      <span>{runtimeProgress.message || t('settings.runtimeDownloading')}</span>
+                      <span className="mono tabular">{Math.round(runtimeProgress.percent)}%</span>
+                    </div>
+                    <div className="market-progress-track">
+                      <div
+                        className="market-progress-fill"
+                        style={{ width: `${Math.max(0, Math.min(100, runtimeProgress.percent))}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                <input
+                  type="text"
+                  className="input-box mono"
+                  placeholder={t('settings.runtimeCustomUrlPlaceholder')}
+                  value={runtimeUrlDraft}
+                  onChange={(e) => setRuntimeUrlDraft(e.target.value)}
+                  onBlur={() => {
+                    const clean = runtimeUrlDraft.trim() || null;
+                    if (clean !== (snapshot.prefs.runtimeDownloadUrl ?? null)) {
+                      void onUpdatePrefs({ runtimeDownloadUrl: clean });
+                    }
+                  }}
+                />
+              </div>
+
+              <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <div className="field-label">{t('settings.appConfigDir')}</div>
+                    <div className="field-hint">{t('settings.appConfigHint')}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={!snapshot.appConfigDir}
+                    onClick={() => snapshot.appConfigDir && onOpenFolder(snapshot.appConfigDir)}
+                  >
+                    <FolderOpen size={13} />
+                    <span>{t('common.openDir')}</span>
+                  </button>
+                </div>
+                <div className="path-box" title={snapshot.appConfigDir ?? undefined}>
+                  {snapshot.appConfigDir ?? t('common.notDetected')}
                 </div>
               </div>
 
               <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <div>
-                    <div className="field-label">{t('settings.targetGame')}</div>
+                    <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{t('settings.targetGame')}</span>
+                      {snapshot.serverState?.detected ? (
+                        <span className="tag ok">
+                          {snapshot.serverState.current === 'os'
+                            ? t('server.schemeOs')
+                            : snapshot.serverState.current === 'bili'
+                              ? t('server.schemeBili')
+                              : t('server.schemeCn')}
+                        </span>
+                      ) : null}
+                    </div>
                     <div className="field-hint">{t('settings.source', { source: snapshot.gameExeSource })}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
+                    {snapshot.serverState?.detected ? (
+                      <button type="button" className="btn-secondary" onClick={onOpenServer}>
+                        {t('settings.switchServer')}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="btn-secondary"
@@ -247,7 +356,13 @@ export function SettingsView({
                 <div className="field-info">
                   <div className="field-label">{t('settings.mappingsDir')}</div>
                   <div className="field-hint">
-                    {t('settings.activeMapVersion', { version: snapshot.activeMappingVersion ?? t('common.none') })}
+                    {(() => {
+                      const activeMap = snapshot.mappings.find((m) => m.coreExists);
+                      const ver = snapshot.activeMappingVersion ?? t('common.none');
+                      return t('settings.activeMapVersion', {
+                        version: activeMap ? `${ver} · ${activeMap.module}` : ver,
+                      });
+                    })()}
                   </div>
                 </div>
                 <button

@@ -186,6 +186,17 @@ async fn execute_tool_inner(
                 .gacha_sync_now(source, account_id, full_refresh)
                 .await
         }
+        "game_server_state" => ctx.host.game_server_state().await,
+        "game_server_preview" => {
+            let target = value_as_opt_string(args.get("target"))
+                .ok_or_else(|| AgentError::InvalidConfig("缺少 target（cn / bili / os）".to_string()))?;
+            ctx.host.game_server_preview(target).await
+        }
+        "game_server_switch" => {
+            let target = value_as_opt_string(args.get("target"))
+                .ok_or_else(|| AgentError::InvalidConfig("缺少 target（cn / bili / os）".to_string()))?;
+            ctx.host.game_server_switch(target).await
+        }
         "search_local_docs" => {
             let query = value_as_opt_string(args.get("query"))
                 .ok_or_else(|| AgentError::InvalidConfig("缺少 query".to_string()))?;
@@ -746,5 +757,16 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn server_switch_tools_are_registered_with_expected_risks() {
+        let defs = all_tool_definitions(false);
+        assert!(defs.iter().any(|d| d.name == "game_server_state"));
+        assert!(defs.iter().any(|d| d.name == "game_server_preview"));
+        assert!(defs.iter().any(|d| d.name == "game_server_switch"));
+        assert_eq!(tool_risk("game_server_state"), ToolRisk::ReadOnly);
+        assert_eq!(tool_risk("game_server_preview"), ToolRisk::ReadOnly);
+        assert_eq!(tool_risk("game_server_switch"), ToolRisk::Action);
     }
 }

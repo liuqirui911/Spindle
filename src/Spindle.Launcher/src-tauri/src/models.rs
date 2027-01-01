@@ -108,6 +108,10 @@ pub struct LauncherPrefs {
     pub download_concurrency: usize,
     #[serde(default = "default_language")]
     pub language: String,
+    #[serde(default)]
+    pub mod_market_index_url: Option<String>,
+    #[serde(default)]
+    pub runtime_download_url: Option<String>,
 }
 
 impl Default for LauncherPrefs {
@@ -139,6 +143,8 @@ impl Default for LauncherPrefs {
             download_lang: default_download_lang(),
             download_concurrency: default_download_concurrency(),
             language: default_language(),
+            mod_market_index_url: None,
+            runtime_download_url: None,
         }
     }
 }
@@ -223,6 +229,74 @@ pub struct ModRecord {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ModMarketFileEntry {
+    pub path: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModMarketItem {
+    pub id: String,
+    pub version: String,
+    pub title: String,
+    pub description: String,
+    pub directory: String,
+    pub dir_name: String,
+    pub entry: String,
+    pub dependencies: BTreeMap<String, String>,
+    pub manifest: String,
+    pub ui: Option<String>,
+    pub file_count: usize,
+    pub total_size: u64,
+    pub files: Vec<ModMarketFileEntry>,
+    pub installed: bool,
+    pub installed_version: Option<String>,
+    pub installed_dir: Option<String>,
+    pub update_available: bool,
+    pub local_files_verified: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModMarketCatalog {
+    pub schema_version: u32,
+    pub generated_at: String,
+    pub repo_url: String,
+    pub index_url: String,
+    pub fetched_at_ms: u64,
+    pub from_cache: bool,
+    pub mods: Vec<ModMarketItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModMarketProgressEvent {
+    pub mod_id: String,
+    pub phase: String,
+    pub file_index: usize,
+    pub file_count: usize,
+    pub current_file: String,
+    pub bytes_downloaded: u64,
+    pub bytes_total: u64,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModMarketInstallResult {
+    pub mod_id: String,
+    pub dir_name: String,
+    pub version: String,
+    pub installed_files: usize,
+    pub reused_files: usize,
+    pub total_bytes: u64,
+    pub workspace: WorkspaceSnapshot,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LoaderUiConfig {
     pub config_path: Option<String>,
     pub config_exists: bool,
@@ -237,6 +311,7 @@ pub struct LoaderUiConfig {
 #[serde(rename_all = "camelCase")]
 pub struct MappingVersionInfo {
     pub version: String,
+    pub module: String,
     pub core_json_path: String,
     pub core_exists: bool,
     pub target_count: usize,
@@ -330,9 +405,43 @@ pub struct LaunchFinishedEvent {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RuntimeInstalledMeta {
+    pub release_tag: String,
+    pub asset_name: String,
+    pub asset_sha256: Option<String>,
+    pub installed_at_ms: u64,
+    pub source_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeDownloadProgressEvent {
+    pub phase: String,
+    pub message: String,
+    pub bytes_downloaded: u64,
+    pub bytes_total: u64,
+    pub percent: f64,
+    pub timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeInstallResult {
+    pub runtime_dir: String,
+    pub meta: RuntimeInstalledMeta,
+    pub preserved_extra_mods: Vec<String>,
+    pub workspace: WorkspaceSnapshot,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkspaceSnapshot {
     pub runtime_root: Option<String>,
     pub runtime_root_source: String,
+    pub managed_runtime_dir: Option<String>,
+    pub app_config_dir: Option<String>,
+    pub logs_dir: Option<String>,
+    pub runtime_meta: Option<RuntimeInstalledMeta>,
     pub game_exe: Option<String>,
     pub game_exe_source: String,
     pub game_running_pids: Vec<u32>,
@@ -345,6 +454,7 @@ pub struct WorkspaceSnapshot {
     pub last_request_raw: Option<String>,
     pub recent_log_lines: Vec<String>,
     pub prefs: LauncherPrefs,
+    pub server_state: Option<spindle_game_server::ServerState>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

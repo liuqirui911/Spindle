@@ -235,9 +235,18 @@ namespace CameraTweaks
         {
             auto* code = Game73::BlenderTick.Resolve();
             auto* timers = Game73::BlendTimers.Resolve();
-            const uint32_t elapsed = timers ? Scanner::ReadU32(timers, 4) : 0;
-            const uint32_t duration = timers ? Scanner::ReadU32(timers, 0x0D) : 0;
-            const uint32_t storedElapsed = timers ? Scanner::ReadU32(timers, 0x1C) : 0;
+            // OS 7.3 encodes the anchor as movss xmm9,[rsi+duration];
+            // movss xmm7,[rsi+elapsed]; ...; movss [rsi+elapsed],xmm0.
+            // CN uses xmm7/xmm9 in the opposite order with different REX prefixes.
+            const bool os_layout = GetModuleHandleW(L"GenshinImpact.exe") == GetModuleHandleW(nullptr);
+            const auto read_disp = [&](size_t offset) -> uint32_t {
+                if (!timers) return 0;
+                // OS uses disp8 fields (0x74/0x7c); CN uses disp32 fields (0x1dc/0x1e0).
+                return os_layout ? Scanner::ReadU8(timers, offset) : Scanner::ReadU32(timers, offset);
+            };
+            const uint32_t elapsed = read_disp(os_layout ? 0x0A : 0x04);
+            const uint32_t duration = read_disp(os_layout ? 0x05 : 0x0D);
+            const uint32_t storedElapsed = read_disp(os_layout ? 0x16 : 0x1C);
             const bool layoutOk = PlausibleField(elapsed, 0x20) && PlausibleField(duration, 0x20) &&
                 elapsed == storedElapsed;
             if (code && layoutOk && unlock_bridge::AttachHook(Game73::BlenderTick.id,

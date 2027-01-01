@@ -42,6 +42,8 @@ node D:\Spindle\tests\unlock-api.test.mjs
 node D:\Spindle\tests\repo-hygiene.test.mjs
 node D:\Spindle\tools\verify-core-signatures.mjs
 node D:\Spindle\tools\query-spindle-map.mjs --verify
+node D:\Spindle\tools\verify-core-signatures.mjs --exe <GenshinImpact.exe> --mapping D:\Spindle\mappings\genshin-os\7.3.0\core.json
+node D:\Spindle\tools\query-spindle-map.mjs --map D:\Spindle\mappings\genshin-os\7.3.0\spindle.map --verify
 ~~~
 
 完整命令、预期输出与版本升级 SOP 见 [MAINTAINERS.md](MAINTAINERS.md)。
@@ -95,10 +97,29 @@ node D:\Spindle\tools\verify-core-signatures.mjs
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle\tools\package-release.ps1 -GameDir "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game"
 ~~~
 
-- 输入：当前 `dist`（`SpindleLauncher.exe` 注入窗口 / Injector / Runtime / Adapter / 四个随包 Mod / 131-92 映射与 85.7 MB `spindle.map`），以及 `tools\release-template` 中的启动脚本、README、默认配置和许可。
-- 输出：`build\share\Spindle-Genshin-7.3.0\`（暂存目录）、`build\share\Spindle-Genshin-7.3.0.zip` 与同名 `.sha256`。
-- 包内默认配置重置为干净值：`loader_ui.txt` 为 `toggle=PAUSE / scale=85 / hide_uid=0`，`fps_unlock.txt` 为 `target=120 / fov=45 / fov_limit_check=1 / disable_burst_anim=0`，`unlock.txt` 为全部安全默认值（含 `EnableAntiCensor=0`），`freecam.txt` 为 END / TOGGLE / 8.0 / 3.0 / 0.12 / 90 / capture_input=1；不复用本机 `dist\config` 的运行状态，也不包含日志、报告或请求结果。同样的模板在构建期已以 RCDATA 200 编入 Runtime 与三个配置 Mod 的 DLL，运行时缺失会自动重建。
-- 校验：`spindle.map` 与旁路 SHA256 比对；包内 29 个文件写入 `SHA256SUMS.txt`；zip 解压到临时目录后逐文件比对 29/29 通过，并运行解压副本的 `Start-Spindle.ps1 -CheckOnly` 检查 18 个必需文件（配置文件不再列为必需项，可由内嵌模板生成）；暂存目录与 zip 中如出现 `research/` 路径会中止打包并删除 zip。
+- 输入：当前 `dist`（`SpindleLauncher.exe` 注入窗口 / Injector / Runtime / Adapter / CN 与 OS 7.3.0 映射与 `spindle.map`），以及 `tools\release-template` 中的启动脚本、README、默认 `loader_ui.txt` 和 AGPL v3.0 许可。**不包含任何模组**（`mods\` 为空目录，模组通过模组市场 / `liuqirui911/Spindle-Mods` 独立分发；不再分发离线整合包）。
+- 输出：`build\share\Spindle-Genshin-7.3.0\`（暂存目录）、`build\share\Spindle-Genshin-7.3.0.zip` 与同名 `.sha256`（工作流中传 `-PackageName "Spindle-Runtime-<ver>"`）。
+- 包内默认配置仅含干净的 `config\loader_ui.txt`（`toggle=PAUSE / scale=85 / hide_uid=0`），不复用本机 `dist\config` 的运行状态，也不包含日志、报告或模组配置。`loader_ui.txt` 在构建期已以 RCDATA 200 编入 `SpindleRuntime.dll`，运行时缺失会自动重建。
+- 校验：`spindle.map`（CN 与 OS）与旁路 SHA256 比对；包内全部文件写入 `SHA256SUMS.txt`；zip 解压到临时目录后逐文件比对通过，并可运行解压副本的 `Start-Spindle.ps1 -CheckOnly` 检查运行期必需文件；暂存目录与 zip 中如出现 `research/`、AI 指导文件、任何 `mods\` 内文件、`config\mods\` 或 `spindle.(mod|ui).json` 会中止打包并删除 zip。
+
+### 换服模块（Spindle.GameServer）
+
+纯 Rust 领域库，独立于 Runtime；Launcher 的「服务器」页负责调用。开发验证：
+
+~~~powershell
+cargo test --manifest-path D:\Spindle\src\Spindle.GameServer\Cargo.toml
+# 联网 live 测试（默认 ignored）：
+cargo test --manifest-path D:\Spindle\src\Spindle.GameServer\Cargo.toml --test live_bili -- --ignored --nocapture
+$env:SPINDLE_LIVE_GAME_DIR = "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game"
+cargo test --manifest-path D:\Spindle\src\Spindle.GameServer\Cargo.toml --test live_os -- --ignored --nocapture
+# 只读差量预览（不写入游戏目录）：
+cargo run --manifest-path D:\Spindle\src\Spindle.GameServer\Cargo.toml --example preview -- "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game" os
+~~~
+
+- B 服：切换只改 config.ini 并安装/移除官方渠道包（约 81 MiB）；首次安装会写 `plugin_sdk_version=5.0.4`。
+- 国际服：按 Sophon 清单做分块级差量转换，7.3.0 中文语音环境约下载 263 MiB（共享分块去重后），暂存约 914 MiB；缓存位于 `%LOCALAPPDATA%\Spindle\server-cache`。
+- 事务与回滚：游戏目录下 `.spindle-server-switch/` 为暂存/事务目录，正常结束自动删除；若上次异常中断，下一次预览/切换会自动回滚。切换前请关闭游戏与官方启动器。
+- 账号与存档不随服务器切换迁移；B 服与国服共用 `YuanShen.exe`，国际服使用 `GenshinImpact.exe` + `mappings/genshin-os/7.3.0`。
 
 ## 3. 运行原神 7.3.0
 

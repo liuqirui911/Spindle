@@ -46,9 +46,11 @@ check(fs.existsSync(hookPath), '.githooks/pre-commit is missing');
 const hook = fs.existsSync(hookPath) ? read('.githooks/pre-commit') : '';
 check(hook.includes('research') && hook.includes('git diff --cached') && hook.includes('AGENTS'),
   'pre-commit hook must reject staged research/, AI guidance files (e.g. AGENTS.md), and local artifact paths');
+check(!fs.existsSync(path.join(repo, 'tools', 'package-offline-bundle.ps1')),
+  'tools/package-offline-bundle.ps1 must stay removed; offline bundles are no longer distributed');
 for (const [label, scriptPath, stagingLabel, zipLabel] of [
   ['package-release.ps1', 'tools/package-release.ps1', 'release staging', 'release zip'],
-  ['package-offline-bundle.ps1', 'tools/package-offline-bundle.ps1', 'offline staging', 'offline zip'],
+  ['package-launcher.ps1', 'tools/package-launcher.ps1', 'launcher staging', 'launcher zip'],
 ]) {
   const packager = read(scriptPath);
   check(packager.includes('Assert-NoPrivateResearch') && packager.includes(stagingLabel) && packager.includes(zipLabel),
@@ -58,7 +60,12 @@ for (const [label, scriptPath, stagingLabel, zipLabel] of [
     label + ' research path guards must match both / and \\ separators (zip entries on Windows use backslashes)');
   check(packager.includes('AGENTS|CLAUDE|GEMINI'),
     label + ' must block AI guidance files from entering staging or zip');
+  check(packager.includes('spindle\\.(mod|ui)\\.json') && packager.includes('mods'),
+    label + ' must reject bundled mods from entering staging or zip');
 }
+const instPackager = read('tools/package-installer.ps1');
+check(instPackager.includes('Assert-CleanPayloadZip') && instPackager.includes('research') && instPackager.includes('AGENTS|CLAUDE|GEMINI') && instPackager.includes('spindle\\.(mod|ui)\\.json'),
+  'package-installer.ps1 must reject research/, AI guidance files, and bundled mods');
 
 // 3. Public docs: MAINTAINERS.md keeps the no-GitHub rule; README.md stays human-facing.
 const maintainers = read('docs/MAINTAINERS.md');

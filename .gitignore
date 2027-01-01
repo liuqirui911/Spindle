@@ -33,3 +33,8 @@ node_modules/
 /src/Spindle.Launcher/src-tauri/target/
 /src/Spindle.Bridge.Mys/target/
 /src/Spindle.Agent/target/
+/src/Spindle.GameServer/target/
+/.vscode/
+/src/Spindle.Installer/dist/
+/src/Spindle.Installer/src-tauri/target/
+/src/Spindle.Installer/src-tauri/gen/

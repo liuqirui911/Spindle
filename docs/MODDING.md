@@ -346,19 +346,22 @@ Loader 界面打开期间会吞掉游戏的键鼠消息（`WM_INPUT`、`WM_KEY*`
 
 ## 7. 本地模组二进制目录（D:\Spindle-Mods）
 
-`D:\Spindle-Mods` 是仓库外的本地存放区，**只保存可直接部署的 Mod 二进制包和第三方 Mod 转换脚本**，不承担源码开发或构建：
+`D:\Spindle-Mods` 是仓库外的本地存放区，**只保存可直接部署的 Mod 二进制包、第三方 Mod 转换/清单/索引生成脚本，以及根目录启动器索引**，不承担源码开发或构建：
 
 ```text
 D:\Spindle-Mods\
+├─ index.json             # 启动器拉取的模组索引（generate-mod-index.ps1 生成，不手改）
 ├─ mods\<mod_id>\         # 可部署二进制包：DLL、spindle.mod.json、可选 UI/资源/许可证
-├─ scripts\*.ps1          # 第三方 Mod 转换脚本（如 fetch-fsr-bridge.ps1）
-└─ README.md              # 目录规则与当前二进制清单
+├─ scripts\*.ps1          # 第三方 Mod 转换/清单/索引脚本（fetch-fsr-bridge.ps1、generate-mod-manifests.ps1、generate-mod-index.ps1）
+└─ README.md              # 目录规则、索引格式与当前二进制清单
 ```
 
 - 第一方 Mod 源码只放在主仓库 `src\Spindle.Runtime\mods\`，由主仓库 CMake 构建到 `D:\Spindle\dist\mods\`，再复制到 `D:\Spindle-Mods\mods\` 作为可部署副本。不要在 `D:\Spindle-Mods` 中保存 `.c/.cpp/.h`、`CMakeLists.txt`、SDK 头、`build/` 或 `dist/`。
 - 第三方 Mod 的宿主源码放在主仓库对应工具目录；例如 FSR Bridge 宿主源码在 `tools\fsr-bridge-host`，构建产物为 `dist\mods\fsr_bridge\fsr_bridge.dll`。`D:\Spindle-Mods\scripts\fetch-fsr-bridge.ps1` 负责拉取上游 Release、校验哈希、提取 Bridge/AMD FFX，并与宿主 DLL、`spindle.ui.json` 拼装到 `D:\Spindle-Mods\mods\fsr_bridge`。
 - 转换脚本默认从同级主仓库 `..\Spindle` 构建宿主；可用 `-SpindleRoot` 指定主仓库，或用 `-HostDll` 直接提供已构建的宿主 DLL。下载缓存写到主仓库已忽略的 `build\fsr-bridge-cache`，不写进 `D:\Spindle-Mods`。传 `-InstallDist` 时脚本会把完整包复制到 `<SpindleRoot>\dist\mods\fsr_bridge`，供本机注入测试直接使用。
 - FSR Bridge 的 `spindle.ui.json` 位于 `tools\fsr-bridge-host\spindle.ui.json`，定义 Loader UI「FSR Bridge」页；宿主构建与转换脚本都会复制该文件。该页写入 `fsr_bridge.txt`，更改在下次游戏启动时应用。
+- `scripts\generate-mod-manifests.ps1` 为 `mods\<mod_id>\` 中的二进制包生成或校验 `spindle.mod.json`：默认保留已有清单元数据，缺失时读取主仓库对应源清单或按目录名/DLL 生成默认清单；`-Check` 只校验不写文件，`-ModDir` 配合 `-Id` / `-Version` / `-Entry` / `-Dependency` 可为新二进制目录写入自定义元数据。
+- `scripts\generate-mod-index.ps1` 扫描 `mods\` 并生成根目录 `index.json`：包含每个 Mod 的 `id`/`version`/`title`/`description`/`directory`/`entry`/`dependencies`/`manifest`/`ui`，以及包内全部文件的相对路径、大小与 SHA-256；路径相对仓库根目录、POSIX 分隔符，启动器拉取索引后按目录拼接即可下载并校验。`-Check` 逐字节校验索引是否与当前包一致；内容未变时保留 `generatedAt`。
 - 运行时配置（如 `config\mods\fsr_bridge\fsr_bridge.txt` 与 `Dx11FsrBridge.ini`）由 Mod/宿主在首次启动时创建，不随二进制目录预置。
 
 ```powershell
@@ -366,4 +369,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle\tools\fsr-bri
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle-Mods\scripts\fetch-fsr-bridge.ps1
 ```
 
-修改主仓库 Mod 源码后，同步 `dist\mods\` 中对应二进制到 `D:\Spindle-Mods\mods\`；新增模组时按同样的 `mods\<id>\` 结构追加。仓库卫生检查不覆盖仓库外目录，按此规则人工核对。
+修改主仓库 Mod 源码后，同步 `dist\mods\` 中对应二进制到 `D:\Spindle-Mods\mods\`；新增模组时按同样的 `mods\<id>\` 结构追加，在缺少清单时运行 `scripts\generate-mod-manifests.ps1`，随后运行 `scripts\generate-mod-index.ps1` 更新 `index.json`（或分别用 `-Check` 校验）。仓库卫生检查不覆盖仓库外目录，按此规则人工核对。

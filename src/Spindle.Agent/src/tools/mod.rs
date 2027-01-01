@@ -78,6 +78,16 @@ pub trait AgentHost: Send + Sync {
         full_refresh: bool,
     ) -> BoxFuture<'_, Result<Value, AgentError>>;
 
+    fn game_server_state(&self) -> BoxFuture<'_, Result<Value, AgentError>> {
+        Box::pin(async move { Err(AgentError::Tool("当前宿主不支持查询服务器状态".to_string())) })
+    }
+    fn game_server_preview(&self, _target: String) -> BoxFuture<'_, Result<Value, AgentError>> {
+        Box::pin(async move { Err(AgentError::Tool("当前宿主不支持预览换服差量".to_string())) })
+    }
+    fn game_server_switch(&self, _target: String) -> BoxFuture<'_, Result<Value, AgentError>> {
+        Box::pin(async move { Err(AgentError::Tool("当前宿主不支持切换服务器".to_string())) })
+    }
+
     fn default_docs_dirs(&self) -> Vec<PathBuf> {
         Vec::new()
     }
@@ -90,7 +100,7 @@ pub fn tool_risk(name: &str) -> ToolRisk {
         | "mys_daily_sign_in"
         | "gacha_sync_now"
         | "upsert_automation" => ToolRisk::Mutating,
-        "launch_game" => ToolRisk::Action,
+        "launch_game" | "game_server_switch" => ToolRisk::Action,
         _ => ToolRisk::ReadOnly,
     }
 }
@@ -128,6 +138,15 @@ pub fn summarize_tool_call(name: &str, args: &Value) -> String {
         "gacha_sync_now" => {
             let src = args.get("source").and_then(Value::as_str).unwrap_or("miyoushe");
             format!("同步祈愿记录（来源：{src}）")
+        }
+        "game_server_state" => "查询当前游戏服务器状态".to_string(),
+        "game_server_preview" => {
+            let target = args.get("target").and_then(Value::as_str).unwrap_or("?");
+            format!("预览切换到服务器「{target}」的差量")
+        }
+        "game_server_switch" => {
+            let target = args.get("target").and_then(Value::as_str).unwrap_or("?");
+            format!("切换游戏客户端到服务器「{target}」")
         }
         "search_local_docs" => "检索本地文档".to_string(),
         "search_miyoushe_posts" => "检索米游社帖子".to_string(),
@@ -260,6 +279,33 @@ pub fn all_tool_definitions(allow_web_knowledge: bool) -> Vec<ToolDefinition> {
                     "source": { "type": "string", "description": "miyoushe 或 cache" },
                     "account_id": { "type": "string" },
                     "full_refresh": { "type": "boolean" }
+                }
+            }),
+        },
+        ToolDefinition {
+            name: "game_server_state".to_string(),
+            description: "查询当前原神客户端所属服务器（cn 国服官服 / bili B 服 / os 国际服）、版本号、渠道信息、已安装语音及是否有未完成切换。".to_string(),
+            parameters: json!({ "type": "object", "properties": {} }),
+        },
+        ToolDefinition {
+            name: "game_server_preview".to_string(),
+            description: "预览将当前客户端切换到目标服务器（cn / bili / os）的文件差异、预计下载大小与渠道包操作。".to_string(),
+            parameters: json!({
+                "type": "object",
+                "required": ["target"],
+                "properties": {
+                    "target": { "type": "string", "description": "目标服务器：cn（国服官服）/ bili（B 服）/ os（国际服）" }
+                }
+            }),
+        },
+        ToolDefinition {
+            name: "game_server_switch".to_string(),
+            description: "执行事务性换服（cn / bili / os），修改客户端分支与渠道文件，必须经过用户明确审批且游戏处于关闭状态。".to_string(),
+            parameters: json!({
+                "type": "object",
+                "required": ["target"],
+                "properties": {
+                    "target": { "type": "string", "description": "目标服务器：cn（国服官服）/ bili（B 服）/ os（国际服）" }
                 }
             }),
         },

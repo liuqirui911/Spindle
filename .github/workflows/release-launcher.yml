@@ -1,0 +1,199 @@
+name: Release Launcher
+
+on:
+  push:
+    tags:
+      - 'launcher-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag override (e.g. launcher-v0.1.0)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish a GitHub Release'
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: 'Mark GitHub Release as prerelease'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release-launcher:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src/Spindle.Bridge.Mys
+            src/Spindle.Agent
+            src/Spindle.GameServer
+            src/Spindle.Launcher/src-tauri
+            src/Spindle.Installer/src-tauri
+
+      - name: Resolve tag and package name
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $tag = if ($env:EVENT_NAME -eq 'push') {
+            $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $env:INPUT_TAG.Trim()
+          } else {
+            'launcher-v0.1.0'
+          }
+          $ver = if ($tag -match '^launcher-(.+)$') { $Matches[1] } else { $tag }
+          $pkgName = 'Spindle-Launcher-' + $ver + '-win64'
+          $setupName = 'Spindle-Setup-' + $ver + '-win64.exe'
+          $shouldPublish = ($env:EVENT_NAME -eq 'push') -or ($env:INPUT_PUBLISH -eq 'true')
+          $isPrerelease = ($env:EVENT_NAME -ne 'push') -and ($env:INPUT_PRERELEASE -eq 'true')
+          $makeLatest = (-not $isPrerelease)
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          "package_name=$pkgName" >> $env:GITHUB_OUTPUT
+          "setup_name=$setupName" >> $env:GITHUB_OUTPUT
+          "publish=$($shouldPublish.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "prerelease=$($isPrerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "make_latest=$($makeLatest.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Install Launcher and Installer frontend dependencies
+        shell: pwsh
+        run: |
+          pnpm --dir src/Spindle.Launcher install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm --dir src/Spindle.Installer install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run Launcher, Installer, and Rust crate tests
+        shell: pwsh
+        run: |
+          node tests/i18n-locales.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/repo-hygiene.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/Spindle.Bridge.Mys/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/Spindle.Agent/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/Spindle.GameServer/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/Spindle.Launcher/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src/Spindle.Installer/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Spindle Launcher (Tauri --no-bundle)
+        shell: pwsh
+        run: |
+          pnpm --dir src/Spindle.Launcher tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Spindle Setup Installer (Tauri --no-bundle)
+        shell: pwsh
+        run: |
+          pnpm --dir src/Spindle.Installer tauri build --no-bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package Launcher zip and offline Setup installer
+        id: pkg
+        shell: pwsh
+        env:
+          LAUNCHER_VER: ${{ steps.meta.outputs.version }}
+          PKG_NAME: ${{ steps.meta.outputs.package_name }}
+          SETUP_NAME: ${{ steps.meta.outputs.setup_name }}
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-launcher.ps1 -Version $env:LAUNCHER_VER -PackageName $env:PKG_NAME
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zipPath = 'build/share/' + $env:PKG_NAME + '.zip'
+          $sha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupBase = [IO.Path]::GetFileNameWithoutExtension($env:SETUP_NAME)
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-installer.ps1 -Version $env:LAUNCHER_VER -PackageName $setupBase -LauncherZip $zipPath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setupDst = 'build/share/' + $env:SETUP_NAME
+          $setupSha = (Get-FileHash -LiteralPath $setupDst -Algorithm SHA256).Hash.ToLowerInvariant()
+          "zip_path=$zipPath" >> $env:GITHUB_OUTPUT
+          "sha_path=$zipPath.sha256" >> $env:GITHUB_OUTPUT
+          "sha256=$sha" >> $env:GITHUB_OUTPUT
+          "setup_path=$setupDst" >> $env:GITHUB_OUTPUT
+          "setup_sha_path=$setupDst.sha256" >> $env:GITHUB_OUTPUT
+          "setup_sha256=$setupSha" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Launcher and Setup release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: spindle-launcher-release
+          path: |
+            build/share/*.zip
+            build/share/*.zip.sha256
+            build/share/*.exe
+            build/share/*.exe.sha256
+          retention-days: 30
+
+      - name: Publish GitHub Release (Launcher, MIT)
+        if: steps.meta.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Spindle Launcher ${{ steps.meta.outputs.version }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          files: |
+            ${{ steps.pkg.outputs.setup_path }}
+            ${{ steps.pkg.outputs.setup_sha_path }}
+            ${{ steps.pkg.outputs.zip_path }}
+            ${{ steps.pkg.outputs.sha_path }}
+          body: |
+            ## Spindle Launcher ${{ steps.meta.outputs.version }}
+
+            Standalone **Spindle Launcher** desktop application (`Spindle.exe`) and GUI installer (`${{ steps.meta.outputs.setup_name }}`).
+
+            - **License**: MIT (see `LICENSE` inside the archive)
+            - **Installer SHA-256** (`${{ steps.meta.outputs.setup_name }}`): `${{ steps.pkg.outputs.setup_sha256 }}`
+            - **Portable Zip SHA-256** (`${{ steps.meta.outputs.package_name }}.zip`): `${{ steps.pkg.outputs.sha256 }}`
+            - **Config Storage**: `%APPDATA%\SpindleLauncher`
+            - **Runtime**: Released separately under `runtime-v*` tags (GNU AGPL v3.0). The installer offers to download it automatically, or you can update it inside Settings (installed into `.\runtime\`).
+            - **Mods**: Neither Launcher nor Runtime releases bundle any mods. Install mods separately via the built-in Mod Market (`liuqirui911/Spindle-Mods`).
+
+      - name: Verify Latest release is Launcher
+        if: steps.meta.outputs.publish == 'true' && steps.meta.outputs.make_latest == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EXPECTED_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          $latestTag = (& gh api "repos/$env:REPO/releases/latest" --jq '.tag_name').Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "GitHub Latest release: $latestTag"
+          if (-not $latestTag.StartsWith('launcher-')) {
+            throw "Expected /releases/latest to point to a launcher-* release, got '$latestTag' (expected '$env:EXPECTED_TAG')."
+          }

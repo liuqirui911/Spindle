@@ -1,0 +1,617 @@
+/* Native Windows 11 Fluent UI 2 tokens matching BetterGI / Kachina Installer */
+:root {
+  --font-ui: "Segoe UI", "Segoe UI Web (West European)", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: Consolas, "Courier New", "Microsoft YaHei UI", monospace;
+
+  /* Light defaults (Fluent UI 2) */
+  --bg: #f3f3f3;
+  --bg-mica: rgba(243, 243, 243, 0.72);
+  --fg: #242424;
+  --fg-muted: #616161;
+  --link: #115ea3;
+  --link-hover: #0f548c;
+  --brand: #0f6cbd;
+  --brand-hover: #115ea3;
+  --brand-pressed: #0c3b5e;
+  --brand-bar: #0f6cbd;
+  --ctrl-bg: #ffffff;
+  --ctrl-bg-hover: #f5f5f5;
+  --ctrl-bg-pressed: #e0e0e0;
+  --stroke: #d1d1d1;
+  --stroke-strong: #8a8a8a;
+  --win-hover: rgba(0, 0, 0, 0.06);
+  --preview-bg: #e5e5e5;
+  --ok: #107c10;
+  --err: #c42b1c;
+  --scroll-thumb: rgba(0, 0, 0, 0.25);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202020;
+    --bg-mica: rgba(32, 32, 32, 0.70);
+    --fg: #ffffff;
+    --fg-muted: #bdbdbd;
+    --link: #479ef5;
+    --link-hover: #62abf5;
+    --brand: #115ea3;
+    --brand-hover: #0f6cbd;
+    --brand-pressed: #0c3b5e;
+    --brand-bar: #479ef5;
+    --ctrl-bg: #2e2e2e;
+    --ctrl-bg-hover: #3d3d3d;
+    --ctrl-bg-pressed: #1f1f1f;
+    --stroke: #4d4d4d;
+    --stroke-strong: #9e9e9e;
+    --win-hover: rgba(255, 255, 255, 0.08);
+    --preview-bg: #141414;
+    --ok: #54b054;
+    --err: #ff6b6b;
+    --scroll-thumb: rgba(255, 255, 255, 0.24);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f3f3;
+  --bg-mica: rgba(243, 243, 243, 0.72);
+  --fg: #242424;
+  --fg-muted: #616161;
+  --link: #115ea3;
+  --link-hover: #0f548c;
+  --brand: #0f6cbd;
+  --brand-hover: #115ea3;
+  --brand-pressed: #0c3b5e;
+  --brand-bar: #0f6cbd;
+  --ctrl-bg: #ffffff;
+  --ctrl-bg-hover: #f5f5f5;
+  --ctrl-bg-pressed: #e0e0e0;
+  --stroke: #d1d1d1;
+  --stroke-strong: #8a8a8a;
+  --win-hover: rgba(0, 0, 0, 0.06);
+  --preview-bg: #e5e5e5;
+  --ok: #107c10;
+  --err: #c42b1c;
+  --scroll-thumb: rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #202020;
+  --bg-mica: rgba(32, 32, 32, 0.70);
+  --fg: #ffffff;
+  --fg-muted: #bdbdbd;
+  --link: #479ef5;
+  --link-hover: #62abf5;
+  --brand: #115ea3;
+  --brand-hover: #0f6cbd;
+  --brand-pressed: #0c3b5e;
+  --brand-bar: #479ef5;
+  --ctrl-bg: #2e2e2e;
+  --ctrl-bg-hover: #3d3d3d;
+  --ctrl-bg-pressed: #1f1f1f;
+  --stroke: #4d4d4d;
+  --stroke-strong: #9e9e9e;
+  --win-hover: rgba(255, 255, 255, 0.08);
+  --preview-bg: #141414;
+  --ok: #54b054;
+  --err: #ff6b6b;
+  --scroll-thumb: rgba(255, 255, 255, 0.24);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--fg);
+  background: transparent;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.preview-host {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--preview-bg);
+}
+
+.main {
+  position: relative;
+  width: 540px;
+  height: 248px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.26);
+}
+
+.main.is-tauri {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.main.is-mica {
+  background: transparent;
+}
+
+/* Native top-right window controls only */
+.controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  height: 32px;
+}
+
+.controls button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.85;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+
+.controls button:hover {
+  opacity: 1;
+  background: var(--win-hover);
+}
+
+.controls button:active {
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.controls button.cont-close {
+  border-top-right-radius: 8px;
+}
+
+.controls button.cont-close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+
+.controls button.cont-close:active {
+  background: #a82417;
+  color: #ffffff;
+}
+
+/* Two-zone Kachina content layout */
+.content {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+  gap: 8px;
+}
+
+/* Left app icon area — pure icon, no decorative card or rings */
+.icon-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 156px;
+  min-width: 156px;
+  padding: 16px 0 16px 8px;
+}
+
+.app-icon {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  border-radius: 20px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.22));
+  pointer-events: none;
+}
+
+/* Right content column */
+.right {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 12px 14px 8px;
+  overflow: hidden;
+}
+
+.title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.ver {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.desc {
+  margin: 3px 0 0;
+  padding-left: 4px;
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.35;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 16px;
+  padding-left: 4px;
+}
+
+/* Standard Fluent 2 checkbox */
+.check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+}
+
+.check-row input[type="checkbox"]:hover {
+  border-color: var(--fg);
+}
+
+.check-row input[type="checkbox"]:checked {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.check-row input[type="checkbox"]:checked::after {
+  content: "";
+  width: 8px;
+  height: 4.5px;
+  border-left: 1.8px solid #ffffff;
+  border-bottom: 1.8px solid #ffffff;
+  transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+
+.check-row input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* Kachina 2-line path block */
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-top: 10px;
+  padding-left: 4px;
+  font-size: 12.5px;
+  line-height: 17px;
+  max-width: 100%;
+}
+
+.more-label {
+  color: var(--fg-muted);
+}
+
+.path-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.path-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.path-link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.path-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.path-readonly {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.inline-warn {
+  padding-top: 6px;
+  padding-left: 4px;
+  font-size: 12px;
+  color: var(--err);
+}
+
+/* Bottom-right buttons (Kachina .btn-install) */
+.btn-bar {
+  position: absolute;
+  right: 8px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 80px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: var(--ctrl-bg);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--ctrl-bg-hover);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--ctrl-bg-pressed);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.btn-primary {
+  min-width: 112px;
+  border-color: transparent;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--brand-pressed);
+}
+
+/* Installing state */
+.step-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 16px;
+  padding-left: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.substep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+}
+
+.substep.active {
+  color: var(--fg);
+}
+
+.substep.done {
+  opacity: 0.8;
+}
+
+.substep.error {
+  color: var(--err);
+}
+
+.fluent-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--stroke);
+  border-top-color: var(--brand-bar);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: spin 0.9s linear infinite;
+}
+
+.substep-check {
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ok);
+}
+
+.substep-dot {
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.substep-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stroke);
+}
+
+.current-status {
+  margin-top: auto;
+  padding-left: 4px;
+  padding-right: 92px;
+  padding-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Signature Kachina 4px bottom progress bar */
+.progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  overflow: clip;
+  container-type: inline-size;
+}
+
+.progress-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.progress-bar::-webkit-progress-value {
+  background: var(--brand-bar);
+  transition: inline-size 160ms cubic-bezier(0.33, 0, 0.67, 1);
+}
+
+.progress-bar:indeterminate::-webkit-progress-value {
+  inline-size: 30%;
+  animation: progress-indeterminate 1.4s linear infinite;
+}
+
+@keyframes progress-indeterminate {
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+/* Finish state */
+.finish-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 44px;
+  padding-left: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.finish-hint {
+  margin: 8px 0 0;
+  padding-left: 4px;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+/* Error log */
+.err-text {
+  margin-top: 8px;
+  padding-left: 4px;
+  font-size: 12px;
+  color: var(--err);
+  line-height: 1.4;
+}
+
+.log-box {
+  margin: 8px 0 0 4px;
+  max-height: 62px;
+  overflow-y: auto;
+  padding: 5px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: 4px;
+  background: var(--ctrl-bg);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--fg-muted);
+  user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

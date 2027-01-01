@@ -3,7 +3,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   agentGetConfig,
   cancelGameDownload,
+  cancelRuntimeDownload,
   clearBgCache,
+  downloadRuntime,
   fetchBingNext,
   fetchHoyoverseBackgrounds,
   fetchMiyousheNews,
@@ -22,6 +24,9 @@ import {
   launchGame,
   listLogFiles,
   loadWorkspace,
+  modMarketFetch,
+  modMarketInstall,
+  modMarketUninstall,
   mysApplyGameLogin,
   mysBindGameLogin,
   mysConfirmGameQrUrl,
@@ -38,7 +43,9 @@ import {
   onGameExited,
   onLaunchFinished,
   onLaunchProgress,
+  onModMarketProgress,
   onMysAutoLogin,
+  onRuntimeDownloadProgress,
   openExternalUrl,
   openInExplorer,
   pickDirectoryDialog,
@@ -84,9 +91,12 @@ import type {
   LocalMediaItem,
   LogFileEntry,
   MiyousheNewsFeed,
+  ModMarketCatalog,
+  ModMarketProgressEvent,
   MysAutoLoginEvent,
   MysWorkspaceState,
   PageId,
+  RuntimeDownloadProgressEvent,
   SophonBuildInfo,
   ToastMessage,
   WorkspaceSnapshot,
@@ -97,6 +107,7 @@ import { GachaView } from './views/GachaView';
 import { HomeView } from './views/HomeView';
 import { MiyousheView } from './views/MiyousheView';
 import { ModsView } from './views/ModsView';
+import { ServerView } from './views/ServerView';
 import { SettingsView } from './views/SettingsView';
 
 const VIDEO_EXT_RE = /\.(mp4|webm|mov)$/i;
@@ -163,6 +174,15 @@ export function App() {
   const [agentConfig, setAgentConfig] = useState<AgentConfigView | null>(null);
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false);
   const [agentSettingsTab, setAgentSettingsTab] = useState<'providers' | 'automations' | 'knowledge'>('providers');
+
+  const [modMarketCatalog, setModMarketCatalog] = useState<ModMarketCatalog | null>(null);
+  const [modMarketLoading, setModMarketLoading] = useState(false);
+  const [modMarketError, setModMarketError] = useState<string | null>(null);
+  const [modMarketBusyId, setModMarketBusyId] = useState<string | null>(null);
+  const [modMarketProgress, setModMarketProgress] = useState<ModMarketProgressEvent | null>(null);
+
+  const [runtimeDownloading, setRuntimeDownloading] = useState(false);
+  const [runtimeProgress, setRuntimeProgress] = useState<RuntimeDownloadProgressEvent | null>(null);
 
   useEffect(() => {
     minimizeOnLaunchRef.current = Boolean(snapshot?.prefs.minimizeOnLaunch);
@@ -250,6 +270,130 @@ export function App() {
   useEffect(() => {
     void refreshWorkspace();
   }, [refreshWorkspace]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onRuntimeDownloadProgress((event) => {
+      setRuntimeProgress(event);
+      if (event.phase === 'done' || event.phase === 'error' || event.phase === 'cancelled') {
+        setRuntimeDownloading(false);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleDownloadRuntime = useCallback(
+    async (customUrl?: string | null) => {
+      if (runtimeDownloading) return;
+      setRuntimeDownloading(true);
+      setRuntimeProgress({
+        phase: 'resolving',
+        message: '正在查询最新 Runtime 发布信息…',
+        bytesDownloaded: 0,
+        bytesTotal: 0,
+        percent: 0,
+        timestampMs: Date.now(),
+      });
+      try {
+        const res = await downloadRuntime(customUrl);
+        setSnapshot(res.workspace);
+        const preservedNote =
+          res.preservedExtraMods.length > 0
+            ? ` · 已保留额外模组：${res.preservedExtraMods.join(', ')}`
+            : '';
+        pushToast(
+          'Runtime 已安装',
+          `${res.meta.releaseTag} → ${res.runtimeDir}${preservedNote}`,
+          'ok',
+        );
+      } catch (err) {
+        pushToast('Runtime 下载失败', String(err), 'error');
+      } finally {
+        setRuntimeDownloading(false);
+      }
+    },
+    [runtimeDownloading, pushToast],
+  );
+
+  const handleCancelRuntimeDownload = useCallback(() => {
+    void cancelRuntimeDownload();
+  }, []);
+
+  const handleRefreshModMarket = useCallback(async (forceRefresh: boolean) => {
+    setModMarketLoading(true);
+    setModMarketError(null);
+    try {
+      const cat = await modMarketFetch(forceRefresh);
+      setModMarketCatalog(cat);
+    } catch (err) {
+      setModMarketError(String(err));
+    } finally {
+      setModMarketLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onModMarketProgress((event) => {
+      setModMarketProgress(event);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleInstallMarketMod = useCallback(
+    async (modId: string) => {
+      setModMarketBusyId(modId);
+      setModMarketProgress(null);
+      try {
+        const res = await modMarketInstall(modId);
+        setSnapshot(res.workspace);
+        pushToast(
+          '模组已安装',
+          `${res.dirName} v${res.version} · ${res.installedFiles} 个文件`,
+          'ok',
+        );
+        await handleRefreshModMarket(false);
+      } catch (err) {
+        pushToast('模组安装失败', String(err), 'error');
+      } finally {
+        setModMarketBusyId(null);
+      }
+    },
+    [pushToast, handleRefreshModMarket],
+  );
+
+  const handleUninstallMod = useCallback(
+    async (modId: string) => {
+      setModMarketBusyId(modId);
+      try {
+        const next = await modMarketUninstall(modId);
+        setSnapshot(next);
+        pushToast('已卸载模组', modId, 'info');
+        if (modMarketCatalog) {
+          await handleRefreshModMarket(false);
+        }
+      } catch (err) {
+        pushToast('卸载模组失败', String(err), 'error');
+      } finally {
+        setModMarketBusyId(null);
+      }
+    },
+    [pushToast, modMarketCatalog, handleRefreshModMarket],
+  );
 
   const handleRefreshNews = useCallback(async (forceRefresh: boolean) => {
     setNewsLoading(true);
@@ -1121,14 +1265,6 @@ export function App() {
     }
   }, [gameScanning, handleUpdatePrefs, pushToast]);
 
-  const handlePickRuntimeDir = useCallback(async () => {
-    const picked = await pickDirectoryDialog('选择 Spindle Runtime 根目录');
-    if (!picked) return;
-    await handleUpdatePrefs({ runtimeDir: picked });
-    await refreshWorkspace();
-    pushToast('已更新 Runtime 目录', picked, 'ok');
-  }, [handleUpdatePrefs, refreshWorkspace, pushToast]);
-
   const handleOpenFolder = useCallback(
     (path: string) => {
       void openInExplorer(path, false).catch((err) => {
@@ -1304,7 +1440,8 @@ export function App() {
                 pushToast('已刷新状态', undefined, 'info');
               }}
               onOpenLogsDir={() => {
-                if (snapshot.runtimeRoot) handleOpenFolder(`${snapshot.runtimeRoot}\\logs`);
+                const targetLogs = snapshot.logsDir ?? (snapshot.runtimeRoot ? `${snapshot.runtimeRoot}\\logs` : null);
+                if (targetLogs) handleOpenFolder(targetLogs);
               }}
               onPickGameExe={() => void handlePickGameExe()}
               onScanGameExe={() => void handleScanGameExe()}
@@ -1313,6 +1450,8 @@ export function App() {
                 if (snapshot.gameExe) void openInExplorer(snapshot.gameExe, true);
               }}
               onOpenDownload={() => setDownloadOpen(true)}
+              onDownloadRuntime={() => void handleDownloadRuntime()}
+              runtimeDownloading={runtimeDownloading}
               downloadProgress={downloadProgress}
               newsFeed={newsFeed}
               newsLoading={newsLoading}
@@ -1322,14 +1461,30 @@ export function App() {
               onLaunch={(inject) => void handleLaunch(inject)}
               onNavigate={handleNavigate}
             />
+          ) : activePage === 'server' ? (
+            <ServerView
+              snapshot={snapshot}
+              onRefreshWorkspace={() => void refreshWorkspace()}
+              onOpenFolder={handleOpenFolder}
+              onToast={pushToast}
+            />
           ) : activePage === 'mods' ? (
             <ModsView
               snapshot={snapshot}
               initialTab={subtab}
+              marketCatalog={modMarketCatalog}
+              marketLoading={modMarketLoading}
+              marketError={modMarketError}
+              marketBusyId={modMarketBusyId}
+              marketProgress={modMarketProgress}
               onSaveModConfig={handleSaveModConfig}
               onResetModConfig={handleResetModConfig}
               onSaveLoaderConfig={handleSaveLoaderConfig}
               onOpenFolder={handleOpenFolder}
+              onRefreshMarket={(force) => void handleRefreshModMarket(force)}
+              onInstallMarketMod={handleInstallMarketMod}
+              onUninstallMod={handleUninstallMod}
+              onOpenExternalUrl={handleOpenExternalUrl}
             />
           ) : activePage === 'miyoushe' ? (
             <MiyousheView
@@ -1339,8 +1494,10 @@ export function App() {
               gameQrBusy={mysGameQrBusy}
               gameBindBusy={mysGameBindBusy}
               gameRunning={snapshot.gameRunningPids.length > 0}
+              serverScheme={snapshot.serverState?.current ?? null}
               autoLoginStatus={mysAutoLoginStatus}
               onDismissAutoLoginStatus={() => setMysAutoLoginStatus(null)}
+              onOpenServer={() => handleNavigate('server')}
               onAddAccount={handleOpenAddMysAccount}
               onRescanAccount={handleOpenRescanMysAccount}
               onSwitchAccount={(id) => void handleSwitchMysAccount(id)}
@@ -1386,6 +1543,8 @@ export function App() {
                 void refreshWorkspace();
                 pushToast('已重新检测', undefined, 'info');
               }}
+              onDownloadRuntime={() => void handleDownloadRuntime()}
+              runtimeDownloading={runtimeDownloading}
               onVerifyMap={verifyMapHash}
               onLoadLogFile={readLogFile}
               onOpenFolder={handleOpenFolder}
@@ -1397,7 +1556,10 @@ export function App() {
               cacheStats={cacheStats}
               onUpdatePrefs={handleUpdatePrefs}
               onSaveLoaderConfig={handleSaveLoaderConfig}
-              onPickRuntimeDir={() => void handlePickRuntimeDir()}
+              onDownloadRuntime={handleDownloadRuntime}
+              onCancelRuntimeDownload={handleCancelRuntimeDownload}
+              runtimeDownloading={runtimeDownloading}
+              runtimeProgress={runtimeProgress}
               onPickGameExe={() => void handlePickGameExe()}
               onScanGameExe={() => void handleScanGameExe()}
               gameScanning={gameScanning}
@@ -1406,6 +1568,7 @@ export function App() {
               onPickSlideshowFolder={() => void handlePickSlideshowFolder()}
               onClearBgCache={handleClearBgCache}
               onOpenFolder={handleOpenFolder}
+              onOpenServer={() => handleNavigate('server')}
             />
           )}
         </main>

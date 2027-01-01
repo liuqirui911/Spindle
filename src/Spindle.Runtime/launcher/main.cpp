@@ -42,17 +42,7 @@ const wchar_t* const kRequiredFiles[] = {
     L"bin\\SpindleInjector.exe",
     L"bin\\SpindleRuntime.dll",
     L"adapters\\genshin\\SpindleAdapter.Genshin.dll",
-    L"mods\\fps_unlock\\fps_unlock.dll",
-    L"mods\\fps_unlock\\spindle.mod.json",
-    L"mods\\fps_unlock\\spindle.ui.json",
-    L"mods\\team_switch_skip\\team_switch_skip.dll",
-    L"mods\\team_switch_skip\\spindle.mod.json",
-    L"mods\\freecam\\freecam.dll",
-    L"mods\\freecam\\spindle.mod.json",
-    L"mods\\freecam\\spindle.ui.json",
-    L"mods\\unlock\\unlock.dll",
-    L"mods\\unlock\\spindle.mod.json",
-    L"mods\\unlock\\spindle.ui.json",
+    // Release packages ship zero bundled mods; users install mods separately.
     // Config files are seeded at runtime from embedded defaults; do not require
     // them in preflight so a deleted config directory can be regenerated.
 };
@@ -141,12 +131,16 @@ std::wstring NormalizeGameInput(const std::wstring& input) {
     if (text.empty()) return std::wstring();
     text = ExpandEnvironment(text);
     if (FileExists(text)) {
-        if (util::EqualsNoCase(util::FileName(text), L"YuanShen.exe")) return util::FullPath(text);
+        const std::wstring name = util::FileName(text);
+        if (util::EqualsNoCase(name, L"YuanShen.exe") ||
+            util::EqualsNoCase(name, L"GenshinImpact.exe")) return util::FullPath(text);
         return std::wstring();
     }
     if (DirExists(text)) {
-        const std::wstring candidate = util::JoinPath(text, L"YuanShen.exe");
-        if (FileExists(candidate)) return util::FullPath(candidate);
+        for (const wchar_t* name : {L"YuanShen.exe", L"GenshinImpact.exe"}) {
+            const std::wstring candidate = util::JoinPath(text, name);
+            if (FileExists(candidate)) return util::FullPath(candidate);
+        }
     }
     return std::wstring();
 }
@@ -275,10 +269,10 @@ std::wstring PickGameExeLegacy(HWND owner) {
     OPENFILENAMEW dialog{};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = owner;
-    dialog.lpstrFilter = L"YuanShen.exe\0YuanShen.exe\0All files (*.*)\0*.*\0";
+    dialog.lpstrFilter = L"YuanShen.exe / GenshinImpact.exe\0YuanShen.exe;GenshinImpact.exe\0All files (*.*)\0*.*\0";
     dialog.lpstrFile = buffer.data();
     dialog.nMaxFile = static_cast<DWORD>(buffer.size());
-    dialog.lpstrTitle = L"Select YuanShen.exe";
+    dialog.lpstrTitle = L"Select YuanShen.exe / GenshinImpact.exe";
     dialog.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (!GetOpenFileNameW(&dialog)) return std::wstring();
     return std::wstring(buffer.data());
@@ -373,12 +367,12 @@ std::wstring PickGameExe(HWND owner) {
             dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
         }
         const COMDLG_FILTERSPEC filter[] = {
-            {L"YuanShen.exe", L"YuanShen.exe"},
+            {L"YuanShen.exe / GenshinImpact.exe", L"YuanShen.exe;GenshinImpact.exe"},
             {L"All files (*.*)", L"*.*"},
         };
         dialog->SetFileTypes(static_cast<UINT>(std::size(filter)), filter);
         dialog->SetFileTypeIndex(1);
-        dialog->SetTitle(L"Select YuanShen.exe");
+        dialog->SetTitle(L"Select YuanShen.exe / GenshinImpact.exe");
         // Passing a tiny borderless topmost window as owner makes the common dialog
         // inherit its top-left corner and overflow small displays; center it on the
         // desktop instead while the launcher card is temporarily hidden.
@@ -414,7 +408,9 @@ std::wstring FindRunningYuanShen() {
     if (Process32FirstW(snapshot, &entry)) {
         do {
             if (util::EqualsNoCase(entry.szExeFile, L"YuanShen.exe") ||
-                util::EqualsNoCase(entry.szExeFile, L"YuanShen")) {
+                util::EqualsNoCase(entry.szExeFile, L"YuanShen") ||
+                util::EqualsNoCase(entry.szExeFile, L"GenshinImpact.exe") ||
+                util::EqualsNoCase(entry.szExeFile, L"GenshinImpact")) {
                 if (!pids.empty()) pids += L", ";
                 pids += std::to_wstring(entry.th32ProcessID);
             }
@@ -940,7 +936,7 @@ bool LauncherApp::PrepareOutputFiles() {
     return true;
 }
 
-std::wstring FindLatestGenshinMappingVersion(const std::wstring& root);
+std::wstring FindLatestGenshinMappingVersion(const std::wstring& root, const std::wstring& game_exe);
 
 bool LauncherApp::WriteRequestFile() {
     const std::wstring bin_dir = util::JoinPath(root_, L"bin");
@@ -964,7 +960,7 @@ bool LauncherApp::WriteRequestFile() {
     root.Set("mappingDir", util::WideToUtf8(mapping_dir));
     root.Set("resultPath", util::WideToUtf8(result_path_));
     root.Set("gameId", "genshin");
-    const std::wstring game_version = FindLatestGenshinMappingVersion(root_);
+    const std::wstring game_version = FindLatestGenshinMappingVersion(root_, game_exe_);
     root.Set("gameVersion", game_version.empty() ? "7.3.0" : util::WideToUtf8(game_version));
     root.Set("timeoutMs", static_cast<int64_t>(30000));
     return util::WriteTextFileAtomic(request_path_, json::Dump(root, 2) + "\n");
@@ -991,8 +987,11 @@ bool LauncherApp::StartInjectorProcess() {
     return true;
 }
 
-std::wstring FindLatestGenshinMappingVersion(const std::wstring& root) {
-    const std::wstring mapping_root = util::JoinPath(util::JoinPath(root, L"mappings"), L"genshin");
+std::wstring FindLatestGenshinMappingVersion(const std::wstring& root, const std::wstring& game_exe) {
+    const std::wstring module_name = util::FileName(game_exe);
+    const std::wstring mapping_ns = util::EqualsNoCase(module_name, L"GenshinImpact.exe")
+                                        ? L"genshin-os" : L"genshin";
+    const std::wstring mapping_root = util::JoinPath(util::JoinPath(root, L"mappings"), mapping_ns);
     std::error_code ec;
     std::filesystem::directory_iterator it(std::filesystem::path(mapping_root), ec);
     if (ec) return std::wstring();
@@ -1033,8 +1032,8 @@ std::wstring FindLatestGenshinMappingVersion(const std::wstring& root) {
     return versions.front();
 }
 
-bool HasGenshinCoreMapping(const std::wstring& root) {
-    return !FindLatestGenshinMappingVersion(root).empty();
+bool HasGenshinCoreMapping(const std::wstring& root, const std::wstring& game_exe) {
+    return !FindLatestGenshinMappingVersion(root, game_exe).empty();
 }
 
 void LauncherApp::RunPreflight() {
@@ -1049,10 +1048,6 @@ void LauncherApp::RunPreflight() {
             FailAttempt(std::wstring(L"Missing: ") + relative);
             return;
         }
-    }
-    if (!HasGenshinCoreMapping(root_)) {
-        FailAttempt(L"Missing: mappings\\genshin\\<version>\\core.json");
-        return;
     }
     AppendLauncherLog(root_, L"launcher start, package root=" + root_);
 
@@ -1076,16 +1071,21 @@ void LauncherApp::RunPreflight() {
         }
         game_exe = NormalizeGameInput(picked);
         if (game_exe.empty()) {
-            FailAttempt(L"Select YuanShen.exe inside the game folder");
+            FailAttempt(L"Select YuanShen.exe or GenshinImpact.exe inside the game folder");
             return;
         }
     }
     game_exe_ = game_exe;
     AppendLauncherLog(root_, L"game exe=" + game_exe_);
 
+    if (!HasGenshinCoreMapping(root_, game_exe_)) {
+        FailAttempt(L"Missing: mappings\\genshin\\<version>\\core.json or mappings\\genshin-os\\<version>\\core.json");
+        return;
+    }
+
     const std::wstring running = FindRunningYuanShen();
     if (!running.empty()) {
-        FailAttempt(L"YuanShen.exe is already running (PID " + running + L")");
+        FailAttempt(L"Game is already running (PID " + running + L")");
         return;
     }
 

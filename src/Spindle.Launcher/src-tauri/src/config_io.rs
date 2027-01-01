@@ -131,7 +131,17 @@ fn find_value_ci(map: &BTreeMap<String, String>, key: &str) -> Option<String> {
         .map(|(_, v)| v.clone())
 }
 
-pub fn scan_mods(runtime_root: &Path) -> Vec<ModRecord> {
+fn maybe_migrate_legacy_config_file(target: &Path, legacy: &Path) {
+    if target.is_file() || !legacy.is_file() {
+        return;
+    }
+    if let Some(parent) = target.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::copy(legacy, target);
+}
+
+pub fn scan_mods(runtime_root: &Path, config_root: &Path) -> Vec<ModRecord> {
     let mods_dir = runtime_root.join("mods");
     let Ok(entries) = fs::read_dir(&mods_dir) else {
         return Vec::new();
@@ -161,11 +171,16 @@ pub fn scan_mods(runtime_root: &Path) -> Vec<ModRecord> {
             .and_then(|t| serde_json::from_str::<ModUiSchema>(&t).ok());
 
         let (config_path, config_exists, config_values) = if let Some(ref schema) = ui_schema {
-            let cfg = runtime_root
+            let cfg = config_root
+                .join("mods")
+                .join(&manifest.id)
+                .join(&schema.config_file);
+            let legacy_cfg = runtime_root
                 .join("config")
                 .join("mods")
                 .join(&manifest.id)
                 .join(&schema.config_file);
+            maybe_migrate_legacy_config_file(&cfg, &legacy_cfg);
             let exists = cfg.is_file();
             let raw_kv = if exists {
                 parse_kv_file(&cfg)
@@ -253,8 +268,11 @@ pub fn normalize_language_setting(raw: &str) -> String {
     }
 }
 
-pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
-    let Some(root) = runtime_root else {
+pub fn read_loader_ui_config(
+    config_root: Option<&Path>,
+    legacy_runtime_root: Option<&Path>,
+) -> LoaderUiConfig {
+    let Some(root) = config_root else {
         return LoaderUiConfig {
             config_path: None,
             config_exists: false,
@@ -264,7 +282,11 @@ pub fn read_loader_ui_config(runtime_root: Option<&Path>) -> LoaderUiConfig {
             language: "auto".to_string(),
         };
     };
-    let path = root.join("config").join("loader_ui.txt");
+    let path = root.join("loader_ui.txt");
+    if let Some(legacy_root) = legacy_runtime_root {
+        let legacy_path = legacy_root.join("config").join("loader_ui.txt");
+        maybe_migrate_legacy_config_file(&path, &legacy_path);
+    }
     let exists = path.is_file();
     let kv = if exists {
         parse_kv_file(&path)
@@ -394,7 +416,7 @@ mod tests {
         .unwrap();
         fs::write(cfg_dir.join("sample.txt"), "toggle=F9\ntoggle_mode=HOLD\n").unwrap();
 
-        let mods = scan_mods(&root);
+        let mods = scan_mods(&root, &root.join("config"));
         assert_eq!(mods.len(), 1);
         assert_eq!(mods[0].id, "spindle.test.sample");
         assert!(mods[0].dll_exists);
@@ -434,15 +456,57 @@ mod tests {
         .unwrap();
         fs::write(cfg_dir.join("loader_ui.txt"), "toggle=PAUSE\nscale=85\nhide_uid=0\nlanguage=fr_FR\n").unwrap();
 
-        let mods = scan_mods(&root);
+        let mods = scan_mods(&root, &cfg_dir);
         let fr = mods[0].ui_schema.as_ref().unwrap().i18n.get("fr-FR").unwrap();
         assert_eq!(fr.title.as_deref(), Some("Test FR"));
         assert_eq!(fr.fields.get("rate").unwrap().label.as_deref(), Some("Vitesse"));
 
-        let loader = read_loader_ui_config(Some(&root));
+        let loader = read_loader_ui_config(Some(&cfg_dir), None);
         assert_eq!(loader.language, "fr-FR");
         assert_eq!(normalize_language_setting("zh_Hant_TW"), "zh-TW");
         assert_eq!(normalize_language_setting("unknown"), "auto");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn migrates_legacy_runtime_configs_into_appdata_config_root() {
+        let runtime_root = make_temp_dir("spindle_migrate_rt");
+        let app_cfg = make_temp_dir("spindle_migrate_app");
+        let mod_dir = runtime_root.join("mods").join("sample");
+        let legacy_cfg_dir = runtime_root.join("config");
+        let legacy_mod_cfg_dir = legacy_cfg_dir.join("mods").join("spindle.test.mig");
+        fs::create_dir_all(&mod_dir).unwrap();
+        fs::create_dir_all(&legacy_mod_cfg_dir).unwrap();
+        fs::write(mod_dir.join("sample.dll"), b"mz").unwrap();
+        fs::write(
+            mod_dir.join("spindle.mod.json"),
+            r#"{"schemaVersion":1,"id":"spindle.test.mig","version":"0.1.0","entry":"sample.dll","dependencies":{}}"#,
+        )
+        .unwrap();
+        fs::write(
+            mod_dir.join("spindle.ui.json"),
+            r#"{"schemaVersion":1,"order":10,"title":"迁移","description":"desc","configFile":"sample.txt","fields":[{"key":"rate","label":"速率","type":"int","min":1,"max":10,"step":1,"default":5}]}"#,
+        )
+        .unwrap();
+        fs::write(legacy_mod_cfg_dir.join("sample.txt"), "rate=9\n").unwrap();
+        fs::write(
+            legacy_cfg_dir.join("loader_ui.txt"),
+            "toggle=F8\nscale=90\nhide_uid=1\nlanguage=en-US\n",
+        )
+        .unwrap();
+
+        let mods = scan_mods(&runtime_root, &app_cfg);
+        assert_eq!(mods[0].config_values.get("rate").map(String::as_str), Some("9"));
+        assert!(app_cfg.join("mods").join("spindle.test.mig").join("sample.txt").is_file());
+
+        let loader = read_loader_ui_config(Some(&app_cfg), Some(&runtime_root));
+        assert_eq!(loader.toggle, "F8");
+        assert_eq!(loader.scale, 90);
+        assert!(loader.hide_uid);
+        assert_eq!(loader.language, "en-US");
+        assert!(app_cfg.join("loader_ui.txt").is_file());
+
+        let _ = fs::remove_dir_all(&runtime_root);
+        let _ = fs::remove_dir_all(&app_cfg);
     }
 }

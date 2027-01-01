@@ -1,0 +1,89 @@
+name: Build and Publish Mods
+
+on:
+  workflow_dispatch:
+    inputs:
+      mods:
+        description: 'Comma-separated mods to build (leave empty for all)'
+        required: false
+        default: ''
+      fetch_fsr_upstream:
+        description: 'Re-fetch upstream Genshin FSR Bridge release'
+        type: boolean
+        required: false
+        default: false
+      push_to_mods_repo:
+        description: 'Commit and push updates to liuqirui911/Spindle-Mods'
+        type: boolean
+        required: false
+        default: true
+  push:
+    branches:
+      - master
+    paths:
+      - 'src/Spindle.Runtime/mods/**'
+      - 'tools/fsr-bridge-host/**'
+      - 'tools/samples/hello_mod/**'
+      - 'tools/release-template/config/**'
+      - 'tools/build-and-publish-mods.ps1'
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Spindle
+        uses: actions/checkout@v4
+        with:
+          path: Spindle
+
+      - name: Checkout Spindle-Mods
+        uses: actions/checkout@v4
+        with:
+          repository: liuqirui911/Spindle-Mods
+          path: Spindle-Mods
+          token: ${{ secrets.SPINDLE_MODS_PUSH_TOKEN || github.token }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build, validate, sync, and publish mods
+        shell: pwsh
+        env:
+          HAS_PUSH_TOKEN: ${{ secrets.SPINDLE_MODS_PUSH_TOKEN != '' }}
+          INPUT_MODS: ${{ inputs.mods || '' }}
+          INPUT_FETCH_FSR: ${{ inputs.fetch_fsr_upstream || false }}
+          INPUT_PUSH: ${{ inputs.push_to_mods_repo == null && 'true' || inputs.push_to_mods_repo }}
+        run: |
+          $argsList = @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', (Join-Path $PWD 'Spindle\tools\build-and-publish-mods.ps1'),
+            '-ModsRepoDir', (Join-Path $PWD 'Spindle-Mods')
+          )
+          if ($env:INPUT_MODS -ne '') {
+            $argsList += @('-Mods', $env:INPUT_MODS)
+          }
+          if ($env:INPUT_FETCH_FSR -eq 'true') {
+            $argsList += '-FetchFsrUpstream'
+          }
+          $canPush = ($env:HAS_PUSH_TOKEN -eq 'true') -and ($env:INPUT_PUSH -eq 'true')
+          if (-not $canPush) {
+            Write-Host 'SPINDLE_MODS_PUSH_TOKEN not configured or push disabled; skipping commit/push.'
+            $argsList += @('-SkipCommit', '-SkipPush')
+          } else {
+            git -C Spindle-Mods config user.name 'github-actions[bot]'
+            git -C Spindle-Mods config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          }
+          & powershell.exe @argsList
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload built mod packages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spindle-mods-packages
+          path: |
+            Spindle-Mods/mods/**
+            Spindle-Mods/index.json
+          retention-days: 14

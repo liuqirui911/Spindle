@@ -32,42 +32,8 @@ $RequiredFiles = @(
     'SpindleLauncher.exe',
     'bin\SpindleInjector.exe',
     'bin\SpindleRuntime.dll',
-    'adapters\genshin\SpindleAdapter.Genshin.dll',
-    'mods\fps_unlock\fps_unlock.dll',
-    'mods\fps_unlock\spindle.mod.json',
-    'mods\fps_unlock\spindle.ui.json',
-    'mods\team_switch_skip\team_switch_skip.dll',
-    'mods\team_switch_skip\spindle.mod.json',
-    'mods\freecam\freecam.dll',
-    'mods\freecam\spindle.mod.json',
-    'mods\freecam\spindle.ui.json',
-    'mods\unlock\unlock.dll',
-    'mods\unlock\spindle.mod.json',
-    'mods\unlock\spindle.ui.json'
+    'adapters\genshin\SpindleAdapter.Genshin.dll'
 )
-
-$GenshinMappingRoot = Join-Path $MappingDir 'genshin'
-$MappingVersionName = $null
-if (Test-Path -LiteralPath $GenshinMappingRoot -PathType Container) {
-    $MappingVersionName = Get-ChildItem -LiteralPath $GenshinMappingRoot -Directory -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.Name -match '^\d+(\.\d+){0,3}$' -and
-            (Test-Path -LiteralPath (Join-Path $_.FullName 'core.json') -PathType Leaf)
-        } |
-        Sort-Object { [version]$_.Name } -Descending |
-        Select-Object -First 1 -ExpandProperty Name
-}
-if ($MappingVersionName) {
-    $MappingVersion = $MappingVersionName
-    $MappingRel = 'mappings\genshin\' + $MappingVersionName
-    $RequiredFiles += @(
-        ($MappingRel + '\core.json'),
-        ($MappingRel + '\spindle.map'),
-        ($MappingRel + '\spindle.map.sha256')
-    )
-} else {
-    $RequiredFiles += 'mappings\genshin\7.3.0\core.json'
-}
 
 function Get-GameExeFromInput {
     param([string]$InputPath)
@@ -79,15 +45,18 @@ function Get-GameExeFromInput {
     $p = [Environment]::ExpandEnvironmentVariables($p)
     try {
         if (Test-Path -LiteralPath $p -PathType Leaf) {
-            if ([IO.Path]::GetFileName($p) -ieq 'YuanShen.exe') {
+            $leaf = [IO.Path]::GetFileName($p)
+            if ($leaf -ieq 'YuanShen.exe' -or $leaf -ieq 'GenshinImpact.exe') {
                 return (Resolve-Path -LiteralPath $p).Path
             }
             return $null
         }
         if (Test-Path -LiteralPath $p -PathType Container) {
-            $candidate = Join-Path $p 'YuanShen.exe'
-            if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-                return (Resolve-Path -LiteralPath $candidate).Path
+            foreach ($name in @('YuanShen.exe', 'GenshinImpact.exe')) {
+                $candidate = Join-Path $p $name
+                if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+                    return (Resolve-Path -LiteralPath $candidate).Path
+                }
             }
         }
     } catch {
@@ -183,14 +152,14 @@ function Find-GameExe {
 function Ask-GameExe {
     while ($true) {
         Write-Host ''
-        Write-Host 'YuanShen.exe was not found automatically.' -ForegroundColor Yellow
-        Write-Host 'Drag YuanShen.exe (or its game folder) into this window, then press Enter.'
+        Write-Host 'YuanShen.exe / GenshinImpact.exe was not found automatically.' -ForegroundColor Yellow
+        Write-Host 'Drag YuanShen.exe or GenshinImpact.exe (or its game folder) into this window, then press Enter.'
         Write-Host 'Leave empty and press Enter to cancel.'
         $typed = Read-Host 'Path'
         if ([string]::IsNullOrWhiteSpace($typed)) { return $null }
         $found = Get-GameExeFromInput $typed
         if ($found) { return $found }
-        Write-Host 'Not found at that path. Select YuanShen.exe inside the Genshin Impact Game folder.' -ForegroundColor Yellow
+        Write-Host 'Not found at that path. Select YuanShen.exe or GenshinImpact.exe inside the Genshin Impact Game folder.' -ForegroundColor Yellow
     }
 }
 
@@ -496,15 +465,47 @@ if (-not $gameExe -and -not $CheckOnly) {
 }
 if (-not $gameExe) {
     if ($CheckOnly) {
-        Write-Host 'CHECK FAILED: YuanShen.exe was not found automatically.' -ForegroundColor Yellow
+        Write-Host 'CHECK FAILED: YuanShen.exe / GenshinImpact.exe was not found automatically.' -ForegroundColor Yellow
         Write-Host 'Pass the game path explicitly, for example:'
         Write-Host '  Start-Spindle.cmd "D:\Games\Genshin Impact Game"'
     } else {
-        Write-Host 'Cancelled: YuanShen.exe was not selected.' -ForegroundColor Yellow
+        Write-Host 'Cancelled: no game executable was selected.' -ForegroundColor Yellow
     }
     exit 2
 }
 $script:DetectedGameExe = $gameExe
+
+$gameModule = [IO.Path]::GetFileName($gameExe)
+$mappingNamespace = if ($gameModule -ieq 'GenshinImpact.exe') { 'genshin-os' } else { 'genshin' }
+$mappingRoot = Join-Path $MappingDir $mappingNamespace
+$MappingVersionName = $null
+if (Test-Path -LiteralPath $mappingRoot -PathType Container) {
+    $MappingVersionName = Get-ChildItem -LiteralPath $mappingRoot -Directory -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -match '^\d+(\.\d+){0,3}$' -and
+            (Test-Path -LiteralPath (Join-Path $_.FullName 'core.json') -PathType Leaf)
+        } |
+        Sort-Object { [version]$_.Name } -Descending |
+        Select-Object -First 1 -ExpandProperty Name
+}
+if (-not $MappingVersionName) {
+    Write-Host ("Missing mapping: mappings\" + $mappingNamespace + "\<version>\core.json") -ForegroundColor Red
+    exit 2
+}
+$MappingVersion = $MappingVersionName
+$MappingRel = 'mappings\' + $mappingNamespace + '\' + $MappingVersionName
+$mappingFiles = @(
+    ($MappingRel + '\core.json'),
+    ($MappingRel + '\spindle.map'),
+    ($MappingRel + '\spindle.map.sha256')
+)
+foreach ($rel in $mappingFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot $rel) -PathType Leaf)) {
+        Write-Host ("Missing mapping file: " + $rel) -ForegroundColor Red
+        exit 2
+    }
+}
+$RequiredFiles += $mappingFiles
 
 Write-Host ("Spindle package: " + $PackageRoot)
 Write-Host ("Game exe       : " + $gameExe)
@@ -522,10 +523,10 @@ if ($CheckOnly) {
     exit 0
 }
 
-$running = @(Get-Process -Name 'YuanShen' -ErrorAction SilentlyContinue)
+$running = @(Get-Process -Name 'YuanShen', 'GenshinImpact' -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0) {
     $pids = ($running | ForEach-Object { $_.Id }) -join ', '
-    Write-Host ("YuanShen.exe is already running (PID: " + $pids + "). Close it first, then run Start-Spindle again.") -ForegroundColor Red
+    Write-Host ("Game is already running (PID: " + $pids + "). Close it first, then run Start-Spindle again.") -ForegroundColor Red
     exit 3
 }
 

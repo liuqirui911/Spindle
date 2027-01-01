@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FolderOpen, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  Download,
+  ExternalLink,
+  FolderOpen,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import {
   SUPPORTED_LOCALES,
   localizeModField,
@@ -8,16 +17,31 @@ import {
   resolveLocale,
   useI18n,
 } from '../i18n';
-import type { ModRecord, ModUiField, WorkspaceSnapshot } from '../types';
+import type {
+  ModMarketCatalog,
+  ModMarketProgressEvent,
+  ModRecord,
+  ModUiField,
+  WorkspaceSnapshot,
+} from '../types';
 import { captureSpindleKey } from '../utils/keybind';
 
 interface ModsViewProps {
   snapshot: WorkspaceSnapshot;
   initialTab?: string;
+  marketCatalog: ModMarketCatalog | null;
+  marketLoading: boolean;
+  marketError: string | null;
+  marketBusyId: string | null;
+  marketProgress: ModMarketProgressEvent | null;
   onSaveModConfig: (modId: string, values: Record<string, string>) => Promise<void>;
   onResetModConfig: (modId: string) => Promise<void>;
   onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean, language?: string) => Promise<void>;
   onOpenFolder: (path: string) => void;
+  onRefreshMarket: (forceRefresh: boolean) => void;
+  onInstallMarketMod: (modId: string) => Promise<void>;
+  onUninstallMod: (modId: string) => Promise<void>;
+  onOpenExternalUrl: (url: string) => void;
 }
 
 const LOADER_TARGET_ID = '__loader__';
@@ -179,16 +203,30 @@ function StringFieldControl({ label, value, onCommit }: StringFieldControlProps)
 export function ModsView({
   snapshot,
   initialTab,
+  marketCatalog,
+  marketLoading,
+  marketError,
+  marketBusyId,
+  marketProgress,
   onSaveModConfig,
   onResetModConfig,
   onSaveLoaderConfig,
   onOpenFolder,
+  onRefreshMarket,
+  onInstallMarketMod,
+  onUninstallMod,
+  onOpenExternalUrl,
 }: ModsViewProps) {
   const { t, locale, setting: langSetting, setSetting: setLangSetting } = useI18n();
   const systemLocaleName =
     SUPPORTED_LOCALES.find((l) => l.code === resolveLocale('auto'))?.nativeName ?? 'English';
-  const [tab, setTab] = useState<'list' | 'config'>(initialTab === 'config' ? 'config' : 'list');
+  const [tab, setTab] = useState<'list' | 'market' | 'config'>(
+    initialTab === 'config' ? 'config' : initialTab === 'market' ? 'market' : 'list',
+  );
   const [modQuery, setModQuery] = useState('');
+  const [marketQuery, setMarketQuery] = useState('');
+  const [marketFilter, setMarketFilter] = useState<'all' | 'updates' | 'available' | 'installed'>('all');
+  const [confirmUninstallId, setConfirmUninstallId] = useState<string | null>(null);
   const [fieldQuery, setFieldQuery] = useState('');
   const [selectedTarget, setSelectedTarget] = useState<string>(LOADER_TARGET_ID);
   const [capturingKey, setCapturingKey] = useState<string | null>(null);
@@ -200,8 +238,21 @@ export function ModsView({
 
   useEffect(() => {
     if (initialTab === 'config') setTab('config');
+    else if (initialTab === 'market') setTab('market');
     else if (initialTab === 'list') setTab('list');
   }, [initialTab]);
+
+  useEffect(() => {
+    if (tab === 'market' && !marketCatalog && !marketLoading && !marketError) {
+      onRefreshMarket(false);
+    }
+  }, [tab, marketCatalog, marketLoading, marketError, onRefreshMarket]);
+
+  useEffect(() => {
+    if (!confirmUninstallId) return;
+    const timer = window.setTimeout(() => setConfirmUninstallId(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmUninstallId]);
 
   useEffect(() => {
     if (selectedTarget === LOADER_TARGET_ID) return;
@@ -270,6 +321,32 @@ export function ModsView({
 
   const missingCount = snapshot.mods.filter((m) => !m.dllExists).length;
 
+  const filteredMarketMods = useMemo(() => {
+    const items = marketCatalog?.mods ?? [];
+    const q = marketQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (marketFilter === 'updates' && !item.updateAvailable) return false;
+      if (marketFilter === 'available' && item.installed) return false;
+      if (marketFilter === 'installed' && !item.installed) return false;
+      if (!q) return true;
+      return (
+        item.id.toLowerCase().includes(q) ||
+        item.dirName.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q)
+      );
+    });
+  }, [marketCatalog, marketQuery, marketFilter]);
+
+  const handleUninstallClick = (modId: string) => {
+    if (confirmUninstallId !== modId) {
+      setConfirmUninstallId(modId);
+      return;
+    }
+    setConfirmUninstallId(null);
+    void onUninstallMod(modId);
+  };
+
   return (
     <section className="curtain-page" aria-label={t('mods.label')}>
       <div className="page-header">
@@ -289,6 +366,15 @@ export function ModsView({
             onClick={() => setTab('list')}
           >
             {t('mods.tabList')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'market'}
+            className={`pivot-btn${tab === 'market' ? ' active' : ''}`}
+            onClick={() => setTab('market')}
+          >
+            {t('mods.tabMarket')}
           </button>
           <button
             type="button"
@@ -359,6 +445,19 @@ export function ModsView({
                   <div className="mod-actions">
                     <button
                       type="button"
+                      className={`btn-danger-ghost${confirmUninstallId === mod.id ? ' armed' : ''}`}
+                      disabled={marketBusyId !== null}
+                      onClick={() => handleUninstallClick(mod.id)}
+                    >
+                      <Trash2 size={13} />
+                      <span>
+                        {confirmUninstallId === mod.id
+                          ? t('mods.marketConfirmUninstall')
+                          : t('mods.marketUninstall')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
                       className="btn-ghost"
                       onClick={() => onOpenFolder(mod.modDir)}
                     >
@@ -387,6 +486,226 @@ export function ModsView({
             {filteredMods.length === 0 ? (
               <div className="empty-state">{t('mods.emptySearch')}</div>
             ) : null}
+          </div>
+        </>
+      ) : tab === 'market' ? (
+        <>
+          <div className="mods-toolbar" style={{ flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: 1, minWidth: 260 }}>
+              <div className="search-wrap" style={{ minWidth: 200, flex: '1 1 220px', maxWidth: 300 }}>
+                <Search />
+                <input
+                  type="search"
+                  className="input-box"
+                  placeholder={t('mods.marketSearchPlaceholder')}
+                  value={marketQuery}
+                  onChange={(e) => setMarketQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.nativeEvent.isComposing || e.keyCode === 229)) {
+                      e.preventDefault();
+                    }
+                  }}
+                />
+              </div>
+              <div className="pivot" role="tablist">
+                {(
+                  [
+                    ['all', t('mods.marketFilterAll')],
+                    ['updates', t('mods.marketFilterUpdates')],
+                    ['available', t('mods.marketFilterAvailable')],
+                    ['installed', t('mods.marketFilterInstalled')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={marketFilter === key}
+                    className={`pivot-btn${marketFilter === key ? ' active' : ''}`}
+                    onClick={() => setMarketFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="market-source-bar">
+              {marketCatalog?.fromCache ? (
+                <span className="market-cache-note">{t('mods.marketFromCache')}</span>
+              ) : null}
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() =>
+                  onOpenExternalUrl(
+                    marketCatalog?.repoUrl ?? 'https://github.com/liuqirui911/Spindle-Mods',
+                  )
+                }
+              >
+                <ExternalLink size={13} />
+                <span>{t('mods.marketSourceRepo')}</span>
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={marketLoading}
+                onClick={() => onRefreshMarket(true)}
+              >
+                <RefreshCw size={13} className={marketLoading ? 'spin' : undefined} />
+                <span>{t('common.refresh')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="scroller" style={{ flex: 1, minHeight: 0 }}>
+            {marketLoading && !marketCatalog ? (
+              <div className="empty-state">{t('mods.marketLoading')}</div>
+            ) : marketError && !marketCatalog ? (
+              <div className="empty-state" style={{ flexDirection: 'column', gap: 10 }}>
+                <div>{t('mods.marketLoadFailed')}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', maxWidth: 520, wordBreak: 'break-all' }}>
+                  {marketError}
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => onRefreshMarket(true)}
+                >
+                  <RefreshCw size={13} />
+                  <span>{t('common.retry')}</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="market-list">
+                  {filteredMarketMods.map((item) => {
+                    const localMatch = snapshot.mods.find(
+                      (m) => m.id.toLowerCase() === item.id.toLowerCase(),
+                    );
+                    const loc = localMatch?.uiSchema
+                      ? localizeModSchema(localMatch.uiSchema, locale)
+                      : null;
+                    const displayTitle = loc?.title ?? item.title;
+                    const displayDesc = loc?.description ?? item.description;
+                    const isBusy = marketBusyId === item.id;
+                    const activeProgress =
+                      isBusy && marketProgress?.modId === item.id ? marketProgress : null;
+                    const pct =
+                      activeProgress && activeProgress.bytesTotal > 0
+                        ? Math.min(
+                            100,
+                            Math.round(
+                              (activeProgress.bytesDownloaded / activeProgress.bytesTotal) * 100,
+                            ),
+                          )
+                        : activeProgress?.phase === 'done'
+                          ? 100
+                          : 0;
+                    const statusTone = !item.installed
+                      ? 'none'
+                      : item.updateAvailable
+                        ? 'warn'
+                        : 'ok';
+                    const statusLabel = !item.installed
+                      ? t('mods.marketStatusNotInstalled')
+                      : item.updateAvailable
+                        ? t('mods.marketStatusUpdate')
+                        : t('mods.marketStatusInstalled');
+                    const primaryActionLabel = isBusy
+                      ? t('mods.marketInstalling')
+                      : !item.installed
+                        ? t('mods.marketInstall')
+                        : item.updateAvailable
+                          ? t('mods.marketUpdate')
+                          : t('mods.marketReinstall');
+                    const depText = Object.entries(item.dependencies)
+                      .map(([dep, ver]) => `${dep} ${ver}`)
+                      .join(' · ');
+
+                    return (
+                      <article key={item.id} className="market-row">
+                        <div className="market-row-main">
+                          <div className="market-row-title-line">
+                            <span className="mod-title">{displayTitle}</span>
+                            <span className="market-row-ver mono">v{item.version}</span>
+                            <span className="market-row-id mono">{item.id}</span>
+                          </div>
+                          <div className="market-row-desc">
+                            {displayDesc || t('mods.noUiDesc')}
+                          </div>
+                          <div className="market-row-meta mono tabular">
+                            {formatBytes(item.totalSize)} · {t('mods.marketFileCount', { count: item.fileCount })}
+                            {depText ? ` · ${depText}` : ''}
+                          </div>
+                        </div>
+
+                        <div className="market-row-side">
+                          <span className={`market-status-dot ${statusTone}`}>
+                            <i />
+                            {statusLabel}
+                          </span>
+                          <div className="market-row-actions">
+                            {item.installed ? (
+                              <button
+                                type="button"
+                                className={`btn-danger-ghost${confirmUninstallId === item.id ? ' armed' : ''}`}
+                                disabled={marketBusyId !== null}
+                                onClick={() => handleUninstallClick(item.id)}
+                              >
+                                <Trash2 size={13} />
+                                <span>
+                                  {confirmUninstallId === item.id
+                                    ? t('mods.marketConfirmUninstall')
+                                    : t('mods.marketUninstall')}
+                                </span>
+                              </button>
+                            ) : null}
+                            {localMatch?.uiSchema ? (
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                onClick={() => {
+                                  setSelectedTarget(localMatch.id);
+                                  setFieldQuery('');
+                                  setTab('config');
+                                }}
+                              >
+                                <SlidersHorizontal size={13} />
+                                <span>{t('mods.marketConfigure')}</span>
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className={!item.installed || item.updateAvailable ? 'btn-primary' : 'btn-secondary'}
+                              disabled={marketBusyId !== null}
+                              onClick={() => void onInstallMarketMod(item.id)}
+                            >
+                              <Download size={13} />
+                              <span>{primaryActionLabel}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {activeProgress ? (
+                          <div className="market-row-progress">
+                            <div className="market-progress-meta">
+                              <span>{activeProgress.message}</span>
+                              <span className="mono tabular">{pct}%</span>
+                            </div>
+                            <div className="market-progress-track">
+                              <div className="market-progress-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+                {filteredMarketMods.length === 0 ? (
+                  <div className="empty-state">{t('mods.marketEmpty')}</div>
+                ) : null}
+              </>
+            )}
           </div>
         </>
       ) : (

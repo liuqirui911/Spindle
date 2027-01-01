@@ -2,9 +2,29 @@ use crate::models::LauncherPrefs;
 use std::fs;
 use std::path::PathBuf;
 
-pub fn prefs_path() -> Result<PathBuf, String> {
+/// Base AppData config directory: `%APPDATA%\SpindleLauncher` on Windows.
+pub fn app_config_dir() -> Result<PathBuf, String> {
     let base = dirs::config_dir().ok_or_else(|| "无法定位系统配置目录".to_string())?;
-    Ok(base.join("SpindleLauncher").join("prefs.json"))
+    Ok(base.join("SpindleLauncher"))
+}
+
+/// Directory storing `loader_ui.txt` and `mods\<mod_id>\<config_file>`.
+pub fn runtime_config_dir() -> Result<PathBuf, String> {
+    Ok(app_config_dir()?.join("config"))
+}
+
+/// Directory storing runtime and injector logs.
+pub fn runtime_logs_dir() -> Result<PathBuf, String> {
+    Ok(app_config_dir()?.join("logs"))
+}
+
+/// Directory storing `launch.request.json`, `launch.result.json`, and `launch.progress.json`.
+pub fn runtime_out_dir() -> Result<PathBuf, String> {
+    Ok(app_config_dir()?.join("out"))
+}
+
+pub fn prefs_path() -> Result<PathBuf, String> {
+    Ok(app_config_dir()?.join("prefs.json"))
 }
 
 pub fn load_prefs() -> LauncherPrefs {
@@ -33,4 +53,19 @@ pub fn save_prefs(prefs: &LauncherPrefs) -> Result<(), String> {
         format!("保存偏好设置失败: {e}")
     })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn appdata_subdirs_live_under_spindle_launcher() {
+        let base = app_config_dir().expect("app_config_dir");
+        assert!(base.ends_with("SpindleLauncher"));
+        assert_eq!(runtime_config_dir().unwrap(), base.join("config"));
+        assert_eq!(runtime_logs_dir().unwrap(), base.join("logs"));
+        assert_eq!(runtime_out_dir().unwrap(), base.join("out"));
+        assert_eq!(prefs_path().unwrap(), base.join("prefs.json"));
+    }
 }

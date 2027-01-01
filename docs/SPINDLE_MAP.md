@@ -19,6 +19,21 @@
 
 header 里同时记录三个生成输入的 SHA-256（`script.json`、`generic_rvas.tsv`、`targets.json`）。
 
+### 国际服 7.3.0（`GenshinImpact.exe`）
+
+| 项 | 值 |
+|---|---|
+| 文件 | `mappings/genshin-os/7.3.0/spindle.map`（85,516,616 字节） |
+| SHA-256 | `26adbe4fe304c25a5f20b3123352758df05ae00d25b7bf4181288efa2b34c0d2` |
+| 记录 | **1,316,325** 个方法（732,045 普通 + 584,280 泛型实例） |
+| 类型前缀 / 方法后缀 / 参数列表 / TypeSignature | 132,861 / 366,254 / 149,279 / 1,730 |
+| 泛型元数据 | 585,119 行，584,280 已挂接，839 无方法体 |
+| 核心映射引用 | 131 个 core targets（`core.json` 131 唯一签名 / 126 prologue） |
+| 模块身份 | `gameId=genshin`, `gameVersion=7.3.0`, `module=GenshinImpact.exe`, imageSize=`0x164CB000`, timestamp=`0x6B0FEFC5`, 文件大小 365,295,016 |
+| RVA 范围 | `0x06B9F3D0 .. 0x15245E30` |
+
+OS 映射的生成输入、`targets.json` 解析规则与校验报告保存在私有 `research/genshin-7.3.0-os/`；公开仓库只保留 `mappings/genshin-os/7.3.0/` 产物。OS 与 CN 的 gameId/gameVersion 相同，Runtime 通过主模块名选择映射命名空间。
+
 ## 生成
 
 ```powershell
@@ -70,13 +85,13 @@ node D:\Spindle\tools\query-spindle-map.mjs --json "System.String::Concat" --all
 
 ## 运行时接入
 
-Runtime 初始化时先按 `<mappingDir>\<gameId>\<gameVersion>\spindle.map` 查找，精确版本失败或缺失时自动回退：
+Runtime 初始化时先按主模块名选择映射命名空间（`YuanShen.exe` → `genshin`，`GenshinImpact.exe` → `genshin-os`），再按 `<mappingDir>\<namespace>\<gameVersion>\spindle.map` 查找；精确版本失败或缺失时自动回退：
 
 - 候选顺序：已成功加载的 `core.json` 版本 → 请求版本 → 同级数字版本目录按版本号从新到旧（`10.0.0` 优先于 `2.0.0`；目录名须为 `数字[.数字...]`）。
 - 精确 map 不存在且没有任何候选：视为可选，记录 `spindle.map not found (optional)` 并继续。
 - 精确 map 存在但格式/校验和/字符串表/记录顺序非法：先尝试其他候选；若回退成功则记录 `[WARN] spindle.map fallback: ...` 并继续，全部失败时保留 `stage=mapping`、错误码 **11**，目标保持挂起并终止。
 - gameId/gameVersion 不匹配：精确 map 会返回 **10**，随后按相同规则尝试回退；全部失败时保留错误码 **10**。
-- header 带模块身份时，会校验 `YuanShen.exe` 文件名、PE `SizeOfImage` 与 `TimeDateStamp`；不匹配返回 **10**，回退成功后同样记录 WARN。
+- header 带模块身份时，会校验映射文件名（`YuanShen.exe` 或 `GenshinImpact.exe`）、PE `SizeOfImage` 与 `TimeDateStamp`；不匹配返回 **10**，回退成功后同样记录 WARN。
 - 精确 map 缺失且回退 map 也不可用：记录 `[WARN] spindle.map fallback unavailable: ...` 并继续禁用全量符号索引，不影响 `core.json` 目标与 Hook。
 - 加载成功时验证体部双通道 FNV-1a 校验和（见下），并记录一行 `spindle.map loaded: ...`；选用非精确版本时额外输出一行 `[WARN] spindle.map fallback: requested ... using <version> ...`。
 
@@ -172,4 +187,6 @@ Runtime 初始化时先按 `<mappingDir>\<gameId>\<gameVersion>\spindle.map` 查
 node D:\Spindle\tests\spindle-map.test.mjs   # 确定性、校验和、重载/参数/@RVA、泛型元数据
 powershell -File D:\Spindle\tests\smoke.ps1   # 含 runtime 加载 spindle.map + adapter resolve_symbol 集成测试
 node D:\Spindle\tools\query-spindle-map.mjs --verify
+node D:\Spindle\tools\query-spindle-map.mjs --map D:\Spindle\mappings\genshin-os\7.3.0\spindle.map --verify
+node D:\Spindle\tools\verify-core-signatures.mjs --exe <GenshinImpact.exe> --mapping D:\Spindle\mappings\genshin-os\7.3.0\core.json
 ```

@@ -10,6 +10,7 @@
   - 基于 Tauri v2 + React + TypeScript 构建，提供首页概览、模组配置、米游社账号管理、祈愿抽卡记录分析、诊断与日志、设置以及内置智能助手页面。
   - 支持内置动态视频背景、Bing 每日壁纸、本地自定义图片/视频或文件夹幻灯片、以及官方启动器背景获取（国服 / 国际服）。
   - 支持游戏安装路径全盘极速扫描与多线程下载。
+  - 支持 **服务器切换**（国服官服 / B 服 / 国际服）：B 服安装官方渠道 SDK，国际服按 Sophon 清单做分块级差量转换，切换前预览下载量与差异文件，修改采用事务备份并支持失败自动回滚。
   - 集成米游社官方资讯（活动 / 公告 / 资讯）、多账号管理、扫码登录与游戏登录态绑定（免扫码直登），以及祈愿记录查询与统计。
   - 启动游戏时自动衔接注入进度与窗口最小化/退出后恢复。
   - 内置多语言支持（`auto` 自动跟随系统，提供 `zh-CN`、`zh-TW`、`en-US`、`ja-JP`、`ko-KR`、`fr-FR`、`de-DE`、`es-ES`、`ru-RU` 共 9 种语言），与游戏内 Loader UI 双向同步语言设置。
@@ -23,16 +24,16 @@
 - **Spindle.Agent（内置智能助手库）**
   - 纯 Rust 实现，支持多家兼容 LLM（OpenAI Compatible、Anthropic、Gemini、本地 Ollama）流式对话、工具调用审批流、本地公开文档与社区知识检索，以及签到、树脂提醒、抽卡同步等自动化任务。
 
-## 随包模组
+## 模组（独立分发）
 
-| 模组 | 目录 | 功能 |
+所有发布包（Launcher 与 Runtime）均**不包含任何模组**，也不再分发离线整合包。仓库源码内保留的第一方模组会独立构建并发布至 [liuqirui911/Spindle-Mods](https://github.com/liuqirui911/Spindle-Mods)，用户可在启动器「模组 -> 模组市场」按需安装或更新：
+
+| 模组 | 源码目录 | 功能 |
 |---|---|---|
-| `fps_unlock` | `mods/fps_unlock/` | 解除帧率限制（30–360 FPS）、垂直视野角度（FOV 20–120°）、广角特殊视角修复、取消大招特写镜头（默认关闭） |
-| `freecam` | `mods/freecam/` | 类 MC 自由相机，支持 Toggle / Hold 切换、WASD/Space/Shift/Ctrl 移动、鼠标与方向键转向、滚轮调速及输入隔离 |
-| `team_switch_skip` | `mods/team_switch_skip/` | 跳过“正在读取队伍信息…”读条，直接进入队伍配置页 |
-| `unlock` | `mods/unlock/` | 7.3.0 扩展功能集（46 项可滚动配置：画面、镜头、HUD、自动化、树脂领取、派蒙跟随、模型与立绘替换等） |
-
-> 完整离线分发包还额外随附 `fsr_bridge` 宿主模组及可选诊断样例 `hello_mod`。
+| `fps_unlock` | `src/Spindle.Runtime/mods/fps_unlock/` | 解除帧率限制（30–360 FPS）、垂直视野角度（FOV 20–120°）、广角特殊视角修复、取消大招特写镜头（默认关闭） |
+| `freecam` | `src/Spindle.Runtime/mods/freecam/` | 类 MC 自由相机，支持 Toggle / Hold 切换、WASD/Space/Shift/Ctrl 移动、鼠标与方向键转向、滚轮调速及输入隔离 |
+| `team_switch_skip` | `src/Spindle.Runtime/mods/team_switch_skip/` | 跳过“正在读取队伍信息…”读条，直接进入队伍配置页 |
+| `unlock` | `src/Spindle.Runtime/mods/unlock/` | 7.3.0 扩展功能集（46 项可滚动配置：画面、镜头、HUD、自动化、树脂领取、派蒙跟随、模型与立绘替换等） |
 
 ## 常用快捷键
 
@@ -49,7 +50,7 @@
 
 1. 解压发布包到任意不含受限权限的目录（支持中文和空格路径），不要只单独拖出 `.exe`。
 2. 确保游戏未在运行。
-3. 双击 `SpindleLauncher.exe` 启动（若使用完整离线包，也可直接使用顶层桌面启动器）。
+3. 运行 `Spindle.exe`（在设置中自动下载 `runtime-v*` 运行期，并按需从模组市场安装模组）；或单独解压 Runtime 包后双击 `SpindleLauncher.exe`。
 4. 如弹出 UAC 提示，点击“是”。程序会自动查找 `YuanShen.exe`；未找到时手动选中即可。
 5. 进入游戏后，顶部会短暂显示就绪提示；按 `PAUSE` 打开设置界面，按 `END` 切换自由相机。
 6. 如需反馈问题，可运行包内的 `Make-Report.cmd` 生成诊断报告压缩包。
@@ -61,7 +62,7 @@
 - Windows 10/11 x64
 - CMake 3.24+、MSVC v143+（构建 `Spindle.Runtime`）
 - Node.js 18+、`pnpm`（构建启动器前端与运行脚本测试）
-- Rust 工具链（构建与测试 `Spindle.Bridge.Mys`、`Spindle.Agent` 与 `Spindle.Launcher`）
+- Rust 工具链（构建与测试 `Spindle.Bridge.Mys`、`Spindle.Agent`、`Spindle.GameServer` 与 `Spindle.Launcher`）
 
 ### 构建 Runtime（并自动整理到 `dist/`）
 
@@ -75,6 +76,7 @@ cmake --build build\runtime --config Release --parallel
 ```powershell
 cd src\Spindle.Bridge.Mys; cargo test
 cd ..\Spindle.Agent; cargo test
+cd ..\Spindle.GameServer; cargo test
 cd ..\Spindle.Launcher; pnpm install; pnpm build
 cd src-tauri; cargo test
 ```
@@ -94,14 +96,19 @@ node tests\i18n-locales.test.mjs
 node tests\unlock-api.test.mjs
 node tests\repo-hygiene.test.mjs
 
-# 生成便携发布包
+# 独立打包桌面启动器（MIT，Tag: launcher-v*）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-launcher.ps1
+
+# 独立打包 Runtime 发布包（GNU AGPL v3.0，Tag: runtime-v*，不含任何模组）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-release.ps1 `
   -GameDir "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game"
-
-# 生成完整离线包（含桌面启动器、Runtime、全部模组与公开文档）
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-offline-bundle.ps1 `
-  -GameDir "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game"
 ```
+
+### 独立发布（GitHub Releases）
+
+- **Launcher**（MIT）：推送 `launcher-v*` 标签触发 `.github/workflows/release-launcher.yml`，产出**自包含离线安装器** `Spindle-Setup-<ver>-win64.exe` 与便携包 `Spindle-Launcher-<ver>-win64.zip`（均含 `.sha256`）。GitHub Releases 的 `Latest`（`/releases/latest`）**始终指向最新的 Launcher**。默认安装到 `C:\Program Files\Spindle`，配置存于 `%APPDATA%\SpindleLauncher`；Runtime 的下载与更新由启动器本身在设置页完成。
+- **Runtime**（GNU AGPL v3.0）：推送 `runtime-v*` 标签触发 `.github/workflows/release-runtime.yml`，产出 `Spindle-Runtime-<ver>.zip`（含 `.sha256`），不会占用 `Latest`（若仓库尚无正式 `launcher-*` 发布，则自动标为 prerelease 避免被 GitHub 自动提升为 `Latest`）。
+- **模组**（独立分发）：Launcher 与 Runtime 发布包均不包含任何模组，也不再分发离线整合包；模组由 `.github/workflows/build-and-publish-mods.yml` 独立发布到 `liuqirui911/Spindle-Mods`。
 
 ## 仓库结构
 
@@ -115,8 +122,10 @@ Spindle/
 │  └─ genshin/7.3.0/               # core.json、spindle.map（及 .sha256）
 ├─ src/
 │  ├─ Spindle.Launcher/            # 桌面启动器（Tauri v2 + React + TS，MIT）
+│  ├─ Spindle.Installer/           # 图形安装与卸载器（Tauri v2 + Mica Fluent UI，MIT）
 │  ├─ Spindle.Bridge.Mys/          # 米游社协议桥接 crate（Rust，MIT）
 │  ├─ Spindle.Agent/               # 智能助手与自动化 crate（Rust，MIT）
+│  ├─ Spindle.GameServer/          # 换服领域库（Rust，MIT）：渠道 SDK / Sophon 差量 / 事务切换
 │  └─ Spindle.Runtime/             # 游戏内原生 Mod 加载器与注入小窗（GNU AGPL v3.0）
 │     ├─ core/                     # SpindleRuntime.dll（含 Loader UI 与 UID 隐藏）
 │     ├─ injector/                 # SpindleInjector.exe
@@ -144,7 +153,7 @@ Spindle/
 
 | 范围 | 许可证 | 许可文件 |
 |---|---|---|
-| **Spindle Launcher / Agent / Bridge / 仓库默认**（`src/Spindle.Launcher/`、`src/Spindle.Agent/`、`src/Spindle.Bridge.Mys/` 及非 Runtime 部分） | **MIT License** | [LICENSE](LICENSE) |
+| **Spindle Launcher / Agent / Bridge / GameServer / 仓库默认**（`src/Spindle.Launcher/`、`src/Spindle.Agent/`、`src/Spindle.Bridge.Mys/`、`src/Spindle.GameServer/` 及非 Runtime 部分） | **MIT License** | [LICENSE](LICENSE) |
 | **Spindle Runtime**（`src/Spindle.Runtime/`，含 `launcher/` 注入小窗） | **GNU AGPL v3.0** | [src/Spindle.Runtime/LICENSE](src/Spindle.Runtime/LICENSE) |
 | **映射数据**（`mappings/`，含 `core.json`、`spindle.map`） | **GNU AGPL v3.0** | [mappings/LICENSE](mappings/LICENSE) |
 | **第三方：MinHook / HDE32 / HDE64**（`third_party/minhook/`） | **BSD 2-Clause** | [third_party/minhook/LICENSE.txt](third_party/minhook/LICENSE.txt) |
