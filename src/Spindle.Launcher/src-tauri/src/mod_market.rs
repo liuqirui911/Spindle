@@ -15,9 +15,9 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 
-pub const DEFAULT_REPO_URL: &str = "https://github.com/liuqirui911/Spindle-Mods";
+pub const DEFAULT_REPO_URL: &str = "https://github.com/Spindle-Genshin/Spindle-Mods";
 pub const DEFAULT_INDEX_URL: &str =
-    "https://raw.githubusercontent.com/liuqirui911/Spindle-Mods/master/index.json";
+    "https://raw.githubusercontent.com/Spindle-Genshin/Spindle-Mods/master/index.json";
 const INDEX_CACHE_TTL_MS: u64 = 5 * 60 * 1000;
 const PATH_ENCODE_SET: &AsciiSet = &CONTROLS
     .add(b' ')
@@ -780,7 +780,7 @@ mod tests {
     fn validates_paths_and_urls() {
         assert_eq!(
             derive_base_url(DEFAULT_INDEX_URL).unwrap(),
-            "https://raw.githubusercontent.com/liuqirui911/Spindle-Mods/master/"
+            "https://raw.githubusercontent.com/Spindle-Genshin/Spindle-Mods/master/"
         );
         assert_eq!(derive_repo_url(DEFAULT_INDEX_URL), DEFAULT_REPO_URL);
         assert_eq!(

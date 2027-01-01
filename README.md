@@ -30,7 +30,7 @@
 
 ## 模组（独立分发）
 
-所有发布包（Launcher 与 Runtime）均**不包含任何模组**，也不再分发离线整合包。仓库源码内保留的第一方模组会独立构建并发布至 [liuqirui911/Spindle-Mods](https://github.com/liuqirui911/Spindle-Mods)，用户可在启动器「模组 -> 模组市场」按需安装或更新：
+所有发布包（Launcher 与 Runtime）均**不包含任何模组**，也不再分发离线整合包。仓库源码内保留的第一方模组会独立构建并发布至 [Spindle-Genshin/Spindle-Mods](https://github.com/Spindle-Genshin/Spindle-Mods)，用户可在启动器「模组 -> 模组市场」按需安装或更新：
 
 | 模组 | 源码目录 | 功能 |
 |---|---|---|
@@ -112,7 +112,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\package-release.ps
 
 - **Launcher**（MIT）：推送 `launcher-v*` 标签触发 `.github/workflows/release-launcher.yml`，产出**自包含离线安装器** `Spindle-Setup-<ver>-win64.exe` 与便携包 `Spindle-Launcher-<ver>-win64.zip`（均含 `.sha256`）。GitHub Releases 的 `Latest`（`/releases/latest`）**始终指向最新的 Launcher**。默认安装到 `C:\Program Files\Spindle`，配置存于 `%APPDATA%\SpindleLauncher`；Runtime 的下载与更新由启动器本身在设置页完成。
 - **Runtime**（GNU AGPL v3.0）：推送 `runtime-v*` 标签触发 `.github/workflows/release-runtime.yml`，产出 `Spindle-Runtime-<ver>.zip`（含 `.sha256`），不会占用 `Latest`（若仓库尚无正式 `launcher-*` 发布，则自动标为 prerelease 避免被 GitHub 自动提升为 `Latest`）。
-- **模组**（独立分发）：Launcher 与 Runtime 发布包均不包含任何模组，也不再分发离线整合包；模组由 `.github/workflows/build-and-publish-mods.yml` 独立发布到 `liuqirui911/Spindle-Mods`。
+- **模组**（独立分发）：Launcher 与 Runtime 发布包均不包含任何模组，也不再分发离线整合包；模组由 `.github/workflows/build-and-publish-mods.yml` 独立发布到 `Spindle-Genshin/Spindle-Mods`。
 
 ## 仓库结构
 

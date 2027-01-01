@@ -13,7 +13,7 @@ on:
         required: false
         default: false
       push_to_mods_repo:
-        description: 'Commit and push updates to liuqirui911/Spindle-Mods'
+        description: 'Commit and push updates to Spindle-Genshin/Spindle-Mods'
         type: boolean
         required: false
         default: true
@@ -39,7 +39,7 @@ jobs:
       - name: Checkout Spindle-Mods
         uses: actions/checkout@v4
         with:
-          repository: liuqirui911/Spindle-Mods
+          repository: Spindle-Genshin/Spindle-Mods
           path: Spindle-Mods
           token: ${{ secrets.SPINDLE_MODS_PUSH_TOKEN || github.token }}
 

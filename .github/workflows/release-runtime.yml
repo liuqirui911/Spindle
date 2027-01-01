@@ -125,7 +125,7 @@ jobs:
           body: |
             ## Spindle Runtime ${{ steps.meta.outputs.version }}
 
-            Standalone **Spindle Runtime** release package (native Win32 injector, `SpindleRuntime.dll`, adapter, and mappings). No mods are bundled; install mods separately via Spindle Mod Market (`liuqirui911/Spindle-Mods`).
+            Standalone **Spindle Runtime** release package (native Win32 injector, `SpindleRuntime.dll`, adapter, and mappings). No mods are bundled; install mods separately via Spindle Mod Market (`Spindle-Genshin/Spindle-Mods`).
 
             - **License**: GNU AGPL v3.0 (see `LICENSE` inside the archive)
             - **SHA-256** (`${{ steps.meta.outputs.package_name }}.zip`): `${{ steps.pkg.outputs.sha256 }}`

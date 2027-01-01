@@ -7,7 +7,7 @@ Spindle Runtime 原神 7.3.0 发布包（v0.1.0）
 一、推荐用法（配合 Spindle Launcher）
 1. 从 GitHub Releases 的 launcher-v* 下载桌面启动器 Spindle.exe（MIT 许可）。
 2. 在启动器「设置 -> 运行期管理」中自动下载本 Runtime 包，启动器会自动将其安装到 Spindle.exe 同级目录的 runtime\ 下。
-3. 需要模组时，在启动器「模组 -> 模组市场」从 liuqirui911/Spindle-Mods 按需安装。
+3. 需要模组时，在启动器「模组 -> 模组市场」从 Spindle-Genshin/Spindle-Mods 按需安装。
 
 二、独立启动（不使用桌面启动器）
 1. 把整个 zip 解压到任意文件夹（路径带空格或中文都可以），不要只拖出 exe。

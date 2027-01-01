@@ -1794,8 +1794,8 @@ export async function onAgentEvent(
 const PREVIEW_MOD_MARKET: ModMarketCatalog = {
   schemaVersion: 1,
   generatedAt: new Date().toISOString(),
-  repoUrl: 'https://github.com/liuqirui911/Spindle-Mods',
-  indexUrl: 'https://raw.githubusercontent.com/liuqirui911/Spindle-Mods/master/index.json',
+  repoUrl: 'https://github.com/Spindle-Genshin/Spindle-Mods',
+  indexUrl: 'https://raw.githubusercontent.com/Spindle-Genshin/Spindle-Mods/master/index.json',
   fetchedAtMs: Date.now(),
   fromCache: false,
   mods: [

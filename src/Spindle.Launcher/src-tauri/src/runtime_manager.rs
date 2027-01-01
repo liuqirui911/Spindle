@@ -16,8 +16,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 use zip::ZipArchive;
 
-pub const DEFAULT_RELEASES_REPO: &str = "liuqirui911/Spindle";
-pub const DEFAULT_RELEASES_LIST_URL: &str = "https://github.com/liuqirui911/Spindle/releases";
+pub const DEFAULT_RELEASES_REPO: &str = "Spindle-Genshin/Spindle";
+pub const DEFAULT_RELEASES_LIST_URL: &str = "https://github.com/Spindle-Genshin/Spindle/releases";
 const META_FILE_NAME: &str = "runtime-meta.json";
 
 struct RuntimeController {
@@ -928,28 +928,28 @@ mod tests {
         assert_eq!(score_asset_name("Spindle-Genshin-7.3.0.zip"), Some(90));
 
         let html = r#"
-            <a href="/liuqirui911/Spindle/releases/download/v0.1.0/Spindle-Launcher-v0.1.0-win64.zip">launcher</a>
-            <a href="/liuqirui911/Spindle/releases/download/v0.1.0/Spindle-Offline-Full-Genshin-7.3.0.zip">offline</a>
-            <a href="/liuqirui911/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip">rt</a>
-            <a href="/liuqirui911/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip.sha256">sha</a>
+            <a href="/Spindle-Genshin/Spindle/releases/download/v0.1.0/Spindle-Launcher-v0.1.0-win64.zip">launcher</a>
+            <a href="/Spindle-Genshin/Spindle/releases/download/v0.1.0/Spindle-Offline-Full-Genshin-7.3.0.zip">offline</a>
+            <a href="/Spindle-Genshin/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip">rt</a>
+            <a href="/Spindle-Genshin/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip.sha256">sha</a>
         "#;
         let (asset, sidecar) = parse_expanded_assets_html("v0.1.0", html).expect("asset");
         assert_eq!(asset.release_tag, "v0.1.0");
         assert_eq!(asset.asset_name, "Spindle-Genshin-7.3.0.zip");
         assert_eq!(
             sidecar.as_deref(),
-            Some("https://github.com/liuqirui911/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip.sha256")
+            Some("https://github.com/Spindle-Genshin/Spindle/releases/download/v0.1.0/Spindle-Genshin-7.3.0.zip.sha256")
         );
     }
 
     #[test]
     fn parses_release_tags_skipping_launcher_and_prioritizing_runtime() {
         let html = r#"
-            <a href="/liuqirui911/Spindle/releases/tag/launcher-v0.2.0">launcher</a>
-            <a href="/liuqirui911/Spindle/releases/tag/v0.1.0">legacy</a>
-            <a href="/liuqirui911/Spindle/releases/tag/runtime-v0.1.1">rt1</a>
-            <a href="/liuqirui911/Spindle/releases/tag/runtime-v0.1.1">rt1-dup</a>
-            <a href="/liuqirui911/Spindle/releases/tag/runtime-v0.1.0">rt0</a>
+            <a href="/Spindle-Genshin/Spindle/releases/tag/launcher-v0.2.0">launcher</a>
+            <a href="/Spindle-Genshin/Spindle/releases/tag/v0.1.0">legacy</a>
+            <a href="/Spindle-Genshin/Spindle/releases/tag/runtime-v0.1.1">rt1</a>
+            <a href="/Spindle-Genshin/Spindle/releases/tag/runtime-v0.1.1">rt1-dup</a>
+            <a href="/Spindle-Genshin/Spindle/releases/tag/runtime-v0.1.0">rt0</a>
             <a href="/other/repo/releases/tag/runtime-v9.9.9">other</a>
         "#;
         let tags = parse_release_tags_from_html(html);

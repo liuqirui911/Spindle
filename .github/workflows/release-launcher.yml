@@ -181,7 +181,7 @@ jobs:
             - **Portable Zip SHA-256** (`${{ steps.meta.outputs.package_name }}.zip`): `${{ steps.pkg.outputs.sha256 }}`
             - **Config Storage**: `%APPDATA%\SpindleLauncher`
             - **Runtime**: Released separately under `runtime-v*` tags (GNU AGPL v3.0). The installer offers to download it automatically, or you can update it inside Settings (installed into `.\runtime\`).
-            - **Mods**: Neither Launcher nor Runtime releases bundle any mods. Install mods separately via the built-in Mod Market (`liuqirui911/Spindle-Mods`).
+            - **Mods**: Neither Launcher nor Runtime releases bundle any mods. Install mods separately via the built-in Mod Market (`Spindle-Genshin/Spindle-Mods`).
 
       - name: Verify Latest release is Launcher
         if: steps.meta.outputs.publish == 'true' && steps.meta.outputs.make_latest == 'true'

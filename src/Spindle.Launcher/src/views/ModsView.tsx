@@ -538,7 +538,7 @@ export function ModsView({
                 className="btn-ghost"
                 onClick={() =>
                   onOpenExternalUrl(
-                    marketCatalog?.repoUrl ?? 'https://github.com/liuqirui911/Spindle-Mods',
+                    marketCatalog?.repoUrl ?? 'https://github.com/Spindle-Genshin/Spindle-Mods',
                   )
                 }
               >

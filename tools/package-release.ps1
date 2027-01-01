@@ -147,7 +147,7 @@ $versionText = @(
     'Symbol index SHA256: ' + $mapHash.ToLowerInvariant()
     'Full symbol index (OS): mappings\genshin-os\7.3.0\spindle.map (85,516,616 bytes, 1,316,325 records)'
     'OS symbol index SHA256: ' + $osMapHash.ToLowerInvariant()
-    'Bundled mods: none (install mods separately via Spindle Mod Market / liuqirui911/Spindle-Mods)'
+    'Bundled mods: none (install mods separately via Spindle Mod Market / Spindle-Genshin/Spindle-Mods)'
     'Loader UI: 2026-12-27 dark overlay redesign (PAUSE toggle, CTRL+HOME fallback, default scale 85, hide_uid off)'
     'Toast stack: bottom-right, max 4 expanded cards, 220ms slide/reflow in, 180ms slide-out per-card expiry, duplicate count badge'
     'Launcher UI: native Win32/GDI+ borderless injector window (SpindleLauncher.exe; no WebView, no console window)'

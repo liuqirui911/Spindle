@@ -97,7 +97,7 @@ node D:\Spindle\tools\verify-core-signatures.mjs
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\Spindle\tools\package-release.ps1 -GameDir "D:\Program Files\miHoYo Launcher\games\Genshin Impact Game"
 ~~~
 
-- 输入：当前 `dist`（`SpindleLauncher.exe` 注入窗口 / Injector / Runtime / Adapter / CN 与 OS 7.3.0 映射与 `spindle.map`），以及 `tools\release-template` 中的启动脚本、README、默认 `loader_ui.txt` 和 AGPL v3.0 许可。**不包含任何模组**（`mods\` 为空目录，模组通过模组市场 / `liuqirui911/Spindle-Mods` 独立分发；不再分发离线整合包）。
+- 输入：当前 `dist`（`SpindleLauncher.exe` 注入窗口 / Injector / Runtime / Adapter / CN 与 OS 7.3.0 映射与 `spindle.map`），以及 `tools\release-template` 中的启动脚本、README、默认 `loader_ui.txt` 和 AGPL v3.0 许可。**不包含任何模组**（`mods\` 为空目录，模组通过模组市场 / `Spindle-Genshin/Spindle-Mods` 独立分发；不再分发离线整合包）。
 - 输出：`build\share\Spindle-Genshin-7.3.0\`（暂存目录）、`build\share\Spindle-Genshin-7.3.0.zip` 与同名 `.sha256`（工作流中传 `-PackageName "Spindle-Runtime-<ver>"`）。
 - 包内默认配置仅含干净的 `config\loader_ui.txt`（`toggle=PAUSE / scale=85 / hide_uid=0`），不复用本机 `dist\config` 的运行状态，也不包含日志、报告或模组配置。`loader_ui.txt` 在构建期已以 RCDATA 200 编入 `SpindleRuntime.dll`，运行时缺失会自动重建。
 - 校验：`spindle.map`（CN 与 OS）与旁路 SHA256 比对；包内全部文件写入 `SHA256SUMS.txt`；zip 解压到临时目录后逐文件比对通过，并可运行解压副本的 `Start-Spindle.ps1 -CheckOnly` 检查运行期必需文件；暂存目录与 zip 中如出现 `research/`、AI 指导文件、任何 `mods\` 内文件、`config\mods\` 或 `spindle.(mod|ui).json` 会中止打包并删除 zip。

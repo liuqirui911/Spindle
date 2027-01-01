@@ -155,7 +155,7 @@ fn write_uninstall_values(
         .map_err(|e| e.to_string())?;
     key.set_value("EstimatedSize", &estimated_size_kb)
         .map_err(|e| e.to_string())?;
-    key.set_value("URLInfoAbout", &"https://github.com/liuqirui911/Spindle")
+    key.set_value("URLInfoAbout", &"https://github.com/Spindle-Genshin/Spindle")
         .map_err(|e| e.to_string())?;
     Ok(())
 }

@@ -108,7 +108,7 @@ $readmeText = @(
     '     Release tags matching runtime-v*. Neither Launcher nor Runtime releases'
     '     bundle any mods. On first use, download Runtime from Settings -> Managed'
     '     Runtime (installed into .\runtime\), then install mods from the built-in'
-    '     Mod Market (liuqirui911/Spindle-Mods) as needed.'
+    '     Mod Market (Spindle-Genshin/Spindle-Mods) as needed.'
     ''
     'System requirements:'
     '  - Windows 10 / 11 (64-bit x64)'
