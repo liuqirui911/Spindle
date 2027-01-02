@@ -38,6 +38,7 @@ import {
   mysSwitchAccount,
   mysUnbindGameLogin,
   onAgentEvent,
+  onAppUpdateProgress,
   onDownloadProgress,
   onGachaProgress,
   onGameExited,
@@ -63,6 +64,9 @@ import {
   startGameDownload,
   toMediaUrl,
   updatePrefs,
+  updaterApplyLauncher,
+  updaterCancel,
+  updaterCheck,
   verifyMapHash,
 } from './api';
 import { AgentSettingsDialog } from './components/AgentSettingsDialog';
@@ -76,6 +80,7 @@ import { ToastStack } from './components/ToastStack';
 import { normalizeLanguageSetting, useI18n } from './i18n';
 import type {
   AgentConfigView,
+  AppUpdateProgressEvent,
   BackgroundCacheStats,
   BingBackgroundState,
   DownloadMode,
@@ -99,6 +104,7 @@ import type {
   RuntimeDownloadProgressEvent,
   SophonBuildInfo,
   ToastMessage,
+  UpdateCheckResult,
   WorkspaceSnapshot,
 } from './types';
 import { AgentView } from './views/AgentView';
@@ -178,6 +184,12 @@ export function App() {
   const [modMarketCatalog, setModMarketCatalog] = useState<ModMarketCatalog | null>(null);
   const [modMarketLoading, setModMarketLoading] = useState(false);
   const [modMarketError, setModMarketError] = useState<string | null>(null);
+
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updatingLauncher, setUpdatingLauncher] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<AppUpdateProgressEvent | null>(null);
+  const autoUpdateCheckedRef = useRef(false);
   const [modMarketBusyId, setModMarketBusyId] = useState<string | null>(null);
   const [modMarketProgress, setModMarketProgress] = useState<ModMarketProgressEvent | null>(null);
 
@@ -287,6 +299,100 @@ export function App() {
       disposed = true;
       unlisten?.();
     };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void onAppUpdateProgress((event) => {
+      setUpdateProgress(event);
+      if (!event.active && (event.phase === 'done' || event.phase === 'error' || event.phase === 'cancelled')) {
+        setUpdatingLauncher(false);
+      }
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const handleCheckUpdates = useCallback(
+    async (silent = false) => {
+      if (checkingUpdate) return;
+      setCheckingUpdate(true);
+      try {
+        const res = await updaterCheck();
+        setUpdateInfo(res);
+        if (res.launcherUpdateAvailable && res.launcherLatestVersion) {
+          pushToast(
+            t('settings.updateAvailable', { version: res.launcherLatestVersion }),
+            '前往「设置 → 关于」可一键下载并更新',
+            'info',
+          );
+        } else if (res.runtimeUpdateAvailable && res.runtimeLatestTag) {
+          pushToast(
+            t('settings.updateRuntimeNew', { tag: res.runtimeLatestTag }),
+            '前往「设置 → 路径与运行期」可一键更新',
+            'info',
+          );
+        } else if (!silent) {
+          pushToast(t('settings.updateUpToDate'), `v${res.currentVersion}`, 'ok');
+        }
+      } catch (err) {
+        if (!silent) {
+          pushToast('检查更新失败', String(err), 'error');
+        }
+      } finally {
+        setCheckingUpdate(false);
+      }
+    },
+    [checkingUpdate, pushToast, t],
+  );
+
+  useEffect(() => {
+    if (!snapshot || autoUpdateCheckedRef.current || !isTauriEnv()) return;
+    if (snapshot.prefs.autoCheckUpdates === false) {
+      autoUpdateCheckedRef.current = true;
+      return;
+    }
+    autoUpdateCheckedRef.current = true;
+    const timer = window.setTimeout(() => {
+      void handleCheckUpdates(true);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [snapshot, handleCheckUpdates]);
+
+  const handleApplyLauncherUpdate = useCallback(async () => {
+    if (updatingLauncher) return;
+    setUpdatingLauncher(true);
+    setUpdateProgress({
+      active: true,
+      phase: 'resolving',
+      downloadedBytes: 0,
+      totalBytes: 0,
+      percent: 0,
+      message: '正在准备下载更新…',
+    });
+    try {
+      const msg = await updaterApplyLauncher({
+        downloadUrl: updateInfo?.launcherDownloadUrl ?? null,
+        assetName: updateInfo?.launcherAssetName ?? null,
+        expectedSha256: updateInfo?.launcherSha256 ?? null,
+        releaseTag: updateInfo?.launcherLatestTag ?? null,
+      });
+      pushToast('启动器更新', msg, 'info');
+    } catch (err) {
+      setUpdatingLauncher(false);
+      pushToast('更新失败', String(err), 'error');
+    }
+  }, [updatingLauncher, updateInfo, pushToast]);
+
+  const handleCancelLauncherUpdate = useCallback(() => {
+    void updaterCancel();
+    setUpdatingLauncher(false);
   }, []);
 
   const handleDownloadRuntime = useCallback(
@@ -1391,7 +1497,15 @@ export function App() {
       />
 
       <div className="workspace">
-        <TitleBar statusTone={statusTone} statusText={statusText} />
+        <TitleBar
+          statusTone={statusTone}
+          statusText={statusText}
+          currentVersion={updateInfo?.currentVersion ?? '0.1.1'}
+          availableUpdateVersion={
+            updateInfo?.launcherUpdateAvailable ? updateInfo.launcherLatestVersion : null
+          }
+          onOpenUpdate={() => handleNavigate('settings', 'about')}
+        />
         <main className="page-host">
           {activePage === 'home' ? (
             <HomeView
@@ -1553,6 +1667,7 @@ export function App() {
           ) : (
             <SettingsView
               snapshot={snapshot}
+              initialCategory={subtab}
               cacheStats={cacheStats}
               onUpdatePrefs={handleUpdatePrefs}
               onSaveLoaderConfig={handleSaveLoaderConfig}
@@ -1560,6 +1675,14 @@ export function App() {
               onCancelRuntimeDownload={handleCancelRuntimeDownload}
               runtimeDownloading={runtimeDownloading}
               runtimeProgress={runtimeProgress}
+              updateInfo={updateInfo}
+              checkingUpdate={checkingUpdate}
+              updatingLauncher={updatingLauncher}
+              updateProgress={updateProgress}
+              onCheckUpdates={handleCheckUpdates}
+              onApplyLauncherUpdate={handleApplyLauncherUpdate}
+              onCancelLauncherUpdate={handleCancelLauncherUpdate}
+              onOpenExternalUrl={handleOpenExternalUrl}
               onPickGameExe={() => void handlePickGameExe()}
               onScanGameExe={() => void handleScanGameExe()}
               gameScanning={gameScanning}

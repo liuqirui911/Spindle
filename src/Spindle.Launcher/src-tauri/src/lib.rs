@@ -13,14 +13,15 @@ mod models;
 mod prefs;
 mod runtime_manager;
 mod server_switch;
+mod updater;
 
 use crate::models::{
-    BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent, DownloadRequest,
-    GachaImportResult, GachaRecordsPage, GachaSyncResult, GachaWorkspaceState, GameScanResult,
-    HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem, LogFileEntry,
-    MapVerifyResult, MiyousheNewsFeed, ModMarketCatalog, ModMarketInstallResult,
+    AppUpdateProgressEvent, BackgroundCacheStats, BingBackgroundState, DownloadProgressEvent,
+    DownloadRequest, GachaImportResult, GachaRecordsPage, GachaSyncResult, GachaWorkspaceState,
+    GameScanResult, HoyoverseBackgroundItem, HoyoverseCatalog, LauncherPrefs, LocalMediaItem,
+    LogFileEntry, MapVerifyResult, MiyousheNewsFeed, ModMarketCatalog, ModMarketInstallResult,
     MysQrPollResponse, MysQrStartResponse, MysWorkspaceState, RuntimeDownloadProgressEvent,
-    RuntimeInstallResult, SophonBuildInfo, WorkspaceSnapshot,
+    RuntimeInstallResult, SophonBuildInfo, UpdateCheckResult, WorkspaceSnapshot,
 };
 
 pub fn run_cli_game_scan(out_path: &str) -> i32 {
@@ -736,6 +737,39 @@ fn runtime_download_progress() -> Option<RuntimeDownloadProgressEvent> {
 }
 
 #[tauri::command]
+async fn updater_check() -> Result<UpdateCheckResult, String> {
+    updater::check_updates().await
+}
+
+#[tauri::command]
+async fn updater_apply_launcher(
+    app: AppHandle,
+    download_url: Option<String>,
+    asset_name: Option<String>,
+    expected_sha256: Option<String>,
+    release_tag: Option<String>,
+) -> Result<String, String> {
+    updater::download_and_apply_launcher_update(
+        app,
+        download_url,
+        asset_name,
+        expected_sha256,
+        release_tag,
+    )
+    .await
+}
+
+#[tauri::command]
+fn updater_cancel() -> bool {
+    updater::cancel_update()
+}
+
+#[tauri::command]
+fn updater_progress() -> Option<AppUpdateProgressEvent> {
+    updater::current_progress()
+}
+
+#[tauri::command]
 async fn scan_game_exe(allow_elevate: Option<bool>) -> Result<GameScanResult, String> {
     let allow = allow_elevate.unwrap_or(true);
     tauri::async_runtime::spawn_blocking(move || game_scan::scan_with_optional_elevation(allow))
@@ -827,6 +861,10 @@ pub fn run() {
             runtime_download,
             runtime_cancel_download,
             runtime_download_progress,
+            updater_check,
+            updater_apply_launcher,
+            updater_cancel,
+            updater_progress,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Spindle Launcher");

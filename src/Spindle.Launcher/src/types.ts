@@ -36,6 +36,7 @@ export interface LauncherPrefs {
   language: string;
   modMarketIndexUrl?: string | null;
   runtimeDownloadUrl?: string | null;
+  autoCheckUpdates?: boolean;
 }
 
 export interface BingMeta {
@@ -859,4 +860,33 @@ export interface ServerProgressEvent {
   totalUnits: number;
   percent: number;
   timestampMs: number;
+}
+
+export interface UpdateCheckResult {
+  checkedAtMs: number;
+  currentVersion: string;
+  installMode: 'installer' | 'portable' | 'dev' | string;
+  launcherUpdateAvailable: boolean;
+  launcherLatestTag: string | null;
+  launcherLatestVersion: string | null;
+  launcherReleaseUrl: string | null;
+  launcherAssetName: string | null;
+  launcherDownloadUrl: string | null;
+  launcherSha256: string | null;
+  launcherPublishedAt: string | null;
+  launcherNotes: string | null;
+  runtimeInstalled: boolean;
+  runtimeCurrentTag: string | null;
+  runtimeLatestTag: string | null;
+  runtimeUpdateAvailable: boolean;
+  warning: string | null;
+}
+
+export interface AppUpdateProgressEvent {
+  active: boolean;
+  phase: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  message: string;
 }

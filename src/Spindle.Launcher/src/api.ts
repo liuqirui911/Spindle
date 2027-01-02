@@ -14,6 +14,7 @@ import type {
   AgentSessionSummary,
   AgentStoredMessage,
   AgentStreamEvent,
+  AppUpdateProgressEvent,
   BackgroundCacheStats,
   BingBackgroundState,
   DownloadProgressEvent,
@@ -47,6 +48,7 @@ import type {
   SophonBuildInfo,
   SwitchPreview,
   SwitchResult,
+  UpdateCheckResult,
   WorkspaceSnapshot,
 } from './types';
 
@@ -287,6 +289,7 @@ const PREVIEW_SNAPSHOT: WorkspaceSnapshot = {
     language: 'auto',
     modMarketIndexUrl: null,
     runtimeDownloadUrl: null,
+    autoCheckUpdates: true,
   },
   serverState: {
     gameDir: 'D:\\Program Files\\miHoYo Launcher\\games\\Genshin Impact Game',
@@ -1897,6 +1900,67 @@ export async function onRuntimeDownloadProgress(
 ): Promise<UnlistenFn> {
   if (!isTauriEnv()) return () => {};
   return listen<RuntimeDownloadProgressEvent>('spindle://runtime-download-progress', (e) =>
+    handler(e.payload),
+  );
+}
+
+export async function updaterCheck(): Promise<UpdateCheckResult> {
+  if (!isTauriEnv()) {
+    return {
+      checkedAtMs: Date.now(),
+      currentVersion: '0.1.1',
+      installMode: 'dev',
+      launcherUpdateAvailable: false,
+      launcherLatestTag: 'launcher-v0.1.1',
+      launcherLatestVersion: '0.1.1',
+      launcherReleaseUrl: 'https://github.com/Spindle-Genshin/Spindle/releases/tag/launcher-v0.1.1',
+      launcherAssetName: null,
+      launcherDownloadUrl: null,
+      launcherSha256: null,
+      launcherPublishedAt: null,
+      launcherNotes: null,
+      runtimeInstalled: true,
+      runtimeCurrentTag: 'runtime-v0.1.1',
+      runtimeLatestTag: 'runtime-v0.1.1',
+      runtimeUpdateAvailable: false,
+      warning: null,
+    };
+  }
+  return invoke<UpdateCheckResult>('updater_check');
+}
+
+export async function updaterApplyLauncher(params?: {
+  downloadUrl?: string | null;
+  assetName?: string | null;
+  expectedSha256?: string | null;
+  releaseTag?: string | null;
+}): Promise<string> {
+  if (!isTauriEnv()) {
+    throw new Error('预览模式下不执行启动器更新，请在桌面启动器中操作。');
+  }
+  return invoke<string>('updater_apply_launcher', {
+    downloadUrl: params?.downloadUrl ?? null,
+    assetName: params?.assetName ?? null,
+    expectedSha256: params?.expectedSha256 ?? null,
+    releaseTag: params?.releaseTag ?? null,
+  });
+}
+
+export async function updaterCancel(): Promise<boolean> {
+  if (!isTauriEnv()) return false;
+  return invoke<boolean>('updater_cancel');
+}
+
+export async function updaterProgress(): Promise<AppUpdateProgressEvent | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<AppUpdateProgressEvent | null>('updater_progress');
+}
+
+export async function onAppUpdateProgress(
+  handler: (event: AppUpdateProgressEvent) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) return () => {};
+  return listen<AppUpdateProgressEvent>('spindle://app-update-progress', (e) =>
     handler(e.payload),
   );
 }

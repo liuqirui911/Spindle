@@ -112,6 +112,8 @@ pub struct LauncherPrefs {
     pub mod_market_index_url: Option<String>,
     #[serde(default)]
     pub runtime_download_url: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
 }
 
 impl Default for LauncherPrefs {
@@ -145,6 +147,7 @@ impl Default for LauncherPrefs {
             language: default_language(),
             mod_market_index_url: None,
             runtime_download_url: None,
+            auto_check_updates: true,
         }
     }
 }
@@ -819,4 +822,37 @@ pub struct GachaImportResult {
     pub added_count: usize,
     pub total_count: usize,
     pub workspace: GachaWorkspaceState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub checked_at_ms: u64,
+    pub current_version: String,
+    pub install_mode: String,
+    pub launcher_update_available: bool,
+    pub launcher_latest_tag: Option<String>,
+    pub launcher_latest_version: Option<String>,
+    pub launcher_release_url: Option<String>,
+    pub launcher_asset_name: Option<String>,
+    pub launcher_download_url: Option<String>,
+    pub launcher_sha256: Option<String>,
+    pub launcher_published_at: Option<String>,
+    pub launcher_notes: Option<String>,
+    pub runtime_installed: bool,
+    pub runtime_current_tag: Option<String>,
+    pub runtime_latest_tag: Option<String>,
+    pub runtime_update_available: bool,
+    pub warning: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdateProgressEvent {
+    pub active: bool,
+    pub phase: String,
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub percent: f64,
+    pub message: String,
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Download, Film, FolderOpen, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Check, Download, ExternalLink, Film, FolderOpen, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { BUILTIN_BACKGROUND } from '../assets/builtinBackground';
 import { SpindleMark } from '../components/SpindleMark';
 import {
@@ -10,25 +10,36 @@ import {
   type LanguageSetting,
 } from '../i18n';
 import type {
+  AppUpdateProgressEvent,
   BackgroundCacheStats,
   GameScanResult,
   LauncherPrefs,
   RuntimeDownloadProgressEvent,
+  UpdateCheckResult,
   WorkspaceSnapshot,
 } from '../types';
 import { captureSpindleKey } from '../utils/keybind';
 
 interface SettingsViewProps {
   snapshot: WorkspaceSnapshot;
+  initialCategory?: string;
   cacheStats: BackgroundCacheStats | null;
   gameScanning: boolean;
   scanResult: GameScanResult | null;
   runtimeDownloading: boolean;
   runtimeProgress: RuntimeDownloadProgressEvent | null;
+  updateInfo: UpdateCheckResult | null;
+  checkingUpdate: boolean;
+  updatingLauncher: boolean;
+  updateProgress: AppUpdateProgressEvent | null;
   onUpdatePrefs: (patch: Partial<LauncherPrefs>) => Promise<void>;
   onSaveLoaderConfig: (toggle: string, scale: number, hideUid: boolean, language?: string) => Promise<void>;
   onDownloadRuntime: (customUrl?: string | null) => Promise<void>;
   onCancelRuntimeDownload: () => void;
+  onCheckUpdates: (silent?: boolean) => Promise<void>;
+  onApplyLauncherUpdate: () => Promise<void>;
+  onCancelLauncherUpdate: () => void;
+  onOpenExternalUrl: (url: string) => void;
   onPickGameExe: () => void;
   onScanGameExe: () => void;
   onPickLocalFile: () => void;
@@ -48,15 +59,24 @@ function formatMb(bytes: number): string {
 
 export function SettingsView({
   snapshot,
+  initialCategory,
   cacheStats,
   gameScanning,
   scanResult,
   runtimeDownloading,
   runtimeProgress,
+  updateInfo,
+  checkingUpdate,
+  updatingLauncher,
+  updateProgress,
   onUpdatePrefs,
   onSaveLoaderConfig,
   onDownloadRuntime,
   onCancelRuntimeDownload,
+  onCheckUpdates,
+  onApplyLauncherUpdate,
+  onCancelLauncherUpdate,
+  onOpenExternalUrl,
   onPickGameExe,
   onScanGameExe,
   onPickLocalFile,
@@ -66,7 +86,30 @@ export function SettingsView({
   onOpenServer,
 }: SettingsViewProps) {
   const { t, setting: langSetting, setSetting: setLangSetting } = useI18n();
-  const [category, setCategory] = useState<Category>('paths');
+  const [category, setCategory] = useState<Category>(() => {
+    if (
+      initialCategory === 'paths' ||
+      initialCategory === 'loader' ||
+      initialCategory === 'launch' ||
+      initialCategory === 'appearance' ||
+      initialCategory === 'about'
+    ) {
+      return initialCategory;
+    }
+    return 'paths';
+  });
+
+  useEffect(() => {
+    if (
+      initialCategory === 'paths' ||
+      initialCategory === 'loader' ||
+      initialCategory === 'launch' ||
+      initialCategory === 'appearance' ||
+      initialCategory === 'about'
+    ) {
+      setCategory(initialCategory);
+    }
+  }, [initialCategory]);
   const systemLocaleName =
     SUPPORTED_LOCALES.find((l) => l.code === resolveLocale('auto'))?.nativeName ?? 'English';
 
@@ -148,9 +191,9 @@ export function SettingsView({
           {category === 'paths' ? (
             <>
               <div className="card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <div>
-                    <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+                    <div className="field-label" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <span>{t('settings.runtimeRoot')}</span>
                       <span className={`tag ${snapshot.runtimeRoot ? 'ok' : 'warn'}`}>
                         {snapshot.runtimeMeta
@@ -159,10 +202,15 @@ export function SettingsView({
                             ? snapshot.runtimeRootSource
                             : t('settings.runtimeNotInstalled')}
                       </span>
+                      {updateInfo?.runtimeUpdateAvailable && updateInfo.runtimeLatestTag ? (
+                        <span className="tag warn">
+                          {t('settings.updateRuntimeNew', { tag: updateInfo.runtimeLatestTag })}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="field-hint">{t('settings.runtimeManagedHint')}</div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
                     {snapshot.runtimeRoot ? (
                       <button
                         type="button"
@@ -852,20 +900,169 @@ export function SettingsView({
               </div>
             </>
           ) : (
-            <div className="card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <SpindleMark size={32} />
-                <div>
-                  <div style={{ fontSize: 16, fontWeight: 600 }}>Spindle Launcher</div>
-                  <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
-                    v0.1.1 · Tauri v2 + React + TypeScript
+            <>
+              <div className="card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <SpindleMark size={32} />
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 600 }}>Spindle Launcher</div>
+                    <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-tertiary)' }}>
+                      v{updateInfo?.currentVersion ?? '0.1.1'} ·{' '}
+                      {updateInfo?.installMode === 'installer'
+                        ? t('settings.updateModeInstaller')
+                        : updateInfo?.installMode === 'dev'
+                          ? t('settings.updateModeDev')
+                          : t('settings.updateModePortable')}{' '}
+                      · Tauri v2 + React + TypeScript
+                    </div>
                   </div>
                 </div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                  {t('settings.aboutDesc')}
+                </div>
               </div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                {t('settings.aboutDesc')}
+
+              <div className="card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{t('settings.updateTitle')}</span>
+                      {updateInfo ? (
+                        updateInfo.launcherUpdateAvailable && updateInfo.launcherLatestVersion ? (
+                          <span className="tag warn">
+                            {t('settings.updateAvailable', {
+                              version: updateInfo.launcherLatestVersion,
+                            })}
+                          </span>
+                        ) : (
+                          <span className="tag ok">{t('settings.updateUpToDate')}</span>
+                        )
+                      ) : (
+                        <span className="tag">{t('settings.updateNotChecked')}</span>
+                      )}
+                    </div>
+                    {updateInfo?.warning ? (
+                      <div className="field-hint" style={{ color: 'var(--sem-warn)' }}>
+                        {updateInfo.warning}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {updateInfo?.launcherReleaseUrl ? (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => onOpenExternalUrl(updateInfo.launcherReleaseUrl!)}
+                      >
+                        <ExternalLink size={13} />
+                        <span>{t('settings.updateReleasePage')}</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={checkingUpdate || updatingLauncher}
+                      onClick={() => void onCheckUpdates(false)}
+                    >
+                      <RefreshCw size={13} className={checkingUpdate ? 'spin' : undefined} />
+                      <span>
+                        {checkingUpdate ? t('settings.updateChecking') : t('settings.updateCheckNow')}
+                      </span>
+                    </button>
+                    {updateInfo?.launcherUpdateAvailable ? (
+                      updatingLauncher ? (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={onCancelLauncherUpdate}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => void onApplyLauncherUpdate()}
+                        >
+                          <Download size={13} />
+                          <span>{t('settings.updateApply')}</span>
+                        </button>
+                      )
+                    ) : null}
+                  </div>
+                </div>
+
+                {updatingLauncher && updateProgress ? (
+                  <div className="market-row-progress" style={{ paddingTop: 0 }}>
+                    <div className="market-progress-meta">
+                      <span>{updateProgress.message}</span>
+                      <span className="mono tabular">{Math.round(updateProgress.percent)}%</span>
+                    </div>
+                    <div className="market-progress-track">
+                      <div
+                        className="market-progress-fill"
+                        style={{ width: `${Math.max(0, Math.min(100, updateProgress.percent))}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="settings-row" style={{ padding: '10px 0 0', borderTop: '1px solid var(--border-divider)' }}>
+                  <div className="field-info">
+                    <div className="field-label">{t('settings.updateAutoCheck')}</div>
+                    <div className="field-hint">{t('settings.updateAutoCheckHint')}</div>
+                  </div>
+                  <label className="switch-wrap">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="switch-input"
+                      aria-label={t('settings.updateAutoCheck')}
+                      checked={snapshot.prefs.autoCheckUpdates !== false}
+                      onChange={(e) =>
+                        void onUpdatePrefs({
+                          autoCheckUpdates: e.target.checked,
+                        })
+                      }
+                    />
+                    <span className="switch-track" />
+                  </label>
+                </div>
+
+                <div className="settings-row" style={{ padding: '10px 0 0', borderTop: '1px solid var(--border-divider)' }}>
+                  <div className="field-info">
+                    <div className="field-label">{t('settings.updateRuntimeRow')}</div>
+                    <div className="field-hint mono">
+                      {updateInfo?.runtimeUpdateAvailable && updateInfo.runtimeLatestTag
+                        ? t('settings.updateRuntimeNew', { tag: updateInfo.runtimeLatestTag })
+                        : snapshot.runtimeMeta?.releaseTag
+                          ? t('settings.updateRuntimeLatest', { tag: snapshot.runtimeMeta.releaseTag })
+                          : t('settings.runtimeNotInstalled')}
+                    </div>
+                  </div>
+                  {updateInfo?.runtimeUpdateAvailable ? (
+                    runtimeDownloading ? (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={onCancelRuntimeDownload}
+                      >
+                        {t('common.cancel')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => void onDownloadRuntime(runtimeUrlDraft.trim() || null)}
+                      >
+                        <Download size={13} />
+                        <span>{t('settings.updateRuntimeUpdateBtn')}</span>
+                      </button>
+                    )
+                  ) : null}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       </div>

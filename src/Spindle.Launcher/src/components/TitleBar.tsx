@@ -7,9 +7,18 @@ import { SpindleMark } from './SpindleMark';
 interface TitleBarProps {
   statusTone: 'ok' | 'warn' | 'error';
   statusText: string;
+  currentVersion?: string;
+  availableUpdateVersion?: string | null;
+  onOpenUpdate?: () => void;
 }
 
-export function TitleBar({ statusTone, statusText }: TitleBarProps) {
+export function TitleBar({
+  statusTone,
+  statusText,
+  currentVersion = '0.1.1',
+  availableUpdateVersion,
+  onOpenUpdate,
+}: TitleBarProps) {
   const { t } = useI18n();
   const [maximized, setMaximized] = useState(false);
 
@@ -45,7 +54,17 @@ export function TitleBar({ statusTone, statusText }: TitleBarProps) {
       <div className="titlebar-brand" data-tauri-drag-region>
         <SpindleMark size={18} />
         <span className="brand-wordmark" data-tauri-drag-region>Spindle</span>
-        <span className="brand-version" data-tauri-drag-region>0.1.1</span>
+        <span className="brand-version" data-tauri-drag-region>{currentVersion}</span>
+        {availableUpdateVersion && onOpenUpdate ? (
+          <button
+            type="button"
+            className="titlebar-update-btn"
+            onClick={onOpenUpdate}
+            title={t('title.updateAvailable', { version: availableUpdateVersion })}
+          >
+            {t('title.updateAvailable', { version: availableUpdateVersion })}
+          </button>
+        ) : null}
         <span className="titlebar-sep" aria-hidden="true" data-tauri-drag-region />
         <span className="titlebar-status" data-tauri-drag-region>
           <span className={`status-dot ${statusTone}`} />

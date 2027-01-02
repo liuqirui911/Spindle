@@ -908,6 +908,14 @@ pub async fn download_and_install(
     })
 }
 
+/// Resolve the latest available `runtime-*` release tag without downloading the archive.
+pub async fn check_latest_runtime_tag() -> Result<Option<String>, String> {
+    let client = build_http_client(20)?;
+    let asset = resolve_asset(&client, None).await?;
+    let tag = asset.release_tag.trim().to_string();
+    Ok((!tag.is_empty()).then_some(tag))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
