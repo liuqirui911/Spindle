@@ -27,7 +27,7 @@ pub use ds::DsType;
 pub use error::MysError;
 pub use gacha::{
     extract_gacha_url_from_cache_bytes, normalize_uigf_gacha_type, parse_gacha_url, GachaLogItem,
-    GachaUrlConfig, GameAuthKey, GENSHIN_GACHA_POOLS,
+    GachaUrlConfig, GameAuthKey, GENSHIN_GACHA_FETCH_POOLS, GENSHIN_GACHA_POOLS,
 };
 pub use game_login::{parse_game_qr_url, GameQrConfirmResult, GameQrTarget};
 pub use models::{MiyousheNewsFeed, MiyousheNewsItem};

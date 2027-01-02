@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use spindle_bridge_mys::{
     extract_gacha_url_from_cache_bytes, normalize_uigf_gacha_type, parse_gacha_url, GachaLogItem,
-    GachaUrlConfig, MysClient, MysConfig, GENSHIN_GACHA_POOLS,
+    GachaUrlConfig, MysClient, MysConfig, GENSHIN_GACHA_FETCH_POOLS, GENSHIN_GACHA_POOLS,
 };
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -64,6 +64,8 @@ struct StoredGachaProfile {
     lang: String,
     #[serde(default)]
     updated_at_ms: u64,
+    #[serde(default)]
+    completed_pools: HashSet<String>,
     #[serde(default)]
     records: Vec<GachaLogItem>,
 }
@@ -522,6 +524,115 @@ fn emit_progress(
     );
 }
 
+#[derive(Debug, Default)]
+struct PoolFetchOutcome {
+    records: Vec<GachaLogItem>,
+    detected_uid: Option<String>,
+    detected_region: Option<String>,
+    completed: bool,
+    cancelled: bool,
+}
+
+async fn fetch_pool_pages<F, P>(
+    client: &MysClient,
+    cfg: &GachaUrlConfig,
+    pool_type: &str,
+    pool_name: &str,
+    full_refresh: bool,
+    pool_previously_completed: bool,
+    known_ids: &HashSet<String>,
+    page_delay: Duration,
+    mut on_progress: P,
+    mut is_cancelled: F,
+    total_before: usize,
+) -> Result<PoolFetchOutcome, (String, PoolFetchOutcome)>
+where
+    F: FnMut() -> bool,
+    P: FnMut(u32, usize, usize, String),
+{
+    let mut page = 1u32;
+    let mut end_id = "0".to_string();
+    let mut out = PoolFetchOutcome::default();
+    let mut local_known = known_ids.clone();
+    let allow_early_stop = !full_refresh && pool_previously_completed;
+
+    loop {
+        if is_cancelled() {
+            out.cancelled = true;
+            return Ok(out);
+        }
+        on_progress(
+            page,
+            out.records.len(),
+            total_before + out.records.len(),
+            format!(
+                "正在拉取「{pool_name}」第 {page} 页（累计 {} 条）",
+                total_before + out.records.len()
+            ),
+        );
+
+        let (items, page_region) = client
+            .fetch_gacha_log_page(cfg, pool_type, page, 20, &end_id)
+            .await
+            .map_err(|e| (e.to_string(), PoolFetchOutcome {
+                records: out.records.clone(),
+                detected_uid: out.detected_uid.clone(),
+                detected_region: out.detected_region.clone(),
+                completed: false,
+                cancelled: false,
+            }))?;
+
+        if out.detected_region.is_none() {
+            out.detected_region = page_region;
+        }
+        if items.is_empty() {
+            out.completed = true;
+            return Ok(out);
+        }
+
+        if out.detected_uid.is_none() {
+            if let Some(uid) = items
+                .iter()
+                .map(|i| i.uid.trim())
+                .find(|u| !u.is_empty())
+            {
+                out.detected_uid = Some(uid.to_string());
+            }
+        }
+
+        let mut hit_existing = false;
+        let last_id = items
+            .last()
+            .map(|i| i.id.trim().to_string())
+            .unwrap_or_default();
+        for item in &items {
+            if allow_early_stop && local_known.contains(&item.id) {
+                hit_existing = true;
+                break;
+            }
+            if local_known.insert(item.id.clone()) || !allow_early_stop {
+                out.records.push(item.clone());
+            }
+        }
+
+        if hit_existing {
+            // Reached a previously completed pool checkpoint.
+            out.completed = true;
+            return Ok(out);
+        }
+        if last_id.is_empty() || last_id == end_id {
+            // Defensive guard against repeating cursor loops.
+            out.completed = true;
+            return Ok(out);
+        }
+        end_id = last_id;
+        page += 1;
+        if !page_delay.is_zero() {
+            tokio::time::sleep(page_delay).await;
+        }
+    }
+}
+
 pub async fn sync_gacha(
     app: AppHandle,
     source: &str,
@@ -620,86 +731,112 @@ pub async fn sync_gacha(
             .map(|p| p.records.iter().map(|r| r.id.clone()).collect())
             .unwrap_or_default()
     };
+    let completed_pools_for = |st: &GachaStore, uid: &str| -> HashSet<String> {
+        st.profiles
+            .get(uid)
+            .map(|p| p.completed_pools.clone())
+            .unwrap_or_default()
+    };
     let mut known_ids = hint_uid
         .as_deref()
         .map(|u| existing_ids_for(&store, u))
         .unwrap_or_default();
+    let mut prior_completed = hint_uid
+        .as_deref()
+        .map(|u| completed_pools_for(&store, u))
+        .unwrap_or_default();
 
     let mut fetched_records: Vec<GachaLogItem> = Vec::new();
+    let mut newly_completed_pools: HashSet<String> = HashSet::new();
     let mut detected_uid = hint_uid.clone();
     let mut detected_region = hint_region;
     let mut cancelled = false;
+    let mut fetch_error: Option<String> = None;
 
-    'outer: for &(pool_type, pool_name) in GENSHIN_GACHA_POOLS {
-        let mut page = 1u32;
-        let mut end_id = "0".to_string();
-        let mut fetched_in_pool = 0usize;
+    for &(pool_type, pool_name) in GENSHIN_GACHA_FETCH_POOLS {
+        if SYNC_CANCEL.load(AtomicOrdering::Acquire) {
+            cancelled = true;
+            break;
+        }
+        let pool_previously_completed = prior_completed.contains(pool_type);
+        let total_before = fetched_records.len();
 
-        loop {
-            if SYNC_CANCEL.load(AtomicOrdering::Acquire) {
-                cancelled = true;
-                break 'outer;
-            }
-            emit_progress(
-                &app,
-                true,
-                "fetching",
-                pool_type,
-                pool_name,
-                page,
-                fetched_in_pool,
-                fetched_records.len(),
-                format!(
-                    "正在拉取「{pool_name}」第 {page} 页（累计 {} 条）",
-                    fetched_records.len()
-                ),
-            );
+        let result = fetch_pool_pages(
+            &client,
+            &cfg,
+            pool_type,
+            pool_name,
+            full_refresh,
+            pool_previously_completed,
+            &known_ids,
+            Duration::from_millis(350),
+            |page, fetched_in_pool, total_fetched, msg| {
+                emit_progress(
+                    &app,
+                    true,
+                    "fetching",
+                    pool_type,
+                    pool_name,
+                    page,
+                    fetched_in_pool,
+                    total_fetched,
+                    msg,
+                );
+            },
+            || SYNC_CANCEL.load(AtomicOrdering::Acquire),
+            total_before,
+        )
+        .await;
 
-            let (items, page_region) = client
-                .fetch_gacha_log_page(&cfg, pool_type, page, 20, &end_id)
-                .await
-                .map_err(|e| {
-                    emit_progress(&app, false, "error", pool_type, pool_name, page, fetched_in_pool, fetched_records.len(), e.to_string());
-                    e.to_string()
-                })?;
-
-            if detected_region.is_empty() {
-                if let Some(reg) = page_region {
-                    detected_region = reg;
+        match result {
+            Ok(out) => {
+                if detected_region.is_empty() {
+                    if let Some(reg) = out.detected_region {
+                        detected_region = reg;
+                    }
                 }
-            }
-            if items.is_empty() {
-                break;
-            }
-
-            if detected_uid.is_none() {
-                if let Some(uid) = items
-                    .iter()
-                    .map(|i| i.uid.trim())
-                    .find(|u| !u.is_empty())
-                {
-                    detected_uid = Some(uid.to_string());
-                    known_ids = existing_ids_for(&store, uid);
+                if detected_uid.is_none() {
+                    if let Some(uid) = out.detected_uid {
+                        known_ids = existing_ids_for(&store, &uid);
+                        prior_completed = completed_pools_for(&store, &uid);
+                        detected_uid = Some(uid);
+                    }
                 }
-            }
-
-            let mut hit_existing = false;
-            let last_id = items.last().map(|i| i.id.clone()).unwrap_or_default();
-            for item in &items {
-                if !full_refresh && known_ids.contains(&item.id) {
-                    hit_existing = true;
+                fetched_records.extend(out.records);
+                if out.completed {
+                    newly_completed_pools.insert(pool_type.to_string());
+                }
+                if out.cancelled {
+                    cancelled = true;
                     break;
                 }
-                fetched_in_pool += 1;
-                fetched_records.push(item.clone());
             }
-
-            if hit_existing || items.len() < 20 || last_id.is_empty() {
+            Err((err_msg, partial)) => {
+                if detected_region.is_empty() {
+                    if let Some(reg) = partial.detected_region {
+                        detected_region = reg;
+                    }
+                }
+                if detected_uid.is_none() {
+                    if let Some(uid) = partial.detected_uid {
+                        detected_uid = Some(uid);
+                    }
+                }
+                fetched_records.extend(partial.records);
+                emit_progress(
+                    &app,
+                    false,
+                    "error",
+                    pool_type,
+                    pool_name,
+                    0,
+                    0,
+                    fetched_records.len(),
+                    &err_msg,
+                );
+                fetch_error = Some(err_msg);
                 break;
             }
-            end_id = last_id;
-            page += 1;
-            tokio::time::sleep(Duration::from_millis(280)).await;
         }
     }
 
@@ -710,11 +847,45 @@ pub async fn sync_gacha(
             .unwrap_or_else(|| "unknown".to_string())
     });
 
+    if let Some(err_msg) = fetch_error {
+        // Persist whatever records were already fetched before failing so partial progress is not lost.
+        if final_uid != "unknown" && !fetched_records.is_empty() {
+            let profile = store
+                .profiles
+                .entry(final_uid.clone())
+                .or_insert_with(|| StoredGachaProfile {
+                    uid: final_uid.clone(),
+                    region: detected_region.clone(),
+                    nickname: hint_nickname.clone(),
+                    lang: cfg.lang.clone(),
+                    updated_at_ms: now_ms(),
+                    completed_pools: HashSet::new(),
+                    records: Vec::new(),
+                });
+            if !detected_region.is_empty() {
+                profile.region = detected_region;
+            }
+            if !hint_nickname.is_empty() {
+                profile.nickname = hint_nickname;
+            }
+            if !cfg.lang.is_empty() {
+                profile.lang = cfg.lang;
+            }
+            let added = merge_records(&mut profile.records, fetched_records);
+            profile.completed_pools.extend(newly_completed_pools);
+            profile.updated_at_ms = now_ms();
+            store.active_uid = Some(final_uid.clone());
+            let _ = save_store(&store);
+            return Err(format!("{err_msg}（已先保存本次拉取的新增 {added} 条记录）"));
+        }
+        return Err(err_msg);
+    }
+
     if final_uid == "unknown" && fetched_records.is_empty() {
         let msg = if cancelled {
             "已取消同步".to_string()
         } else {
-            "未获取到任何祈愿记录（可能近 6 个月内无抽卡记录）".to_string()
+            "未获取到任何祈愿记录（可能近 1 年内无抽卡记录）".to_string()
         };
         emit_progress(&app, false, if cancelled { "cancelled" } else { "done" }, "", "", 0, 0, 0, &msg);
         let ws = build_workspace_from_store(&mut store, None, None);
@@ -736,6 +907,7 @@ pub async fn sync_gacha(
             nickname: hint_nickname.clone(),
             lang: cfg.lang.clone(),
             updated_at_ms: now_ms(),
+            completed_pools: HashSet::new(),
             records: Vec::new(),
         });
     if !detected_region.is_empty() {
@@ -748,6 +920,7 @@ pub async fn sync_gacha(
         profile.lang = cfg.lang;
     }
     let added_count = merge_records(&mut profile.records, fetched_records);
+    profile.completed_pools.extend(newly_completed_pools);
     profile.updated_at_ms = now_ms();
     let total_count = profile.records.len();
     store.active_uid = Some(final_uid.clone());
@@ -989,6 +1162,7 @@ fn import_uigf_into_store(store: &mut GachaStore, json_text: &str) -> Result<(Ve
                     nickname: String::new(),
                     lang: fallback_lang.to_string(),
                     updated_at_ms: now_ms(),
+                    completed_pools: HashSet::new(),
                     records: Vec::new(),
                 });
             let added = merge_records(&mut profile.records, list);
@@ -1022,6 +1196,7 @@ fn import_uigf_into_store(store: &mut GachaStore, json_text: &str) -> Result<(Ve
                     nickname: String::new(),
                     lang: fallback_lang.to_string(),
                     updated_at_ms: now_ms(),
+                    completed_pools: HashSet::new(),
                     records: Vec::new(),
                 });
             let added = merge_records(&mut profile.records, list);
@@ -1232,6 +1407,7 @@ mod tests {
             nickname: "空".to_string(),
             lang: "zh-cn".to_string(),
             updated_at_ms: 1,
+            completed_pools: HashSet::new(),
             records: vec![mk_item("101", "400", "5", "芙宁娜", "2026-12-01 12:00:00")],
         };
         let exported = export_uigf_v4_json(&profile).expect("export v4");
@@ -1251,5 +1427,142 @@ mod tests {
         assert_eq!(uids3, vec!["100999888"]);
         assert_eq!(added3, 1);
         assert_eq!(st.profiles["100999888"].records[0].name, "刻晴");
+    }
+
+    async fn spawn_mock_gacha_server(
+        responses: Vec<String>,
+    ) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let handle = tokio::spawn(async move {
+            let mut req_lines = Vec::new();
+            for body in responses {
+                let (mut socket, _) = listener.accept().await.expect("accept");
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 4096];
+                loop {
+                    let n = socket.read(&mut tmp).await.expect("read");
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                    if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+                let head = String::from_utf8_lossy(&buf);
+                req_lines.push(head.lines().next().unwrap_or("").to_string());
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(resp.as_bytes()).await.expect("write");
+                let _ = socket.shutdown().await;
+            }
+            req_lines
+        });
+        (format!("http://{addr}"), handle)
+    }
+
+    #[tokio::test]
+    async fn fetch_pool_pages_does_not_truncate_short_pages_and_respects_completed_checkpoint() {
+        let page1 = json!({
+            "retcode": 0,
+            "message": "OK",
+            "data": {
+                "region": "cn_gf01",
+                "list": [
+                    { "uid": "1001", "gacha_type": "301", "time": "2026-10-03 10:00:00", "name": "C", "item_type": "角色", "rank_type": "3", "id": "300" },
+                    { "uid": "1001", "gacha_type": "301", "time": "2026-10-02 10:00:00", "name": "B", "item_type": "角色", "rank_type": "5", "id": "200" }
+                ]
+            }
+        })
+        .to_string();
+        let page2 = json!({
+            "retcode": 0,
+            "message": "OK",
+            "data": {
+                "region": "cn_gf01",
+                "list": [
+                    { "uid": "1001", "gacha_type": "301", "time": "2026-10-01 10:00:00", "name": "丝柯克", "item_type": "角色", "rank_type": "5", "id": "100" }
+                ]
+            }
+        })
+        .to_string();
+        let page3 = json!({
+            "retcode": 0,
+            "message": "OK",
+            "data": { "region": "cn_gf01", "list": [] }
+        })
+        .to_string();
+
+        // Case 1: incomplete previous pool must NOT early-stop when hitting known id "200",
+        // and must NOT stop early when page size < 20.
+        let (base1, h1) =
+            spawn_mock_gacha_server(vec![page1.clone(), page2.clone(), page3.clone()]).await;
+        let client = MysClient::new(MysConfig::default()).expect("client");
+        let cfg1 = GachaUrlConfig {
+            api_base: base1,
+            authkey: "k".to_string(),
+            authkey_ver: "1".to_string(),
+            sign_type: "2".to_string(),
+            auth_appid: "webview_gacha".to_string(),
+            lang: "zh-cn".to_string(),
+            game_biz: "hk4e_cn".to_string(),
+            region: Some("cn_gf01".to_string()),
+        };
+        let known: HashSet<String> = ["200".to_string()].into_iter().collect();
+        let out1 = fetch_pool_pages(
+            &client,
+            &cfg1,
+            "301",
+            "角色活动祈愿",
+            false,
+            false,
+            &known,
+            Duration::ZERO,
+            |_, _, _, _| {},
+            || false,
+            0,
+        )
+        .await
+        .expect("incomplete pool fetch");
+        assert!(out1.completed);
+        assert_eq!(out1.records.len(), 3);
+        assert!(out1.records.iter().any(|r| r.name == "丝柯克"));
+        let reqs1 = h1.await.expect("reqs1");
+        assert_eq!(reqs1.len(), 3);
+        assert!(reqs1[1].contains("end_id=200"));
+        assert!(reqs1[2].contains("end_id=100"));
+
+        // Case 2: previously completed pool SHOULD early-stop cleanly at known id "200".
+        let (base2, h2) = spawn_mock_gacha_server(vec![page1]).await;
+        let cfg2 = GachaUrlConfig {
+            api_base: base2,
+            ..cfg1
+        };
+        let out2 = fetch_pool_pages(
+            &client,
+            &cfg2,
+            "301",
+            "角色活动祈愿",
+            false,
+            true,
+            &known,
+            Duration::ZERO,
+            |_, _, _, _| {},
+            || false,
+            0,
+        )
+        .await
+        .expect("completed pool fetch");
+        assert!(out2.completed);
+        assert_eq!(out2.records.len(), 1);
+        assert_eq!(out2.records[0].id, "300");
+        assert_eq!(h2.await.expect("reqs2").len(), 1);
     }
 }

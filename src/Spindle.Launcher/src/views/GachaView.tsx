@@ -281,7 +281,7 @@ export function GachaView({
                 checked={fullRefresh}
                 onChange={(e) => setFullRefresh(e.target.checked)}
               />
-              <span>全量刷新（忽略本地断点，完整重拉近 6 个月记录）</span>
+              <span>全量刷新（忽略本地断点，完整重拉官方近 1 年记录）</span>
             </label>
 
             <div className="gacha-io-btns">
@@ -480,6 +480,9 @@ export function GachaView({
             </div>
             {activeUid ? (
               <span className="gacha-updated-hint mono">
+                {state?.overall.firstTime && state?.overall.lastTime
+                  ? `${state.overall.firstTime.slice(0, 10)} ~ ${state.overall.lastTime.slice(0, 10)} · `
+                  : ''}
                 更新 {formatUpdatedAt(profiles.find((p) => p.uid === activeUid)?.updatedAtMs ?? 0)}
               </span>
             ) : null}

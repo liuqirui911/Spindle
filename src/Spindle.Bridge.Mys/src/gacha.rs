@@ -16,9 +16,19 @@ const QUERY_ENCODE_SET: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~');
 
-/// Canonical Genshin Impact wish banner types and display names.
+/// Canonical Genshin Impact wish banner types and display names (UIGF display/stats buckets).
 pub const GENSHIN_GACHA_POOLS: &[(&str, &str)] = &[
     ("301", "角色活动祈愿"),
+    ("302", "武器活动祈愿"),
+    ("200", "常驻祈愿"),
+    ("500", "集录祈愿"),
+    ("100", "新手祈愿"),
+];
+
+/// Wish banner types queried during sync (includes `"400"` fallback, normalized into `"301"`).
+pub const GENSHIN_GACHA_FETCH_POOLS: &[(&str, &str)] = &[
+    ("301", "角色活动祈愿"),
+    ("400", "角色活动祈愿-2"),
     ("302", "武器活动祈愿"),
     ("200", "常驻祈愿"),
     ("500", "集录祈愿"),
@@ -436,7 +446,7 @@ impl MysClient {
         }
         let url = format!("{base}/gacha_info/api/getGachaLog?{}", query_parts.join("&"));
 
-        let retry_delays_ms = [1200_u64, 2000, 3000];
+        let retry_delays_ms = [1200_u64, 2000, 3000, 4500, 6000];
         let mut attempt = 0usize;
         loop {
             let resp = self
@@ -642,6 +652,14 @@ mod tests {
         assert_eq!(body["game_biz"], "hk4e_cn");
         assert_eq!(body["game_uid"], 123456789);
         assert_eq!(body["region"], "cn_gf01");
+    }
+
+    #[test]
+    fn fetch_pools_include_400_and_normalize_to_301() {
+        assert!(GENSHIN_GACHA_FETCH_POOLS.iter().any(|(id, _)| *id == "400"));
+        assert!(!GENSHIN_GACHA_POOLS.iter().any(|(id, _)| *id == "400"));
+        assert_eq!(normalize_uigf_gacha_type("400"), "301");
+        assert_eq!(normalize_uigf_gacha_type("301"), "301");
     }
 
     #[tokio::test]
